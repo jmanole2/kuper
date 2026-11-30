@@ -10,7 +10,7 @@ if (empty($data['items'])) return;
                     <figure class="quote-card">
                         <blockquote class="quote-card__text"><?= e($t['quote'] ?? '') ?></blockquote>
                         <figcaption class="quote-card__author">
-                            <?php if (!empty($t['avatar'])): ?><span class="quote-card__avatar"><?= img_fill($t['avatar'], ['sizes' => '45px', 'alt' => '']) ?></span><?php endif; ?>
+                            <span class="quote-card__avatar"><?= !empty($t['avatar']) ? img_fill($t['avatar'], ['sizes' => '45px', 'alt' => '']) : e(initials((string) ($t['name'] ?? ''))) ?></span>
                             <span>
                                 <span class="quote-card__name"><?= e($t['name'] ?? '') ?></span>
                                 <?php if (!empty($t['detail'])): ?><span class="quote-card__detail"><?= e($t['detail']) ?></span><?php endif; ?>

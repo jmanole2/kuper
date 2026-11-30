@@ -35,6 +35,25 @@ Descarga por SFTP las carpetas `data/` y `uploads/`. Con eso tienes todo el cont
 
 ---
 
+## Identidad de marca y materiales del cliente
+
+El diseño sigue el **Manual de marca 2026 de Amasando tu Negocio**:
+- **Colores.** Café oscuro `#27180B`, café `#492D13`, crema `#DDD3C7` y fondo `#F2EFEB`. Los acentos son rosa, azul, amarillo, naranja, verde, ocre y rojo.
+- **Tipografía.** Manrope ExtraBold en los títulos y Manrope Regular en el texto.
+- **Logos, ilustraciones y trazos.** Están en `assets/brand/`.
+
+La tipografía de acento **Self Written** no venía en los materiales. Mientras no se agregue, se usa *Caveat* como respaldo. Para activarla, sube el archivo como `assets/fonts/self-written.woff2`; se usa sola, sin tocar código.
+
+Contenido tomado de la hoja "Materiales Página Web":
+- Fotos reales.
+- Formularios de convocatoria (Fortalecimiento con Google Forms, Ideas con Typeform).
+- WhatsApp, Facebook e Instagram.
+- Aviso de privacidad y quejas (PDFs en Drive).
+- Mapa de Google Maps y recetario 2026.
+- Menú con enlaces a Lesaffre y San Blas.
+
+Ese contenido está en `includes/updates.php` (versión 1). Se aplica **una sola vez y en automático**: al instalar el sitio por primera vez, o al subir esta versión sobre un sitio que ya estaba instalado. Después todo se edita desde el administrador.
+
 ## Qué se edita en el administrador (`/admin`)
 
 | Sección | Contenido |

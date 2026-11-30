@@ -72,7 +72,8 @@ function f_recetario(): array
             f_img('image', 'Portada'),
             f_text('title', 'Título', ['half' => true]),
             f_text('subtitle', 'Subtítulo (opcional)', ['half' => true]),
-            ['type' => 'file', 'name' => 'file', 'label' => 'PDF para descargar'],
+            ['type' => 'file', 'name' => 'file', 'label' => 'PDF para descargar (subido aquí)'],
+            f_text('fileUrl', 'O enlace externo al PDF (Google Drive, etc.)', ['help' => 'Se usa si no subes el PDF. Si no hay ninguno, se muestra “Próximamente”.']),
             f_text('downloadLabel', 'Texto del enlace de descarga', ['placeholder' => 'Descargar']),
         ]),
     ]);

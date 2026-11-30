@@ -35,3 +35,5 @@ if (!doc_exists('settings')) {
     require_once ROOT . '/includes/seed.php';
     seed_content();
 }
+require ROOT . '/includes/updates.php';
+run_updates();

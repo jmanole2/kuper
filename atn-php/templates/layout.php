@@ -14,8 +14,11 @@ $ga = trim((string) ($s['gaId'] ?? ''));
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <?= seo_head($page) ?>
     <meta name="theme-color" content="#ffffff">
-    <link rel="preload" href="<?= e(url('/assets/fonts/inter-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="<?= e(url('/assets/fonts/manrope-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="<?= e(url('/assets/css/styles.css')) ?>?v=<?= $cssVer ?>">
+    <?php if (is_file(ROOT . '/assets/fonts/self-written.woff2')): ?>
+    <style>@font-face{font-family:'Self Written';src:url('<?= e(url('/assets/fonts/self-written.woff2')) ?>') format('woff2');font-display:swap}</style>
+    <?php endif; ?>
     <link rel="icon" href="<?= e(url('/assets/favicon.svg')) ?>" type="image/svg+xml">
     <?= json_ld_site() ?>
 </head>

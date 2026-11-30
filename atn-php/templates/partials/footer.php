@@ -2,10 +2,13 @@
 $social = array_filter(['facebook' => $s['social']['facebook'] ?? '', 'linkedin' => $s['social']['linkedin'] ?? '', 'instagram' => $s['social']['instagram'] ?? '']);
 ?>
 <footer class="site-footer">
+    <?= deco('orn-rosa.webp', 'top:-30px;right:-60px;width:420px;opacity:.8', 'deco--hide-m') ?>
+    <?= deco('il-corazon.webp', 'bottom:40px;right:6%;width:110px;transform:rotate(12deg)', 'deco--hide-m') ?>
     <div class="container">
         <div class="site-footer__grid">
             <div class="site-footer__brand">
-                <p class="site-footer__name"><?= e($s['siteName'] ?? '') ?></p>
+                <?php $fl = media_get(($s['logoLight'] ?? null) ?: null); ?>
+                <p class="site-footer__name"><?= $fl ? img_logo($fl['id'], ['alt' => $s['siteName'] ?? '']) : e($s['siteName'] ?? '') ?></p>
                 <?php if ($social): ?>
                     <ul class="site-footer__social" aria-label="Redes sociales">
                         <?php foreach ($social as $k => $href): ?>
@@ -42,5 +45,6 @@ $social = array_filter(['facebook' => $s['social']['facebook'] ?? '', 'linkedin'
                 <?php endforeach; ?>
             </address>
         </div>
+        <p class="site-footer__bottom">© <?= date('Y') ?> <?= e($s['siteName'] ?? '') ?></p>
     </div>
 </footer>

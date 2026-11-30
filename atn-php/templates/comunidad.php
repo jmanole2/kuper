@@ -12,7 +12,9 @@ if (preg_match('~(?:youtube\.com/(?:watch\?v=|embed/|shorts/|live/)|youtu\.be/)(
 $file = media_get($h['videoFile'] ?? null);
 $poster = media_get($h['poster'] ?? null);
 ?>
-<section class="page-hero page-hero--wide" aria-label="Portada">
+<section class="page-hero page-hero--wide has-deco" aria-label="Portada">
+    <?= deco('orn-rosa2.webp', 'top:30px;right:-80px;width:420px', 'deco--hide-m') ?>
+    <?= deco('il-corazones.webp', 'top:90px;left:6%;width:120px;transform:rotate(-8deg)', 'deco--hide-m') ?>
     <div class="container">
         <h1 class="display page-hero__title">
             <?php if (!empty($h['eyebrow'])): ?><span class="page-hero__eyebrow"><?= e($h['eyebrow']) ?></span><?php endif; ?>

@@ -3,7 +3,10 @@ $s = doc('settings');
 $title = ($d['hero']['title'] ?? '') ?: ($s['siteName'] ?? '');
 $slides = array_values(array_filter(array_map(fn($x) => media_get($x['image'] ?? null), $d['hero']['slides'] ?? [])));
 ?>
-<section class="page-hero" aria-label="Portada">
+<section class="page-hero has-deco" aria-label="Portada">
+    <?= deco('orn-turquesa.webp', 'top:40px;left:-120px;width:420px', 'deco--hide-m') ?>
+    <?= deco('il-corazon.webp', 'top:70px;right:6%;width:96px;transform:rotate(14deg)', 'deco--hide-m') ?>
+    <?= deco('il-concha.webp', 'top:150px;left:7%;width:120px;transform:rotate(-10deg)', 'deco--hide-m') ?>
     <div class="container">
         <h1 class="display page-hero__title">
             <?php if (!empty($d['hero']['logo'])): ?>
@@ -34,7 +37,8 @@ $slides = array_values(array_filter(array_map(fn($x) => media_get($x['image'] ??
 </section>
 
 <?php if (!empty($d['about']['title'])): ?>
-<section class="section about" aria-labelledby="about-title">
+<section class="section about has-deco" aria-labelledby="about-title">
+    <?= deco('orn-verde.webp', 'bottom:-40px;left:-60px;width:300px', 'deco--hide-m') ?>
     <div class="container about__grid">
         <div class="about__copy">
             <h2 class="about__title" id="about-title"><?= e($d['about']['title']) ?></h2>
@@ -54,7 +58,8 @@ $slides = array_values(array_filter(array_map(fn($x) => media_get($x['image'] ??
 <?php partial('map', ['map' => $d['map'] ?? [], 'wide' => true]); ?>
 
 <?php if (!empty($d['programs'])): ?>
-<section class="section programs" aria-label="Programas">
+<section class="section programs has-deco" aria-label="Programas">
+    <?= deco('il-baguettes.webp', 'top:-90px;right:4%;width:90px;transform:rotate(12deg)', 'deco--hide-m') ?>
     <div class="container programs__grid">
         <?php foreach ($d['programs'] as $p): ?>
             <article class="program-card">

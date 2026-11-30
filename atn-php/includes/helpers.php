@@ -181,6 +181,26 @@ function render(string $template, array $vars = []): void
     include ROOT . '/templates/layout.php';
 }
 
+/**
+ * Adorno decorativo del manual de marca (trazos e ilustraciones en assets/brand/).
+ * $style: posición CSS, p. ej. 'top:10%;left:-40px;width:160px'
+ */
+function deco(string $file, string $style, string $class = ''): string
+{
+    return '<img class="deco ' . e($class) . '" src="' . e(url('/assets/brand/' . $file)) . '" alt="" aria-hidden="true" loading="lazy" decoding="async" style="' . e($style) . '">';
+}
+
+/** Iniciales para avatar sin foto. */
+function initials(string $name): string
+{
+    $parts = preg_split('/\s+/u', trim($name)) ?: [];
+    $out = '';
+    foreach (array_slice($parts, 0, 2) as $p) {
+        $out .= mb_strtoupper(mb_substr($p, 0, 1));
+    }
+    return $out;
+}
+
 function partial(string $name, array $vars = []): void
 {
     extract($vars, EXTR_SKIP);

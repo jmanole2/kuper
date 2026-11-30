@@ -93,6 +93,8 @@ function media_store(string $tmpPath, string $originalName, string $alt = '', bo
     if (in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true) && function_exists('imagecreatefromstring')) {
         $img = @imagecreatefromstring((string) file_get_contents($tmpPath));
         if ($img) {
+            imagealphablending($img, false);
+            imagesavealpha($img, true);
             if ($mime === 'image/jpeg') {
                 $img = media_fix_orientation($img, $tmpPath);
             }

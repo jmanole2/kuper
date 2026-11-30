@@ -19,10 +19,8 @@ function seed_content(): void
 
 function seed_run(): void
 {
-    $m = function (string $name, string $alt): int {
-        static $cache = [];
-        return $cache[$name] ??= media_store(ROOT . "/includes/seed/{$name}.jpg", "{$name}.jpg", $alt, false);
-    };
+    // Las imágenes reales se cargan en includes/updates.php (v1, materiales del cliente).
+    $m = fn(string $name, string $alt) => null;
 
     $rabanos = $m('aliado-rabanos', 'Rábanos frescos sobre fondo blanco');
     $cerezas = $m('aliado-cerezas', 'Cerezas sobre fondo claro');
@@ -110,7 +108,7 @@ function seed_run(): void
         ],
         'map' => $map('Encuentra tu panadería Amasando Tu Negocio'),
         'programs' => [
-            ['image' => $conv1, 'question' => '¿Quieres inicar un negocio de pan?', 'cta' => ['label' => 'Conoce Amasando Ideas', 'url' => '/ideas']],
+            ['image' => $conv1, 'question' => '¿Quieres iniciar un negocio de pan?', 'cta' => ['label' => 'Conoce Amasando Ideas', 'url' => '/ideas']],
             ['image' => $fotoFort, 'question' => '¿Buscas fortalecer y hacer crecer tu panadería?', 'cta' => ['label' => 'Conoce Amasando tu Negocio Fortalecimiento', 'url' => '/fortalecimiento']],
         ],
         'recetario' => ['enabled' => true, 'title' => 'Amasando Recuerdos: Un recetario con historia', 'items' => $recetarioItems],

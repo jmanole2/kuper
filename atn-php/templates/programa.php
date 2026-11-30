@@ -21,7 +21,8 @@ $bg = media_get($hero['background'] ?? null);
 </section>
 
 <?php if (!empty($p['intro']['title'])): ?>
-<section class="section program-intro" aria-labelledby="intro-title">
+<section class="section program-intro has-deco" aria-labelledby="intro-title">
+    <?= deco('il-pan.webp', 'top:-50px;right:3%;width:110px;transform:rotate(10deg)', 'deco--hide-m') ?>
     <div class="container program-intro__grid">
         <div class="program-intro__copy">
             <h2 class="h2 h2--flat" id="intro-title"><?= e($p['intro']['title']) ?></h2>
@@ -66,7 +67,8 @@ $bg = media_get($hero['background'] ?? null);
 <?php endif; ?>
 
 <?php if (!empty($p['process']['steps'])): ?>
-<section class="section process" aria-labelledby="proceso-title">
+<section class="section process has-deco" aria-labelledby="proceso-title">
+    <?= deco('orn-azul.webp', 'top:-40px;right:-80px;width:360px', 'deco--hide-m') ?>
     <div class="container">
         <?php if (!empty($p['process']['title'])): ?><h2 class="h2 h2--lg" id="proceso-title"><?= e($p['process']['title']) ?></h2><?php endif; ?>
         <ol class="process__list">

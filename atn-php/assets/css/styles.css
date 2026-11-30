@@ -1,9 +1,19 @@
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Manrope';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 800;
   font-display: swap;
-  src: url('../fonts/inter-latin.woff2') format('woff2');
+  src: url('../fonts/manrope-latin.woff2') format('woff2');
+}
+/* Acento tipográfico. El manual pide "Self Written Regular": si subes el archivo
+   assets/fonts/self-written.woff2 se activa automáticamente (ver templates/layout.php);
+   mientras tanto se usa Caveat como respaldo. */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('../fonts/caveat-latin.woff2') format('woff2');
 }
 
 /* ==========================================================================
@@ -12,7 +22,7 @@
    ========================================================================== */
 
 :root {
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --black: #000;
   --white: #fff;
   --gray: #828282;
@@ -1261,4 +1271,289 @@ address {
     height: 56px;
     padding: 10px;
   }
+}
+
+/* ==========================================================================
+   IDENTIDAD DE MARCA — Manual de marca Amasando tu Negocio 2026
+   Colores primarios: #27180B · #492D13 · #DDD3C7 · fondo #F2EFEB
+   Secundarios: rosa #E08AB9/#D34E86 · azul #42CDE9/#1B3EBC · amarillo #F6B92B
+   naranja #E46911 · verde #399240/#187640 · ocre #A86D16 · rojo #C62626
+   Titulares: Manrope ExtraBold (interletrado -34, interlineado 0.99)
+   Acento: Self Written · Texto corrido: Manrope Regular
+   ========================================================================== */
+:root {
+  --ink: #27180b;
+  --brown: #492d13;
+  --cream: #ddd3c7;
+  --paper: #f2efeb;
+  --rose: #e08ab9;
+  --magenta: #d34e86;
+  --sky: #42cde9;
+  --blue: #1b3ebc;
+  --yellow: #f6b92b;
+  --orange: #e46911;
+  --green: #399240;
+  --forest: #187640;
+  --ochre: #a86d16;
+  --red: #c62626;
+  --black: var(--ink);
+  --gray: #6f5f50;
+  --gray-icon: var(--brown);
+  --border: #e2d9cd;
+  --surface: var(--cream);
+  --radius: 18px;
+  --radius-lg: 24px;
+  --accent-font: 'Self Written', 'Caveat', cursive;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.display,
+.h2,
+.program-hero__name,
+.allies__logo span,
+.site-header__nav ul {
+  font-weight: 800;
+  letter-spacing: -0.034em;
+  line-height: 1.04;
+  color: var(--brown);
+}
+.h2--flat { letter-spacing: -0.02em; }
+.lead,
+.icon-item__desc,
+.stage-card__desc,
+.recetario__sub,
+.quote-card__detail { color: var(--gray); }
+.lead { font-weight: 400; }
+
+.accent {
+  font-family: var(--accent-font);
+  font-weight: 600;
+  font-size: 1.35em;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--magenta);
+}
+
+/* Botones: café con texto crema, esquinas suaves como los contenedores del manual */
+.btn {
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding: 14px 28px;
+  box-shadow: none;
+}
+.btn--lg { padding: 20px 36px; }
+.btn--primary { background: var(--brown); color: var(--paper); }
+.btn--primary:hover { background: var(--ink); }
+.btn--secondary { background: var(--cream); color: var(--brown); }
+.btn--secondary:hover { background: #d0c4b5; }
+.program-hero .btn--primary { background: var(--yellow); color: var(--ink); }
+.program-hero .btn--primary:hover { background: #ffc94f; }
+
+/* Encabezado */
+.site-header { font-weight: 600; color: var(--brown); }
+.site-header--light { color: var(--paper); }
+.site-header__brand img { height: 58px; width: auto; }
+.site-header__nav ul { font-size: inherit; font-weight: 600; letter-spacing: 0; color: inherit; gap: 36px; }
+.site-header__nav a[target="_blank"]::after { content: ' ↗'; font-size: 0.75em; opacity: 0.7; }
+
+/* Decoraciones (trazos e ilustraciones del manual) */
+.deco {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  height: auto;
+}
+.has-deco { position: relative; overflow-x: clip; }
+.has-deco > .container { position: relative; z-index: 1; }
+@media (max-width: 900px) {
+  .deco--hide-m { display: none; }
+}
+
+/* Portada (Inicio / Comunidad) */
+.page-hero { position: relative; overflow: hidden; }
+.page-hero__title { position: relative; z-index: 1; text-align: center; }
+.page-hero__logo { max-height: 220px; margin-inline: auto; }
+.page-hero .carousel,
+.page-hero .video { z-index: 1; border-radius: var(--radius-lg); }
+.page-hero__eyebrow { font-family: var(--accent-font); font-weight: 600; color: var(--magenta); letter-spacing: 0; font-size: 0.8em; }
+.carousel__dots button { background: rgba(242, 239, 235, 0.6); }
+.carousel__dots button.is-active { background: var(--yellow); }
+
+/* ¿Qué es? */
+.about__copy { font-weight: 400; color: var(--ink); }
+.about__title {
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  letter-spacing: -0.034em;
+  line-height: 1.04;
+  color: var(--brown);
+}
+.about__media { border-radius: var(--radius-lg); }
+
+/* Aliados: contenedores de color con el logo al centro */
+.allies__card { border-radius: var(--radius-lg); background: var(--cream); }
+.allies__item:nth-child(3n+1) .allies__card { background: var(--rose); }
+.allies__item:nth-child(3n+2) .allies__card { background: var(--sky); }
+.allies__item:nth-child(3n+3) .allies__card { background: var(--yellow); }
+.allies__card .fill-img { opacity: 0.18; mix-blend-mode: multiply; }
+.allies__logo { padding: 18%; }
+.allies__logo img {
+  padding: 22px 26px;
+  background: #fff;
+  border-radius: 20px;
+  max-height: 70%;
+  box-shadow: 0 10px 30px rgba(39, 24, 11, 0.12);
+}
+.allies__logo span {
+  position: static;
+  font-size: clamp(32px, 3.2vw, 48px);
+  color: var(--ink);
+  text-align: center;
+}
+.allies__heading { color: var(--brown); }
+
+/* Íconos con círculo de color */
+.icon-item__icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--rose);
+  color: var(--ink);
+}
+.icon-grid__list > :nth-child(5n+2) .icon-item__icon,
+.process__list > :nth-child(5n+2) .icon-item__icon { background: var(--sky); }
+.icon-grid__list > :nth-child(5n+3) .icon-item__icon,
+.process__list > :nth-child(5n+3) .icon-item__icon { background: var(--yellow); }
+.icon-grid__list > :nth-child(5n+4) .icon-item__icon,
+.process__list > :nth-child(5n+4) .icon-item__icon { background: #9fd2a3; }
+.icon-grid__list > :nth-child(5n+5) .icon-item__icon,
+.process__list > :nth-child(5n+5) .icon-item__icon { background: #f4a46b; }
+.icon-item__title { font-weight: 700; color: var(--brown); }
+.process__num { color: var(--magenta); }
+
+/* Bloques con imagen */
+.split__media,
+.program-card__image,
+.call__image,
+.stage-card__image,
+.program-intro__media,
+.recetario__image { border-radius: var(--radius-lg); }
+.program-card__question { font-weight: 700; color: var(--brown); }
+
+/* Mapa sin imagen: tarjeta de marca */
+.map-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: var(--green);
+  color: var(--paper);
+  text-decoration: none;
+  text-align: center;
+  font-weight: 800;
+  font-size: clamp(22px, 2.2vw, 30px);
+  letter-spacing: -0.02em;
+  overflow: hidden;
+}
+.map-card svg { width: 56px; height: 56px; }
+.map-card small { font-weight: 600; font-size: 15px; opacity: 0.85; letter-spacing: 0; }
+.map-card img { position: absolute; width: 34%; opacity: 0.95; }
+.map-card img:nth-of-type(1) { right: -4%; bottom: -8%; transform: rotate(-12deg); }
+.map-card img:nth-of-type(2) { left: -3%; top: -6%; width: 26%; transform: rotate(14deg); }
+.map-card:hover { background: var(--forest); }
+
+/* Testimonios */
+.quote-card { background: #fff; border: 0; border-radius: var(--radius-lg); box-shadow: 0 12px 34px rgba(39, 24, 11, 0.07); }
+.quote-card__text { font-weight: 600; color: var(--ink); }
+.quote-card__avatar { background: var(--rose); display: grid; place-items: center; font-weight: 800; color: var(--ink); }
+.testimonials__grid > li:nth-child(3n+2) .quote-card__avatar { background: var(--sky); }
+.testimonials__grid > li:nth-child(3n+3) .quote-card__avatar { background: var(--yellow); }
+.quote-card__name { color: var(--brown); font-weight: 700; }
+
+/* Recetario: portada de marca cuando no hay imagen */
+.recetario__cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10%;
+  color: var(--paper);
+  background: var(--brown);
+  overflow: hidden;
+}
+.recetario__grid > li:nth-child(2n) .recetario__cover { background: var(--red); }
+.recetario__cover strong { font-size: clamp(28px, 3vw, 44px); font-weight: 800; letter-spacing: -0.034em; line-height: 1; }
+.recetario__cover .accent { color: var(--yellow); font-size: clamp(28px, 2.6vw, 40px); }
+.recetario__cover > div { position: relative; z-index: 1; }
+.recetario__cover img.il { position: absolute; right: -10%; top: 22%; width: 58%; transform: rotate(-12deg); opacity: 0.95; }
+.recetario__cover img.logo { position: relative; z-index: 1; width: 42%; }
+.recetario__name { font-weight: 700; color: var(--brown); }
+.recetario__download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--brown);
+  color: var(--paper);
+  text-decoration: none;
+  font-weight: 700;
+}
+.recetario__download:hover { background: var(--ink); }
+.recetario__soon { margin-top: 8px; color: var(--gray); font-style: italic; }
+
+/* Programa: portada */
+.program-hero { background: var(--brown); color: var(--paper); }
+.program-hero__dimmer { background: linear-gradient(180deg, rgba(39, 24, 11, 0.55), rgba(39, 24, 11, 0.35) 40%, rgba(39, 24, 11, 0.7)); }
+.program-hero__name { color: var(--paper); }
+.program-hero__title img { max-height: 200px; }
+.program-hero__subtitle { font-family: var(--accent-font); font-size: clamp(30px, 3vw, 44px); font-weight: 600; color: var(--yellow); }
+
+.eligibility__list li::marker { color: var(--magenta); }
+.eligibility__list { font-weight: 500; }
+.stage-card__title { font-weight: 700; color: var(--brown); }
+
+/* Pie de página café (como la última lámina del manual) */
+.site-footer {
+  position: relative;
+  overflow: hidden;
+  margin-top: 120px;
+  padding: 0 0 48px;
+  background: var(--brown);
+  color: var(--paper);
+}
+.site-footer > .container::before { display: none; }
+.site-footer__grid { padding-top: 64px; }
+.site-footer__name img { height: 64px; width: auto; }
+.site-footer__social a { color: var(--cream); }
+.site-footer__social a:hover { color: var(--yellow); }
+.site-footer__legal a { color: var(--paper); }
+.site-footer__logos img { height: 40px; filter: brightness(0) invert(0.95); }
+.site-footer .deco { opacity: 0.9; }
+.site-footer__bottom { position: relative; z-index: 1; margin-top: 40px; font-size: 14px; color: var(--cream); opacity: 0.8; }
+
+.whatsapp-fab { background: #25d366; color: #fff; padding: 13px; }
+.whatsapp-fab:hover { color: #fff; }
+
+/* Páginas legales */
+.legal__inner .h2 { color: var(--brown); }
+
+:focus-visible { outline-color: var(--magenta); }
+@media (max-width: 900px) {
+  .allies__logo { padding: 8%; }
+  .allies__logo img { max-height: 85%; max-width: 70%; padding: 14px 18px; }
+  .site-header__brand img { height: 44px; }
 }

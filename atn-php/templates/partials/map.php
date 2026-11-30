@@ -8,8 +8,16 @@ $embedOk = preg_match('#^https://(www\.)?google\.[a-z.]+/maps/#i', $embed);
         <div class="split__media map-section__media">
             <?php if ($embedOk): ?>
                 <iframe src="<?= e($embed) ?>" title="<?= e($map['title']) ?>" loading="lazy" allowfullscreen></iframe>
-            <?php else: ?>
-                <?= img_fill($map['image'] ?? null, ['sizes' => '(max-width: 900px) 100vw, 629px']) ?>
+            <?php elseif (!empty($map['image'])): ?>
+                <?= img_fill($map['image'], ['sizes' => '(max-width: 900px) 100vw, 629px']) ?>
+            <?php else: $mapHref = $map['primaryButton']['url'] ?? ''; ?>
+                <a class="map-card" <?= link_attrs($mapHref ?: '#') ?>>
+                    <img src="<?= e(url('/assets/brand/il-concha.webp')) ?>" alt="">
+                    <img src="<?= e(url('/assets/brand/il-pan-amarillo.webp')) ?>" alt="">
+                    <?= icon('pin') ?>
+                    <span>Mapa de panaderías<br>Amasando Tu Negocio</span>
+                    <small>Abrir en Google Maps ↗</small>
+                </a>
             <?php endif; ?>
         </div>
         <div class="split__copy">
