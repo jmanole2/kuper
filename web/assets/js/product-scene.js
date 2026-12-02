@@ -695,7 +695,9 @@ renderer.setAnimationLoop(() => {
   const inHeroState = !inValores && !inBrandValues;
   // Desplaza el render completo con el video sin mover la cubeta dentro de la cámara;
   // así conserva su perspectiva y no expone la base durante el scroll.
-  const heroScreenOffset = inHeroState ? Math.max(0, s) : 0;
+  // En teléfono el canvas va pegado al documento (CSS) y se desplaza solo con el
+  // scroll nativo; moverlo por código se atrasa un cuadro y la cubeta "flota".
+  const heroScreenOffset = inHeroState && !compactBucketLayout.matches ? Math.max(0, s) : 0;
   canvas.style.transform = `translate3d(0, ${-heroScreenOffset}px, 0)`;
   const targetBucketY = inBrandValues && !compactValuesLayout
     ? -0.46
