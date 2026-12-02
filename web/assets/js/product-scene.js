@@ -25,14 +25,26 @@ const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerH
 camera.position.set(0, 0.95, 3.1);
 camera.lookAt(0, 0.42, 0);
 
-function onResize() {
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+// Tamaño del canvas. En teléfono, cuando Safari/Chrome esconde o muestra sus
+// barras al hacer scroll solo cambia el alto de la ventana: se ignora ese cambio
+// (si no, la cubeta "brinca" de tamaño/posición). Solo se recalcula si cambia el ancho.
+let viewW = window.innerWidth, viewH = window.innerHeight;
+const phoneLayout = window.matchMedia('(max-width: 820px)');
+function viewportChangedForReal() {
+  const w = window.innerWidth, h = window.innerHeight;
+  if (phoneLayout.matches && w === viewW && Math.abs(h - viewH) < 160) return false;
+  viewW = w; viewH = h;
+  return true;
+}
+function onResize(e) {
+  if (e && !viewportChangedForReal()) return;
+  renderer.setSize(viewW, viewH, false);
   // El canvas mide exactamente lo visible. Con 100vh (client-adjustments.css),
   // en iPhone el canvas es más alto que la pantalla cuando se ve la barra de
   // Safari y la cubeta se dibuja más abajo de donde debe ir.
-  canvas.style.setProperty('width', `${window.innerWidth}px`, 'important');
-  canvas.style.setProperty('height', `${window.innerHeight}px`, 'important');
-  camera.aspect = window.innerWidth / window.innerHeight;
+  canvas.style.setProperty('width', `${viewW}px`, 'important');
+  canvas.style.setProperty('height', `${viewH}px`, 'important');
+  camera.aspect = viewW / viewH;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
@@ -328,8 +340,8 @@ function handleNear(clientX, clientY) {
     const pos = part.geometry.attributes.position;
     for (let i = 0; i < pos.count; i += 6) {
       handlePt.fromBufferAttribute(pos, i).applyMatrix4(part.matrixWorld).project(camera);
-      const sx = (handlePt.x + 1) * 0.5 * window.innerWidth;
-      const sy = (1 - handlePt.y) * 0.5 * window.innerHeight;
+      const sx = (handlePt.x + 1) * 0.5 * viewW;
+      const sy = (1 - handlePt.y) * 0.5 * viewH;
       if (Math.hypot(sx - clientX, sy - clientY) < HANDLE_GRAB_PX) { hit = true; break; }
     }
   });
@@ -448,8 +460,8 @@ function projectedBucketBounds() {
         .fromBufferAttribute(positions, index)
         .applyMatrix4(part.matrixWorld)
         .project(camera);
-      const screenX = (bucketProjectionPoint.x + 1) * 0.5 * window.innerWidth;
-      const screenY = (1 - bucketProjectionPoint.y) * 0.5 * window.innerHeight;
+      const screenX = (bucketProjectionPoint.x + 1) * 0.5 * viewW;
+      const screenY = (1 - bucketProjectionPoint.y) * 0.5 * viewH;
       if (screenX < bounds.left) bounds.left = screenX;
       if (screenX > bounds.right) bounds.right = screenX;
       if (screenY < bounds.top) bounds.top = screenY;
