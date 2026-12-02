@@ -47,15 +47,13 @@ export async function buildApplePass(customer) {
   });
   pass.type = 'storeCard';
 
-  pass.headerFields.push({ key: 'stamps', label: 'SELLOS', value: `${s.stamps}/${s.perCard}` });
   pass.secondaryFields.push(
-    { key: 'next', label: 'HASTA PRÓX. PREMIO', value: plural(s.next.remaining, 'sello', 'sellos') },
+    { key: 'next', label: 'HASTA PROX PREMIO', value: plural(s.next.remaining, 'sello', 'sellos') },
     {
       key: 'available', label: 'PREMIOS DISPONIBLES',
       value: plural(s.available.length, 'premio', 'premios'), textAlignment: 'PKTextAlignmentRight',
     },
   );
-  pass.auxiliaryFields.push({ key: 'member', label: 'CLIENTE', value: s.name });
 
   pass.backFields.push(
     // Cambiar este campo hace que iOS muestre el texto como notificación.
