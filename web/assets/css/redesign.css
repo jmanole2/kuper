@@ -1721,3 +1721,28 @@ html.is-bucket-dragging * {
   .brand-value-card-heading h3 { font-size: 14px; }
   .brand-value-card.active .brand-value-card-heading h3 { font-size: 15px; }
 }
+
+/* ===== Teléfono: hero con número más chico, menos espacio arriba y más cubeta ===== */
+@media (max-width: 575.98px) {
+  .np-hero { padding-top: calc(var(--np-nav-h) + 24px); }
+  .np-hero-title { margin-top: 8px; }
+  .np-hero-stat strong { font-size: clamp(46px, 14vw, 64px); }
+  .np-hero-stat > span { font-size: 9.5px; }
+  .np-hero-floor { min-height: 220px; }
+}
+
+/* ===== Teléfono y tableta vertical: Valores con el ícono arriba y bloques a lo ancho ===== */
+@media (max-width: 820px) {
+  .brand-values-rail { left: 12px !important; right: 12px !important; padding: 34px 6px 20px !important; }
+  .brand-value-card { flex-direction: column; align-items: stretch; transform: none; }
+  .brand-value-card.active { transform: none; }
+  .brand-value-lid {
+    width: 56px; height: 56px; flex: 0 0 56px;
+    margin: 0 0 -28px 22px;
+    align-self: flex-start;
+  }
+  .brand-value-card-body { width: 100%; padding: 34px 20px 14px; }
+  .brand-value-card-body::after { display: none; }
+  .brand-value-card.active .brand-value-card-body { min-height: 0; }
+  .brand-value-card p { font-size: 13px; text-align: left !important; text-align-last: auto !important; hyphens: manual !important; }
+}
