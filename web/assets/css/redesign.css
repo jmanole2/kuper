@@ -1751,3 +1751,22 @@ html.is-bucket-dragging * {
   .brand-value-card.active .brand-value-card-body { min-height: 0; }
   .brand-value-card p { font-size: 13px; text-align: left !important; text-align-last: auto !important; hyphens: manual !important; }
 }
+
+/* ===== Teléfono: Valores como lista normal (sin el recorrido largo) ===== */
+@media (max-width: 820px) {
+  .brand-values-section.is-list { height: auto !important; min-height: 0 !important; }
+  .brand-values-section.is-list .brand-values-sticky {
+    position: relative !important; height: auto !important; min-height: 0;
+    border-top: 0; padding: 96px 0 40px; opacity: 1 !important;
+  }
+  .brand-values-section.is-list .brand-values-eyebrow,
+  .brand-values-section.is-list .brand-values-heading { position: relative !important; top: auto !important; inset: auto !important; }
+  .brand-values-section.is-list .brand-values-heading { margin: 24px 0 8px; }
+  .brand-values-section.is-list .brand-values-rail {
+    position: relative !important; inset: auto !important; top: auto !important;
+    height: auto; overflow: visible;
+  }
+  .brand-values-section.is-list .brand-values-track { transform: none !important; gap: 22px; }
+  .brand-values-section.is-list .brand-value-card { opacity: 1 !important; cursor: default; }
+  .brand-values-section.is-list .brand-values-counter { display: none; }
+}

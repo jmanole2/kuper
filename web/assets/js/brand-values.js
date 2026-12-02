@@ -105,11 +105,27 @@
     window.brandValuesState.activeIndex = activeIndex;
   }
 
-  window.addEventListener('scroll', update, { passive: true });
+  // En teléfono los valores se muestran como lista normal (sin recorrido largo):
+  // todas las tarjetas abiertas, sin movimiento con el scroll.
+  const compact = window.matchMedia('(max-width: 820px)');
+  function applyCompact() {
+    section.classList.toggle('is-list', compact.matches);
+    if (compact.matches) {
+      cards.forEach((card) => { card.classList.add('active'); card.classList.remove('past'); });
+      track.style.transform = 'none';
+      currentIndex = -1;
+    } else {
+      update();
+    }
+  }
+  const onScroll = () => { if (!compact.matches) update(); };
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', () => {
+    if (compact.matches) return;
     update();
     requestAnimationFrame(centerActiveCard);
   });
+  compact.addEventListener('change', applyCompact);
 
   // Clic en una tarjeta: scroll suave hasta el tramo de ese valor.
   cards.forEach((card, i) => {
@@ -122,10 +138,11 @@
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: top + total * ((i + 0.5) / cards.length), behavior: reduce ? 'auto' : 'smooth' });
     };
-    card.addEventListener('click', go);
+    card.addEventListener('click', () => { if (!compact.matches) go(); });
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
 
   activateCard(0);
   update();
+  applyCompact();
 })();

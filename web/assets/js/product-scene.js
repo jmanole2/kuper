@@ -342,7 +342,7 @@ const bucketTouchEl = document.createElement('div');
 bucketTouchEl.className = 'np-bucket-touch';
 bucketTouchEl.setAttribute('aria-hidden', 'true');
 Object.assign(bucketTouchEl.style, {
-  position: 'absolute', zIndex: '4', touchAction: 'none', pointerEvents: 'auto'
+  position: 'absolute', zIndex: '4', touchAction: 'pan-y', pointerEvents: 'auto'
 });
 heroEl?.appendChild(bucketTouchEl);
 

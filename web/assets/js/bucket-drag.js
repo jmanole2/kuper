@@ -58,7 +58,11 @@ export function initBucketDrag(opts = {}) {
     e.preventDefault();
     // igual que en el editor: theta -= dx·k, phi = clamp(phi - dy·k)
     st.yaw += (e.clientX - st.lastX) * o.sensitivity;
-    st.pitch = Math.min(o.maxPitch, Math.max(o.minPitch, st.pitch + (e.clientY - st.lastY) * o.sensitivity));
+    // Con el dedo solo gira de lado: deslizar arriba/abajo hace scroll de la página
+    // (touch-action: pan-y) y la cubeta se queda quieta.
+    if (e.pointerType === 'mouse') {
+      st.pitch = Math.min(o.maxPitch, Math.max(o.minPitch, st.pitch + (e.clientY - st.lastY) * o.sensitivity));
+    }
     st.lastX = e.clientX; st.lastY = e.clientY;
     st.lastTouch = performance.now();
   };
