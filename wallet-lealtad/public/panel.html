@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel · Tarjeta de lealtad</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  #video-wrap { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 1; display: none; margin-top: 12px; }
+  #video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #video-wrap::after { content: ""; position: absolute; inset: 18%; border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+  .big { font-size: 20px; padding: 20px; }
+  .who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .who h2 { font-size: 22px; margin: 0; }
+  .reward { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .reward button { width: auto; margin: 0; padding: 10px 14px; background: var(--ok); }
+  .toast { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 448px; margin: 0 auto; padding: 14px 16px; border-radius: 12px; color: #fff; font-weight: 600; background: var(--ok); transform: translateY(150%); transition: transform .25s; z-index: 10; }
+  .toast { visibility: hidden; }
+  .toast.show { transform: none; visibility: visible; }
+  .toast.err { background: var(--err); }
+  .history { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .history li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  .history li.undone { text-decoration: line-through; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand" id="business">Panel</div>
+
+  <!-- Login -->
+  <form class="card" id="login" hidden>
+    <h2>Entrar al panel</h2>
+    <label for="pin">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <button type="submit">Entrar</button>
+    <div class="error" id="login-error"></div>
+  </form>
+
+  <!-- App -->
+  <section id="app" hidden>
+    <div class="stats">
+      <div class="stat"><b id="s-stamps">–</b><span>sellos hoy</span></div>
+      <div class="stat"><b id="s-redeemed">–</b><span>canjes hoy</span></div>
+      <div class="stat"><b id="s-new">–</b><span>clientes nuevos</span></div>
+    </div>
+
+    <button class="big" id="scan">Escanear tarjeta</button>
+    <div id="video-wrap"><video id="video" playsinline muted></video></div>
+    <button class="secondary" id="stop-scan" hidden>Cancelar escaneo</button>
+
+    <form class="row" id="search" style="margin-top:12px">
+      <input id="q" type="text" placeholder="Teléfono o código de 6 caracteres" autocomplete="off">
+      <button type="submit" class="secondary" style="flex:0 0 auto;width:auto;margin:0">Buscar</button>
+    </form>
+
+    <div class="card" id="customer" hidden>
+      <div class="who"><h2 id="c-name"></h2><span class="muted small" id="c-phone"></span></div>
+      <img class="strip" id="c-strip" alt="" style="margin:14px 0 8px">
+      <p class="small muted" id="c-next"></p>
+      <button class="big" id="stamp">+1 sello</button>
+      <div id="c-rewards" style="margin-top:16px"></div>
+      <button class="secondary" id="undo">Deshacer último sello</button>
+      <button class="secondary" id="copy">Copiar liga de su tarjeta</button>
+      <h2 style="margin-top:20px;font-size:15px">Historial</h2>
+      <ul class="history" id="c-history"></ul>
+    </div>
+
+    <button class="secondary" id="logout" style="margin-top:32px">Salir</button>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/vendor/jsQR.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null;
+
+function toast(msg, err = false) {
+  const t = $('toast');
+  t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => (t.className = 'toast'), 3500);
+}
+
+async function api(path, body) {
+  const r = await fetch('/api/staff' + path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/login') showLogin();
+  if (!r.ok) { const e = new Error(data.error || 'Error'); e.status = r.status; throw e; }
+  return data;
+}
+
+function showLogin() { $('login').hidden = false; $('app').hidden = true; $('pin').focus(); }
+function showApp() { $('login').hidden = true; $('app').hidden = false; loadStats(); }
+
+async function loadStats() {
+  try {
+    const s = await api('/stats');
+    $('s-stamps').textContent = s.stampsToday; $('s-redeemed').textContent = s.redeemedToday; $('s-new').textContent = s.newToday;
+  } catch {}
+}
+
+const fmt = (t) => new Date(t).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+const label = (e) => e.type === 'stamp' ? '+1 sello' : e.type === 'redeem' ? `Canje: ${e.data.name}` : 'Corrección';
+
+function render(c) {
+  current = c;
+  $('customer').hidden = false;
+  $('c-name').textContent = c.name;
+  $('c-phone').textContent = c.phone.replace(/(\d{2})(\d{4})(\d{4})/, '$1 $2 $3');
+  $('c-strip').src = `/img/hero/${c.stamps}.png`;
+  $('c-strip').alt = `${c.stamps} de ${c.perCard} sellos`;
+  $('c-next').textContent = `${c.stamps} de ${c.perCard} sellos · faltan ${c.next.remaining} para ${c.next.name}`;
+  const box = $('c-rewards');
+  box.replaceChildren();
+  if (c.available.length) {
+    const h = document.createElement('h2'); h.style.fontSize = '15px'; h.textContent = 'Premios disponibles'; box.append(h);
+    for (const r of c.available) {
+      const row = document.createElement('div'); row.className = 'reward';
+      const name = document.createElement('span'); name.textContent = r.name;
+      const b = document.createElement('button'); b.textContent = 'Canjear';
+      b.onclick = () => redeem(r);
+      row.append(name, b); box.append(row);
+    }
+  }
+  $('c-history').replaceChildren(...c.history.map((e) => {
+    const li = document.createElement('li'); if (e.undone) li.className = 'undone';
+    const a = document.createElement('span'); a.textContent = label(e);
+    const b = document.createElement('span'); b.textContent = fmt(e.created_at);
+    li.append(a, b); return li;
+  }));
+  $('customer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function open(q) {
+  try { render(await api('/customer?q=' + encodeURIComponent(q))); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function stamp(force = false) {
+  $('stamp').disabled = true;
+  try {
+    const c = await api('/stamp', { serial: current.serial, force });
+    render(c);
+    toast(c.earned.length ? `¡Ganó ${c.earned.join(' y ')}!` : `Sello agregado: ${c.stamps}/${c.perCard}`);
+    loadStats();
+  } catch (e) {
+    if (e.status === 429 && confirm(e.message + '\n\n¿Sumar el sello de todos modos?')) return stamp(true);
+    if (e.status !== 429) toast(e.message, true);
+  } finally { $('stamp').disabled = false; }
+}
+
+async function redeem(r) {
+  if (!confirm(`¿Canjear "${r.name}"?`)) return;
+  try { const c = await api('/redeem', { serial: current.serial, rewardId: r.id }); render(c); toast(`Canjeado: ${c.redeemed}`); loadStats(); }
+  catch (e) { toast(e.message, true); }
+}
+
+$('stamp').onclick = () => stamp();
+$('undo').onclick = async () => {
+  if (!confirm('¿Deshacer el último sello?')) return;
+  try { render(await api('/undo', { serial: current.serial })); toast('Sello retirado'); loadStats(); }
+  catch (e) { toast(e.message, true); }
+};
+$('copy').onclick = async () => {
+  const url = location.origin + current.cardUrl;
+  try { await navigator.clipboard.writeText(url); toast('Liga copiada. Mándasela al cliente.'); }
+  catch { prompt('Copia la liga:', url); }
+};
+$('search').onsubmit = (e) => { e.preventDefault(); if ($('q').value.trim()) open($('q').value); };
+$('logout').onclick = async () => { await api('/logout', {}); showLogin(); };
+$('login').onsubmit = async (e) => {
+  e.preventDefault(); $('login-error').textContent = '';
+  try { await api('/login', { pin: $('pin').value }); $('pin').value = ''; showApp(); }
+  catch (err) { $('login-error').textContent = err.message; }
+};
+
+// ---------- Escáner QR ----------
+let stream = null;
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+function stopScan() {
+  stream?.getTracks().forEach((t) => t.stop()); stream = null;
+  $('video-wrap').style.display = 'none'; $('stop-scan').hidden = true; $('scan').hidden = false;
+}
+
+function tick() {
+  if (!stream) return;
+  const v = $('video');
+  if (v.readyState === v.HAVE_ENOUGH_DATA) {
+    const size = Math.min(v.videoWidth, v.videoHeight, 720);
+    canvas.width = canvas.height = size;
+    const sx = (v.videoWidth - size) / 2, sy = (v.videoHeight - size) / 2;
+    ctx.drawImage(v, sx, sy, size, size, 0, 0, size, size);
+    const code = jsQR(ctx.getImageData(0, 0, size, size).data, size, size, { inversionAttempts: 'dontInvert' });
+    if (code?.data) { navigator.vibrate?.(80); stopScan(); open(code.data); return; }
+  }
+  requestAnimationFrame(tick);
+}
+
+$('scan').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch {
+    return toast('No se pudo abrir la cámara. Revisa los permisos (requiere HTTPS).', true);
+  }
+  $('video').srcObject = stream; await $('video').play();
+  $('video-wrap').style.display = 'block'; $('stop-scan').hidden = false; $('scan').hidden = true;
+  requestAnimationFrame(tick);
+};
+$('stop-scan').onclick = stopScan;
+
+fetch('/api/program').then((r) => r.json()).then((p) => {
+  $('business').textContent = `${p.business} · Panel`;
+  document.documentElement.style.setProperty('--brand', p.colors.foreground);
+});
+api('/stats').then(showApp).catch(() => showLogin());
+</script>
+</body>
+</html>

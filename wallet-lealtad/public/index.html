@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarjeta de lealtad</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+  <div class="brand" id="business">&nbsp;</div>
+  <h1>Tu tarjeta de sellos, en tu celular</h1>
+  <p class="muted">Regístrate en 10 segundos, guárdala en Apple Wallet o Google Wallet y junta sellos en cada visita.</p>
+
+  <div class="card">
+    <h2>Premios</h2>
+    <ul class="rewards" id="rewards"></ul>
+  </div>
+
+  <form class="card" id="form" novalidate>
+    <label for="name">Nombre</label>
+    <input id="name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Tu nombre">
+    <label for="phone">Celular</label>
+    <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10 dígitos">
+    <label class="check"><input id="accept" type="checkbox"> <span class="small">Acepto el <a id="privacy" href="#" target="_blank" rel="noopener">aviso de privacidad</a> y que mis datos se usen solo para el programa de lealtad.</span></label>
+    <button id="submit" type="submit">Obtener mi tarjeta</button>
+    <div class="error" id="error" role="alert"></div>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+fetch('/api/program').then((r) => r.json()).then((p) => {
+  document.title = `Tarjeta de lealtad · ${p.business}`;
+  $('business').textContent = p.business;
+  document.documentElement.style.setProperty('--brand', p.colors.foreground);
+  $('rewards').replaceChildren(...p.rewards.map((r) => {
+    const li = document.createElement('li');
+    const name = document.createElement('span'); name.textContent = r.name;
+    const n = document.createElement('b'); n.textContent = `${r.stamps} sellos`;
+    li.append(name, n);
+    return li;
+  }));
+  if (p.privacyUrl) $('privacy').href = p.privacyUrl;
+  else $('privacy').replaceWith(document.createTextNode('aviso de privacidad'));
+});
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('error').textContent = '';
+  $('submit').disabled = true;
+  try {
+    const r = await fetch('/api/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('name').value, phone: $('phone').value, accept: $('accept').checked }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'No se pudo registrar.');
+    location.href = data.url;
+  } catch (err) {
+    $('error').textContent = err.message;
+    $('submit').disabled = false;
+  }
+});
+</script>
+</body>
+</html>

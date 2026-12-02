@@ -1,0 +1,29 @@
+# Servidor + HTTPS automático (Caddy). Requiere DOMAIN en .env apuntando por DNS a este servidor.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "3000"
+    volumes:
+      - ./data:/data
+      - ./certs:/app/certs:ro
+      - ./config.json:/app/config.json:ro
+      - ./assets:/app/assets:ro
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:

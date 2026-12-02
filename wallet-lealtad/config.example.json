@@ -1,0 +1,24 @@
+{
+  "business": {
+    "name": "Mi Café",
+    "website": "https://instagram.com/micafe",
+    "phone": "55 0000 0000",
+    "address": "Calle 123, Col. Centro, CDMX",
+    "privacyUrl": ""
+  },
+  "colors": {
+    "background": "#FDFDF8",
+    "foreground": "#2F5FE0",
+    "label": "#2F5FE0",
+    "stripBackground": "#FDFDF8"
+  },
+  "stampsPerCard": 10,
+  "rewards": [
+    { "stamps": 4, "name": "Café americano gratis" },
+    { "stamps": 7, "name": "Postre gratis" },
+    { "stamps": 10, "name": "Desayuno gratis" }
+  ],
+  "stampCooldownMinutes": 60,
+  "undoWindowMinutes": 30,
+  "terms": "Un sello por visita con consumo. Los premios no son canjeables por efectivo ni acumulables con otras promociones. Válido solo en sucursal."
+}

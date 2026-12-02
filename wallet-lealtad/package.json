@@ -1,0 +1,26 @@
+{
+  "name": "wallet-lealtad",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tarjeta de lealtad con sellos para Apple Wallet y Google Wallet",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "assets": "node scripts/placeholder-assets.js",
+    "google:class": "node scripts/google-class.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "google-auth-library": "^11.3.4",
+    "jsqr": "^1.4.0",
+    "passkit-generator": "^3.7.0",
+    "sharp": "^0.35.6"
+  }
+}
