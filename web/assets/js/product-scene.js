@@ -500,7 +500,7 @@ function fitHeroBucketScale() {
     return { width: b.right - b.left, height: b.bottom - b.top };
   });
   if (!(size.width > 0 && size.height > 0)) return BUCKET_BASE_SCALE;
-  const fit = Math.min(1, (floorRect.height * 0.98) / size.height, (window.innerWidth * 0.8) / size.width);
+  const fit = Math.min(1, (floorRect.height * 0.9) / size.height, (window.innerWidth * 0.8) / size.width);
   return BUCKET_BASE_SCALE * fit;
 }
 

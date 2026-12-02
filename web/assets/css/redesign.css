@@ -1728,7 +1728,12 @@ html.is-bucket-dragging * {
   .np-hero-title { margin-top: 8px; }
   .np-hero-stat strong { font-size: clamp(46px, 14vw, 64px); }
   .np-hero-stat > span { font-size: 9.5px; }
-  .np-hero-floor { min-height: 220px; }
+  /* el espacio de la cubeta se ajusta al alto real de la pantalla (barras del navegador incluidas) */
+  .np-hero-floor { min-height: 120px; margin-top: 14px; }
+  /* la sección Experiencia sube 40 px sobre el hero: se deja ese espacio libre abajo */
+  .np-hero { padding-bottom: calc(40px + 14px + env(safe-area-inset-bottom, 0px)); }
+  /* el aviso deja libre el botón de WhatsApp por la derecha (no por abajo) */
+  .np-hero-hint { margin-bottom: 0 !important; margin-right: 66px !important; }
 }
 
 /* ===== Teléfono y tableta vertical: Valores con el ícono arriba y bloques a lo ancho ===== */
