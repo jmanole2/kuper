@@ -554,7 +554,16 @@ function updateBucketTouchArea() {
   });
 }
 
+let anchorWidth = 0;
+let anchorLocked = false;   // se fija cuando la página ya cargó (fuentes, imágenes)
+const lockAnchor = () => setTimeout(() => { anchorLocked = true; }, 600);
+if (document.readyState === 'complete') lockAnchor(); else window.addEventListener('load', lockAnchor, { once: true });
 function updateHeroBucketAnchor() {
+  // En teléfono el tamaño y la posición de la cubeta se calculan una sola vez
+  // (y de nuevo solo si cambia el ancho, p. ej. al girar el teléfono). Así no
+  // cambia de tamaño cuando el navegador esconde o muestra sus barras al hacer scroll.
+  if (phoneLayout.matches && anchorLocked && window.innerWidth === anchorWidth) return;
+  anchorWidth = window.innerWidth;
   heroBaseScale = fitHeroBucketScale();
   if (!heroAnchorInitialized) bucket.scale.setScalar(heroBaseScale);
 
