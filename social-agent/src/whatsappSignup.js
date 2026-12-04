@@ -129,8 +129,11 @@ export async function conectar(client, { code, waba_id, phone_number_id, evento 
 
   // 4. Número nuevo: registrarlo. Coexistencia: ya está registrado en la app; se sincronizan sus contactos.
   if (coexistencia) {
-    try { await graph('POST', `${phone}/smb_app_data`, { token, body: { messaging_product: 'whatsapp', sync_type: 'smb_app_state_sync' } }); }
-    catch (e) { avisos.push(`No se pudieron sincronizar los contactos (${e.message}).`); }
+    // Contactos y luego el historial de chats (Meta solo deja pedirlos en las primeras 24 horas, una vez cada uno).
+    for (const [tipo, que] of [['smb_app_state_sync', 'los contactos'], ['history', 'el historial de chats']]) {
+      try { await graph('POST', `${phone}/smb_app_data`, { token, body: { messaging_product: 'whatsapp', sync_type: tipo } }); }
+      catch (e) { avisos.push(`No se pudo pedir ${que} (${e.message}).`); }
+    }
     pin = creds.whatsapp?.pin || null;
   } else {
     try { await graph('POST', `${phone}/register`, { token, body: { messaging_product: 'whatsapp', pin } }); }
@@ -143,4 +146,18 @@ export async function conectar(client, { code, waba_id, phone_number_id, evento 
     waba_id: waba, phone_id: phone, token, pin, coexistencia, solo_panel: soloPanel, numero: info.display_phone_number || '', nombre: info.verified_name || '', conectado_at: new Date().toISOString() } } });
   db.logEvent({ clientId: client.id, tipo: 'whatsapp_conectado', detalle: `${info.display_phone_number || phone}${coexistencia ? ' (coexistencia)' : ''}` });
   return { numero: info.display_phone_number || phone, nombre: info.verified_name || '', coexistencia, avisos };
+}
+
+/** Pide a Meta (otra vez) los contactos y el historial de la app, con la conexión ya guardada. Solo sirve en las
+ *  primeras 24 horas después de conectar con coexistencia, y Meta acepta cada uno una sola vez. */
+export async function pedirHistorial(client, tipos = ['smb_app_state_sync', 'history']) {
+  const w = db.clientCredentials(client).whatsapp || {};
+  if (!w.token || !w.phone_id) throw new Error('Esta marca no tiene WhatsApp conectado en el panel.');
+  const out = {};
+  for (const tipo of tipos) {
+    try { const r = await graph('POST', `${w.phone_id}/smb_app_data`, { token: w.token, body: { messaging_product: 'whatsapp', sync_type: tipo } }); out[tipo] = { ok: true, id: r.request_id || null }; }
+    catch (e) { out[tipo] = { ok: false, error: e.message }; }
+  }
+  db.logEvent({ clientId: client.id, tipo: 'whatsapp_historial_pedido', detalle: JSON.stringify(out).slice(0, 300) });
+  return out;
 }

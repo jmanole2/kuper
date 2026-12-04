@@ -38,6 +38,7 @@ import * as waSignup from './whatsappSignup.js';
 import * as importar from './importar.js';
 import * as limpieza from './limpieza.js';
 import * as airtable from './airtable.js';
+import * as historialWa from './historialWa.js';
 import * as comentarios from './engage/comentarios.js';
 import * as difusion from './difusion.js';
 import * as recordatorios from './recordatorios.js';
@@ -173,6 +174,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   // Autorización: "Authorization: Bearer <llave del cliente>" (se genera en el panel, pestaña Configuración).
   const api = express.Router({ mergeParams: true });
   api.use(seg.limite({ max: 300, clave: (req) => `${req.params.slug}|${seg.ipDe(req)}` })); // 300 por minuto por marca e IP
+  api.use('/wa-sync', express.json({ limit: '10mb' })); // historial de chats de WhatsApp (coexistencia): llega en trozos grandes
   api.use(express.json({ limit: '400kb' })); // una llamada de 10 min con su transcripción cabe de sobra
   api.use((req, res, next) => {
     const c = db.listClients().find((x) => x.slug === req.params.slug);
@@ -183,6 +185,11 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   });
   // Dos consultas comparten esta dirección: ?dias= son horarios del calendario (agendar llamada); sin ?dias= es qué
   // oficinas hay libres en el Airtable (más abajo). Antes esta ruta se quedaba con las dos y la del Airtable fallaba.
+  // Coexistencia: contactos e historial de la app de WhatsApp Business (el agente reenvía los webhooks tal cual).
+  api.post('/wa-sync', (req, res) => {
+    try { const r = historialWa.procesar(req.client, req.body || {}); console.log(`[wa-sync] ${req.client.nombre} · ${req.body?.field}: ${JSON.stringify(r)}`); res.json({ ok: true, ...r }); }
+    catch (e) { console.error(`[wa-sync] ${req.client.nombre}: ${e.message}`); res.status(500).json({ error: e.message }); }
+  });
   api.get('/disponibilidad', async (req, res, next) => {
     if (req.query.dias === undefined) return next();
     try { res.json({ horarios: await agenda.availability(req.client, { dias: Math.min(30, Number(req.query.dias) || 7) }) }); }
