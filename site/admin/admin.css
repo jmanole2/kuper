@@ -1,11 +1,11 @@
-:root{--ink:#052424;--muted:#5d6f6f;--line:#dfe4e3;--bg:#f4f6f5;--lime:#a6ff00;--deep:#06211f;--red:#c0392b}
+:root{--ink:#16181b;--muted:#62666b;--line:#e3e3e0;--bg:#f6f5f2;--accent:#f5c518;--deep:#121416;--red:#c0392b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:inherit}
 h1{font-size:26px;letter-spacing:-.02em;margin:0 0 18px;font-weight:600}
 .muted{color:var(--muted);margin:-6px 0 18px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:42px;padding:0 18px;border-radius:8px;border:0;background:var(--lime);color:var(--ink);font:600 14px/1 inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:42px;padding:0 18px;border-radius:8px;border:0;background:var(--accent);color:var(--ink);font:600 14px/1 inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
 .btn:hover{filter:brightness(.95)}
 .btn.ghost{background:#fff;border:1px solid var(--line)}
 .btn.danger{background:#fff;border:1px solid #f0c9c4;color:var(--red)}
@@ -13,7 +13,7 @@ h1{font-size:26px;letter-spacing:-.02em;margin:0 0 18px;font-weight:600}
 .icon{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px}
 .icon:disabled{opacity:.35;cursor:default}
 input,textarea,select{width:100%;font:inherit;color:inherit;padding:10px 12px;border:1px solid #cbd3d2;border-radius:8px;background:#fff}
-input:focus,textarea:focus{outline:2px solid var(--lime);outline-offset:1px;border-color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--ink)}
 input[type=checkbox]{width:auto}
 label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
 small{display:block;color:var(--muted);margin-top:4px}
@@ -28,7 +28,7 @@ small{display:block;color:var(--muted);margin-top:4px}
 .brand{display:block;font-weight:700;text-decoration:none;padding:4px 10px 16px}
 .side nav a{display:flex;justify-content:space-between;padding:8px 10px;border-radius:6px;text-decoration:none;color:rgba(255,255,255,.82);font-size:14px}
 .side nav a:hover{background:rgba(255,255,255,.08)}
-.side nav a.on{background:var(--lime);color:var(--ink)}
+.side nav a.on{background:var(--accent);color:var(--ink)}
 .grp{margin:16px 10px 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.45)}
 .badge{background:rgba(255,255,255,.15);border-radius:20px;padding:0 8px;font-size:12px}
 .on .badge{background:rgba(0,0,0,.12)}

@@ -115,7 +115,7 @@ function buildTwin(root) {
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xcad8ff, transparent: true, opacity: 0, depthTest: false, blending: THREE.AdditiveBlending }));
+  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthTest: false, blending: THREE.AdditiveBlending }));
   // sparkle points on a subset of the vertices
   const pts = []; for (let i = 0; i < pos.length; i += 3 * 7) pts.push(pos[i], pos[i + 1], pos[i + 2]);
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));

@@ -63,6 +63,7 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($f['type'] === 'email' && $v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('El correo no es válido.');
                 if ($f['type'] === 'date' && $v !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException('Fecha no válida.');
                 if ($f['type'] === 'number' && $v !== '' && !is_numeric($v)) throw new RuntimeException('"' . $f['label'] . '" debe ser un número.');
+                if ($f['type'] === 'url' && ($v = trim($v)) !== '') { if (!preg_match('~^https?://~i', $v)) $v = 'https://' . $v; if (!filter_var($v, FILTER_VALIDATE_URL)) throw new RuntimeException('El enlace no es válido.'); }
                 $up->execute([$key, clip($v, 20000)]);
             }
             flash('Cambios guardados. Ya se ven en el sitio.'); go('p=textos&s=' . urlencode($sec));
@@ -118,7 +119,7 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($act === 'registro_borrar') {
             db()->prepare('DELETE FROM registros WHERE id = ?')->execute([(int)post('id')]);
-            flash('Registro eliminado.'); go('p=registros&t=' . (post('tipo') === 'contacto' ? 'contacto' : 'promo'));
+            flash('Registro eliminado.'); go('p=registros&t=' . reg_type(post('tipo')));
         }
         if ($act === 'clave') {
             $st = db()->prepare('SELECT pass_hash FROM users WHERE id = ?'); $st->execute([$_SESSION['uid']]);
@@ -136,12 +137,13 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // CSV export (opens in Excel; BOM so accents show correctly)
 if (is_admin() && $p === 'csv') {
-    $t = ($_GET['t'] ?? '') === 'contacto' ? 'contacto' : 'promo';
+    $t = reg_type($_GET['t'] ?? null);
     header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . ($t === 'promo' ? 'registros-promocion' : 'mensajes-contacto') . '-' . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="' . ['promo' => 'registros-promocion', 'contacto' => 'mensajes-contacto', 'boletin' => 'suscriptores-boletin'][$t] . '-' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     $cols = ['created_at' => 'Fecha', 'nombre' => 'Nombre', 'empresa' => 'Empresa', 'puesto' => 'Puesto', 'correo' => 'Correo', 'telefono' => 'Teléfono', 'producto' => 'Producto', 'pais' => 'País destino', 'motivo' => 'Motivo', 'mensaje' => 'Mensaje'];
+    if ($t === 'boletin') $cols = ['created_at' => 'Fecha', 'correo' => 'Correo'];
     fputcsv($out, array_values($cols));
     $st = db()->prepare('SELECT * FROM registros WHERE tipo = ? ORDER BY id DESC'); $st->execute([$t]);
     foreach ($st as $r) fputcsv($out, array_map(fn($k) => preg_replace('/^([=+\-@])/', "'$1", (string)$r[$k]), array_keys($cols)));
@@ -167,6 +169,7 @@ function field_input(string $name, array $f, string $value): string
             return $label . '<input id="' . e($id) . '" type="' . $type . '" name="' . e($name) . '" value="' . e($value) . '"' . $extra . $req . '>';
     }
 }
+function reg_type(?string $t): string { return in_array($t, ['promo', 'contacto', 'boletin'], true) ? $t : 'promo'; }
 function count_reg(string $t): int { $st = db()->prepare('SELECT COUNT(*) FROM registros WHERE tipo = ?'); $st->execute([$t]); return (int)$st->fetchColumn(); }
 
 $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'registros' => 'Registros', 'cuenta' => 'Mi cuenta', 'login' => 'Entrar', 'setup' => 'Crear cuenta'][$p] ?? 'Panel';
@@ -202,8 +205,7 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
       <p class="grp">Listas</p>
       <?php foreach (LIST_SCHEMA as $t => $def): ?><a href="?p=lista&amp;t=<?= e($t) ?>" class="<?= $p === 'lista' && ($_GET['t'] ?? '') === $t ? 'on' : '' ?>"><?= e($def['label']) ?></a><?php endforeach; ?>
       <p class="grp">Registros</p>
-      <a href="?p=registros&amp;t=promo" class="<?= $p === 'registros' && ($_GET['t'] ?? '') !== 'contacto' ? 'on' : '' ?>">Promoción <span class="badge"><?= count_reg('promo') ?></span></a>
-      <a href="?p=registros&amp;t=contacto" class="<?= $p === 'registros' && ($_GET['t'] ?? '') === 'contacto' ? 'on' : '' ?>">Mensajes de contacto <span class="badge"><?= count_reg('contacto') ?></span></a>
+      <?php foreach (['promo' => 'Promoción', 'contacto' => 'Mensajes de contacto', 'boletin' => 'Suscriptores boletín'] as $rt => $rl): ?><a href="?p=registros&amp;t=<?= $rt ?>" class="<?= $p === 'registros' && reg_type($_GET['t'] ?? null) === $rt ? 'on' : '' ?>"><?= $rl ?> <span class="badge"><?= count_reg($rt) ?></span></a><?php endforeach; ?>
       <p class="grp">Textos del sitio</p>
       <?php foreach (CONTENT_SCHEMA as $s => $def): ?><a href="?p=textos&amp;s=<?= e($s) ?>" class="<?= $p === 'textos' && ($_GET['s'] ?? '') === $s ? 'on' : '' ?>"><?= e($def['label']) ?></a><?php endforeach; ?>
       <p class="grp">Cuenta</p>
@@ -223,6 +225,7 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
       <a class="tile" href="?p=registros&amp;t=promo"><b><?= $n = count_reg('promo') ?> <?= $n === 1 ? 'registro' : 'registros' ?></b><span>Personas registradas a la promoción</span></a>
       <a class="tile" href="?p=textos&amp;s=promo"><b>Promoción</b><span><?= promo_active() ? 'Activa en el sitio' : 'Apagada' ?> · cambiar texto, descuento y fecha</span></a>
       <a class="tile" href="?p=registros&amp;t=contacto"><b><?= $n = count_reg('contacto') ?> <?= $n === 1 ? 'mensaje' : 'mensajes' ?></b><span>Del formulario de contacto</span></a>
+      <a class="tile" href="?p=registros&amp;t=boletin"><b><?= $n = count_reg('boletin') ?> <?= $n === 1 ? 'suscriptor' : 'suscriptores' ?></b><span>Al boletín de novedades</span></a>
       <a class="tile" href="?p=textos&amp;s=hero"><b>Textos</b><span>Frases de la portada y de cada sección</span></a>
     </div>
 
@@ -269,18 +272,25 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
     </ul>
     <?php endif; ?>
 
-<?php elseif ($p === 'registros'): $t = ($_GET['t'] ?? '') === 'contacto' ? 'contacto' : 'promo';
+<?php elseif ($p === 'registros'): $t = reg_type($_GET['t'] ?? null);
     $st = db()->prepare('SELECT * FROM registros WHERE tipo = ? ORDER BY id DESC LIMIT 500'); $st->execute([$t]); $rows = $st->fetchAll(); ?>
-    <div class="head"><h1><?= $t === 'promo' ? 'Registros a la promoción' : 'Mensajes de contacto' ?></h1><?php if ($rows): ?><a class="btn" href="?p=csv&amp;t=<?= $t ?>">Descargar Excel (CSV)</a><?php endif; ?></div>
+    <div class="head"><h1><?= ['promo' => 'Registros a la promoción', 'contacto' => 'Mensajes de contacto', 'boletin' => 'Suscriptores al boletín'][$t] ?></h1><?php if ($rows): ?><a class="btn" href="?p=csv&amp;t=<?= $t ?>">Descargar Excel (CSV)</a><?php endif; ?></div>
     <?php if (!$rows): ?><p class="card empty">Aún no hay registros.</p><?php else: ?>
     <div class="table-wrap card"><table>
+      <?php if ($t === 'boletin'): ?>
+      <thead><tr><th>Fecha</th><th>Correo</th><th></th></tr></thead>
+      <?php else: ?>
       <thead><tr><th>Fecha</th><th>Nombre</th><th>Empresa</th><th>Correo</th><th>Teléfono</th><?php if ($t === 'promo'): ?><th>Producto</th><th>País</th><?php else: ?><th>Puesto</th><th>Motivo</th><?php endif; ?><th></th></tr></thead>
+      <?php endif; ?>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
-          <td><?= e(substr($r['created_at'], 0, 16)) ?></td><td><?= e($r['nombre']) ?></td><td><?= e($r['empresa']) ?></td>
+          <td><?= e(substr($r['created_at'], 0, 16)) ?></td>
+          <?php if ($t === 'boletin'): ?><td><a href="mailto:<?= e($r['correo']) ?>"><?= e($r['correo']) ?></a></td><?php else: ?>
+          <td><?= e($r['nombre']) ?></td><td><?= e($r['empresa']) ?></td>
           <td><a href="mailto:<?= e($r['correo']) ?>"><?= e($r['correo']) ?></a></td><td><?= e($r['telefono']) ?></td>
-          <?php if ($t === 'promo'): ?><td><?= e($r['producto']) ?></td><td><?= e($r['pais']) ?></td><?php else: ?><td><?= e($r['puesto']) ?></td><td><?= e($r['motivo']) ?></td><?php endif; ?>
+          <?php endif; ?>
+          <?php if ($t === 'boletin'): ?><?php elseif ($t === 'promo'): ?><td><?= e($r['producto']) ?></td><td><?= e($r['pais']) ?></td><?php else: ?><td><?= e($r['puesto']) ?></td><td><?= e($r['motivo']) ?></td><?php endif; ?>
           <td><form method="post" onsubmit="return confirm('¿Eliminar este registro?')"><?= csrf_field() ?><input type="hidden" name="accion" value="registro_borrar"><input type="hidden" name="tipo" value="<?= $t ?>"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="icon" title="Eliminar">×</button></form></td>
         </tr>
       <?php endforeach; ?>

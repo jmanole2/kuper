@@ -174,8 +174,7 @@
 
   /* ---------- calculator ---------- */
   const f = id => document.getElementById(id);
-  const monthly = parseFloat($('#calculadora')?.dataset.monthly) || 0;
-  const fmt = n => Math.round(n).toLocaleString('es-MX');
+  const fmt = n => Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' });
   const shown = {};
   function tween(id, to) {
     const el = f(id), from = shown[id] ?? 0; shown[id] = to;
@@ -184,19 +183,20 @@
     const run = now => { const k = clamp((now - t0) / 500), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(lerp(from, to, e)); if (k < 1 && shown[id] === to) requestAnimationFrame(run); };
     requestAnimationFrame(run);
   }
+  // landed cost: customs value (CIF) -> duty -> import VAT on (CIF + duty) -> + clearance fees
   function calc() {
-    if (!f('cMsgs')) return;
+    if (!f('cValor')) return;
     const num = id => Math.max(0, parseFloat(f(id).value) || 0);
-    const msgs = num('cMsgs'), min = num('cMin'), days = clamp(num('cDays'), 0, 7), people = Math.max(1, num('cPeople')), wage = num('cWage');
-    const slider = +f('cShare').value;
-    f('cShare').style.setProperty('--p', ((slider - 1) / 9) * 100 + '%');
-    const share = Math.min(0.9, slider / 10);
-    const hours = (msgs * min / 60) * days * 4.33;
-    const cost = Math.min(hours * (wage / 173), people * wage);
-    const save = Math.max(0, cost * share - monthly);
-    tween('rHours', hours); tween('rCost', cost); tween('rSave', save); tween('rTotal', save * 12); tween('rPct', share * 100);
+    const valor = num('cValor'), cif = valor + num('cFlete') + num('cSeguro');
+    const arancel = cif * Math.min(100, num('cArancel')) / 100;
+    const iva = (cif + arancel) * (+f('cIva').value) / 100;
+    const gastos = num('cGastos');
+    const total = cif + arancel + iva + gastos;
+    tween('rCif', cif); tween('rArancel', arancel); tween('rIva', iva); tween('rGastos', gastos); tween('rTotal', total);
+    tween('rPct', valor > 0 ? (total - valor) / valor * 100 : 0);
   }
   $('#calcForm')?.addEventListener('input', calc);
+  $('#calcForm')?.addEventListener('change', calc);
 
   /* ---------- solutions carousel ---------- */
   const track = $('#platTrack'), slides = track ? $$('.slide', track) : [], tabs = $$('#platTabs .tab');
@@ -222,6 +222,7 @@
     next.addEventListener('click', () => go(cur + 1));
     let sx = null;
     track.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    $$('[data-slide]').forEach(a => a.addEventListener('click', () => go(+a.dataset.slide)));
     track.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) go(cur + (dx < 0 ? 1 : -1)); });
   }
 
@@ -233,7 +234,7 @@
   }));
   groups.forEach(g => $$('details', g).forEach(d => d.addEventListener('toggle', () => { if (d.open) $$('details', g).forEach(o => { if (o !== d) o.open = false; }); })));
 
-  /* ---------- forms (contact + promotion) -> api/registro.php ---------- */
+  /* ---------- forms (contact, promotion, newsletter) -> api/registro.php ---------- */
   $$('.js-form').forEach(form => {
     const msg = $('.form-msg', form), btn = $('button[type=submit]', form);
     form.addEventListener('submit', async e => {

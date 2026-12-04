@@ -38,15 +38,14 @@ The logo (`assets/kuper-logo.png`) is embedded via `assets/kuper-logo.js` and dr
 node render.mjs --page src/agent.html --config agent.config.json --out out/kuper-agente.mp4
 ```
 
-# Kuper Media — landing page (`site/`)
+# Tradius Hispana — sitio web (`site/`)
 
-Static one-page site (no build step, no dependencies): `site/index.html`, `site/styles.css`, `site/main.js`.
-Layout and interactions follow the structure of the reference terminal-industries.com (floating glass nav, scroll-driven
-canvas hero with letter-by-letter headlines, grid wall, product cards, savings calculator, scrubbed steps with a rolling
-counter, tabbed carousel, contact form, tabbed FAQ) with Kuper's own brand, copy and code-drawn visuals.
-
-Now served by PHP; see the section below.
-- Fonts (Inter Tight, JetBrains Mono — both OFL) are bundled in `site/fonts/`.
+One-page site for Tradius Hispana (tradius.es), consultoría de importación y exportación
+México – España. Layout and interactions follow the structure of terminal-industries.com
+(floating glass nav, scroll-driven 3D hero with letter-by-letter headlines, grid wall, cards,
+calculator, scrubbed steps with a rolling counter, tabbed carousel, contact form, tabbed FAQ) with
+Tradius' own logo, partners, services, events and contact details taken from their current site.
+Fonts (Inter Tight, JetBrains Mono — both OFL) are bundled in `site/fonts/`.
 
 ## Container ship 3D model (`site/ship/`)
 
@@ -68,10 +67,21 @@ view while a wireframe "digital twin" lights up at night.
 writable by PHP, then open `/admin/` once to create the administrator account (only possible while
 no account exists).
 
-**Panel (`/admin/`):** edit Eventos, Socios, Soluciones and Preguntas frecuentes (add / edit / hide /
-reorder / delete, with images), every text on the page (grouped by section), the promotion
-(on/off, end date, discount, texts) and see the promotion sign-ups and contact messages, with
-CSV export for Excel.
+**Panel (`/admin/`):** edit Eventos, Socios, Servicios and Preguntas frecuentes (add / edit / hide /
+reorder / delete, with images), every text on the page (grouped by section, including contact
+details and LinkedIn), the promotion (on/off, end date, discount, texts) and the newsletter box, and
+see the promotion sign-ups, contact messages and newsletter subscribers, with CSV export for Excel.
+Past events hide themselves; an event can show its date as text ("Diciembre 2026") when the day is
+not known yet.
+
+**Calculadora de importación:** customs value = goods + freight + insurance; duty = customs value ×
+duty %; import VAT (21 / 10 / 4 %) on customs value + duty; plus clearance fees. It is an estimate:
+the page says so and invites the visitor to confirm the duty rate with Tradius.
+
+**Starting content:** partner logos and the Fruit Attraction picture ship in `site/img/` (the
+panel can replace them; replaced bundled images are not deleted). The privacy text is a starting
+point copied from tradius.es — have it reviewed. No analytics or advertising cookies are used, only
+the technical session cookie the forms need, so no cookie banner is required.
 
 **Security notes:** CSRF tokens on every form, prepared statements, rate limits on login and forms,
 honeypot against bots, uploads checked by content type and re-encoded, PHP disabled in `uploads/`.

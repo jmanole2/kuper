@@ -14,7 +14,7 @@ require_once __DIR__ . '/schema.php';
 if (session_status() === PHP_SESSION_NONE) {
     $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
-    session_name('kuper_sess');
+    session_name('sitio_sess');
     session_start();
 }
 
@@ -57,9 +57,9 @@ function migrate(PDO $pdo): void
     // seed the example list items once
     $seeded = $pdo->query("SELECT value FROM content WHERE key = '_seeded'")->fetchColumn();
     if (!$seeded) {
-        $ins = $pdo->prepare('INSERT INTO items (type, title, subtitle, body, date, place, url, sort) VALUES (?,?,?,?,?,?,?,?)');
+        $ins = $pdo->prepare('INSERT INTO items (type, title, subtitle, body, date, place, url, image, sort) VALUES (?,?,?,?,?,?,?,?,?)');
         foreach (seed_items() as $i => $it) {
-            $ins->execute([$it['type'], $it['title'] ?? '', $it['subtitle'] ?? '', $it['body'] ?? '', $it['date'] ?? '', $it['place'] ?? '', $it['url'] ?? '', $i]);
+            $ins->execute([$it['type'], $it['title'] ?? '', $it['subtitle'] ?? '', $it['body'] ?? '', $it['date'] ?? '', $it['place'] ?? '', $it['url'] ?? '', $it['image'] ?? '', $i]);
         }
         $pdo->prepare("INSERT OR REPLACE INTO content (key, value) VALUES ('_seeded', '1')")->execute();
     }
@@ -97,7 +97,13 @@ function promo_active(): bool
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function nl(string $s): string { return nl2br(e($s), false); }
 function asset_url(string $path): string { return e($path) . '?v=' . (is_file(APP_ROOT . '/' . $path) ? filemtime(APP_ROOT . '/' . $path) : 0); }
-function upload_src(string $file): string { return $file === '' ? '' : UPLOAD_URL . '/' . rawurlencode(basename($file)); }
+// images that ship with the site live under img/; the ones uploaded from the admin panel under uploads/
+function is_bundled_image(string $file): bool { return (bool)preg_match('#^img/[a-z0-9/_.-]+\.(jpe?g|png|webp|gif|svg)$#i', $file) && !str_contains($file, '..'); }
+function upload_src(string $file): string
+{
+    if ($file === '') return '';
+    return is_bundled_image($file) ? $file : UPLOAD_URL . '/' . rawurlencode(basename($file));
+}
 
 function csrf_token(): string
 {
@@ -161,8 +167,9 @@ function resize_image(string $src, string $dest, string $mime, int $max): bool
 }
 function delete_upload(string $name): void
 {
+    if ($name === '' || is_bundled_image($name)) return;
     $f = UPLOAD_DIR . '/' . basename($name);
-    if ($name !== '' && is_file($f)) @unlink($f);
+    if (is_file($f)) @unlink($f);
 }
 
 function is_admin(): bool { return !empty($_SESSION['uid']); }
