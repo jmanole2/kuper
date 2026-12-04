@@ -45,12 +45,7 @@ Layout and interactions follow the structure of the reference terminal-industrie
 canvas hero with letter-by-letter headlines, grid wall, product cards, savings calculator, scrubbed steps with a rolling
 counter, tabbed carousel, contact form, tabbed FAQ) with Kuper's own brand, copy and code-drawn visuals.
 
-```bash
-cd site && python3 -m http.server 4173   # http://localhost:4173
-```
-
-- Contact form: set `CONTACT_ENDPOINT` at the top of `site/main.js` (it POSTs JSON). While empty, the form only validates.
-- Calculator formula and prices ($5,499 setup, $499/month) live in `calc()` in `site/main.js` and in the page copy.
+Now served by PHP; see the section below.
 - Fonts (Inter Tight, JetBrains Mono — both OFL) are bundled in `site/fonts/`.
 
 ## Container ship 3D model (`site/ship/`)
@@ -59,4 +54,34 @@ Procedural Three.js container ship rebuilt from a top-down reference photo (hull
 468 containers as one InstancedMesh, lashing bridges, superstructure). Only the top colour of each
 container stack was sampled from the photo; everything else is generated geometry.
 Three.js r170 is vendored in `site/ship/vendor/` (MIT, see `THREE-LICENSE`).
-Open `http://localhost:4173/ship/` (views: `?view=top|three|side`).
+Open `/ship/` on the running site (views: `?view=top|three|side`).
+
+## Sitio en PHP con panel de administración (`site/`)
+
+The landing page is now PHP + SQLite (`site/index.php`). The hero is the 3D container ship
+(`site/hero-ship.js`) driven by scroll: it sails in at sunset, the camera climbs to the top-down
+view while a wireframe "digital twin" lights up at night.
+
+**Requirements:** PHP 8.1+ with `pdo_sqlite` (GD optional, used to shrink uploaded images). No MySQL needed.
+
+**Install:** upload the contents of `site/` to the hosting, make `site/data/` and `site/uploads/`
+writable by PHP, then open `/admin/` once to create the administrator account (only possible while
+no account exists).
+
+**Panel (`/admin/`):** edit Eventos, Socios, Soluciones and Preguntas frecuentes (add / edit / hide /
+reorder / delete, with images), every text on the page (grouped by section), the promotion
+(on/off, end date, discount, texts) and see the promotion sign-ups and contact messages, with
+CSV export for Excel.
+
+**Security notes:** CSRF tokens on every form, prepared statements, rate limits on login and forms,
+honeypot against bots, uploads checked by content type and re-encoded, PHP disabled in `uploads/`.
+On Apache the `.htaccess` files block `data/` and `includes/`. On Nginx add:
+
+```nginx
+location ~ ^/(data|includes)/ { deny all; }
+location ~ ^/uploads/.*\.php$ { deny all; }
+```
+
+The database file gets a random name, and `KUPER_DATA_DIR` can point it outside the web root.
+
+**Run locally:** `cd site && php -S 127.0.0.1:8080` then open http://127.0.0.1:8080 and /admin/.
