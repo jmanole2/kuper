@@ -52,3 +52,11 @@ cd site && python3 -m http.server 4173   # http://localhost:4173
 - Contact form: set `CONTACT_ENDPOINT` at the top of `site/main.js` (it POSTs JSON). While empty, the form only validates.
 - Calculator formula and prices ($5,499 setup, $499/month) live in `calc()` in `site/main.js` and in the page copy.
 - Fonts (Inter Tight, JetBrains Mono — both OFL) are bundled in `site/fonts/`.
+
+## Container ship 3D model (`site/ship/`)
+
+Procedural Three.js container ship rebuilt from a top-down reference photo (hull loft, forecastle,
+468 containers as one InstancedMesh, lashing bridges, superstructure). Only the top colour of each
+container stack was sampled from the photo; everything else is generated geometry.
+Three.js r170 is vendored in `site/ship/vendor/` (MIT, see `THREE-LICENSE`).
+Open `http://localhost:4173/ship/` (views: `?view=top|three|side`).
