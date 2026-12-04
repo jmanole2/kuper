@@ -22,7 +22,7 @@ return [
     // 'auto' usa las fechas de abajo. 'open' / 'closed' fuerzan el estado.
     'contest_mode' => 'auto',
     'opens_at'     => null,                    // p. ej. '2026-11-20 00:00:00' (null = abierto ya)
-    'closes_at'    => '2026-12-05 00:00:00',   // vigencia según bases: 20 nov – 4 dic 2026 (cierra al terminar el 4 dic)
+    'closes_at'    => '2026-12-10 18:00:00',   // vigencia según bases V2: 20 nov – 10 dic 2026 a las 18:00 h (hora CDMX)
     'winners_announce_date' => '11 de diciembre de 2026',   // publicación de resultados según bases
     'contact_email' => 'glopez@vinter.mx',     // contacto de las bases (va en el correo de confirmación)
 
@@ -53,7 +53,7 @@ return [
 
         'rules_title' => 'Cómo participar',
         'rules' => [
-            'Vigencia: del 20 de noviembre al 4 de diciembre de 2026. Válido en toda la República Mexicana.',
+            'Vigencia: del 20 de noviembre al 10 de diciembre de 2026 a las 18:00 h (Zona horaria de la Ciudad de México). Válido en toda la República Mexicana.',
             'Solo para mayores de 18 años con residencia en México.',
             'Solo se permite una participación por persona (correo y celular únicos).',
             'Tu foto debe mostrar que estás viendo K-VIBE+ en el canal 564 de LG Channels e incluir un elemento inspirado en Corea.',
@@ -120,7 +120,7 @@ return [
     // ---------- Legales ----------
     // url: null = se muestra app/legal/*.html; o URL externa del cliente.
     'legal' => [
-        'terms'   => ['version' => 'v1-2026-11-19', 'url' => null],
+        'terms'   => ['version' => 'v2-2026-12-04', 'url' => null],
         'privacy' => ['version' => 'v1-2026-11-20', 'url' => null],
     ],
 
