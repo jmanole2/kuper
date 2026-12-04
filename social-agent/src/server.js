@@ -181,7 +181,10 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     if (!c || !want || !key || !safeEqual(key, want)) return res.status(401).json({ error: 'No autorizado' });
     req.client = c; next();
   });
-  api.get('/disponibilidad', async (req, res) => {
+  // Dos consultas comparten esta dirección: ?dias= son horarios del calendario (agendar llamada); sin ?dias= es qué
+  // oficinas hay libres en el Airtable (más abajo). Antes esta ruta se quedaba con las dos y la del Airtable fallaba.
+  api.get('/disponibilidad', async (req, res, next) => {
+    if (req.query.dias === undefined) return next();
     try { res.json({ horarios: await agenda.availability(req.client, { dias: Math.min(30, Number(req.query.dias) || 7) }) }); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
