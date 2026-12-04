@@ -33,3 +33,11 @@ test('con ?dias= sigue siendo el calendario', async () => {
   assert.ok('horarios' in j || 'error' in j, 'responde la ruta del calendario');
   assert.ok(!('conectado' in j));
 });
+
+test('la pregunta de cierre es de una sola vez, no en cada mensaje', async () => {
+  const { bloqueCierre } = await import('../src/embudo.js');
+  assert.equal(bloqueCierre({ config: {} }), '');
+  const t = bloqueCierre({ config: { cierre_pregunta: { activo: true } } });
+  assert.match(t, /UNA vez en toda la conversación/);
+  assert.match(t, /nunca en mensajes seguidos/);
+});

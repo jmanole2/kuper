@@ -286,7 +286,7 @@ export function bloqueCierre(client) {
   const c = client?.config?.cierre_pregunta;
   if (!c?.activo) return '';
   const frase = String(c.texto || CIERRE_TEXTO).slice(0, 200);
-  return `CIERRE DE CADA RESPUESTA (regla de la marca): cuando termines de contestar una duda o de dar información (no a media conversación, ni si la persona sigue preguntando), pregunta de forma natural: "${frase}". Si dice que prefiere un asesor, toma su nombre si falta y avisa al equipo como cuando piden hablar con una persona. No lo repitas más de una vez cada tres respuestas.`;
+  return `PREGUNTA DE CIERRE (regla de la marca): cuando ya resolviste lo que la persona buscaba y la conversación se está cerrando, puedes preguntar con tus propias palabras algo como: "${frase}". Úsala como máximo UNA vez en toda la conversación: nunca en mensajes seguidos, nunca si la persona sigue preguntando, si acabas de pasarla con un asesor o si ya le preguntaste otra cosa en ese mensaje. Si dice que prefiere un asesor, toma su nombre si falta y avisa al equipo como cuando piden hablar con una persona.`;
 }
 
 /** ¿El lead lleva más días sin moverse de los que permite su etapa? */
