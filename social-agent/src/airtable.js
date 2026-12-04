@@ -175,7 +175,14 @@ export function fotos(client, { oficina = '', sede = '' } = {}) {
   let s = n2(sede); s = ALIAS_SEDE[s] || s;
   if (o) {
     const x = items.find((i) => [i.nombre, i.num, `${i.nombre} ${i.num}`].some((v) => v && (n2(v) === o || n2(v).includes(o) || o.includes(n2(v)))) && (!s || n2(i.sede).includes(s)));
-    if (x) return { encontrada: true, titulo: `${x.nombre}${x.num && x.num !== x.nombre ? ` (${x.num})` : ''} · ${x.sede}`, fotos: (x.fotos || []).slice(0, 6), descripcion: x.descripcion || '', caracteristicas: x.caracteristicas || '' };
+    if (x) {
+      // Si la oficina tiene pocas fotos, se completan con las de su sede (casona, áreas comunes) hasta 4.
+      const propias = (x.fotos || []).slice(0, 6);
+      const kSede = Object.keys(st?.fotos_sede || {}).find((n) => n2(n) === n2(x.sede));
+      const deSede = propias.length >= 4 || !kSede ? [] : st.fotos_sede[kSede].filter((u) => !propias.includes(u)).slice(0, 4 - propias.length);
+      const resultado = `Se mandan ${propias.length} foto(s) de la oficina${deSede.length ? ` y ${deSede.length} de la sede ${x.sede} (áreas comunes)` : ''}. Dilo así, con naturalidad. Son todas las que hay: si pide más, ofrece agendar una visita para que la conozca.`;
+      return { encontrada: true, titulo: `${x.nombre}${x.num && x.num !== x.nombre ? ` (${x.num})` : ''} · ${x.sede}`, fotos: [...propias, ...deSede], de_oficina: propias.length, de_sede: deSede.length, resultado, descripcion: x.descripcion || '', caracteristicas: x.caracteristicas || '' };
+    }
   }
   if (s) {
     const k = Object.keys(st?.fotos_sede || {}).find((n) => n2(n).includes(s) || s.includes(n2(n)));

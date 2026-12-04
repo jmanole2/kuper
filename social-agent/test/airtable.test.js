@@ -83,7 +83,9 @@ test('descripción, características y fotos (de la oficina y de la sucursal) pa
   const d = AT.consultar(c, { sede: 'roma' });
   assert.match(d.opciones[0].texto, /\[con fotos\]/); assert.match(d.resultado, /enviar_fotos/);
   const f = AT.fotos(c, { oficina: 'el nido' });
-  assert.equal(f.encontrada, true); assert.equal(f.fotos.length, 2); assert.match(f.caracteristicas, /Ventana/);
+  assert.equal(f.encontrada, true); assert.equal(f.de_oficina, 2); assert.match(f.caracteristicas, /Ventana/);
+  assert.equal(f.fotos.length, 4, 'pocas fotos de la oficina: se completan con las de la sede'); assert.equal(f.de_sede, 2); assert.equal(new Set(f.fotos).size, 4);
+  assert.match(f.resultado, /2 foto\(s\) de la oficina y 2 de la sede Roma Norte/);
   assert.equal(AT.fotos(c, { sede: 'Roma' }).fotos.length, 2);
   assert.equal(AT.fotos(c, { oficina: 'no existe' }).encontrada, false);
 });
