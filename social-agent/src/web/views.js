@@ -637,7 +637,7 @@ export const chatBurbujas = (mensajes) => String(mensajes.length
   ? html`${mensajes.map((m) => html`<div class="burb ${m.rol}">${m.texto}<time>${m.rol === 'lead' ? 'Lead' : m.rol === 'humano' ? (m.autor || 'Equipo') : 'Agente'} · ${fmtChat(m.created_at)}</time></div>`)}`
   : html`<p class="muted">Sin mensajes todavía.</p>`);
 
-export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '' } = {}) {
+export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '' } = {}) {
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
   const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
@@ -655,6 +655,21 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
     <form method="post" action="${base}/control" class="inline"><input type="hidden" name="humano" value="${humano ? '0' : '1'}"><button class="${humano ? 'btn-accent' : 'btn-warn'}">${humano ? 'Devolver al agente' : 'Tomar control'}</button></form>
   </div>` : ''}
   <div class="card chat" id="chat">${raw(chatBurbujas(mensajes))}</div>
+  ${puedeResponder && base && tel && estado && estado.ventana_abierta === false ? html`<div class="card" id="ventana-cerrada" style="max-width:760px;margin:10px 0;border-color:#fbbf24">
+    <span class="mono" style="color:#fbbf24">Pasaron más de 24 h · dos formas de escribirle</span>
+    <p style="margin:10px 0 4px"><b>1. Gratis:</b> escríbele desde el WhatsApp Business de la marca (el celular o un dispositivo vinculado). Desde ahí no hay límite de 24 h ni costo.</p>
+    <p style="margin:0 0 12px"><a class="btn-accent" href="https://wa.me/${tel}" target="_blank" rel="noopener" style="display:inline-block;padding:8px 14px;text-decoration:none">Abrir su chat en WhatsApp</a></p>
+    <p style="margin:0 0 6px"><b>2. Desde aquí, con una plantilla aprobada</b> <span class="muted small">(Meta la cobra; cuando el cliente conteste, ya puedes escribir normal desde el panel)</span></p>
+    ${plantillas === null ? html`<p class="muted small">No pude consultar las plantillas de WhatsApp de la marca.</p>`
+      : !plantillas.length ? html`<p class="muted small">No hay plantillas aprobadas que se puedan mandar desde el chat. Créalas en Difusión → Plantillas.</p>`
+      : html`<form method="post" action="${base}/plantilla" id="f-plantilla" onsubmit="return confirm('Esta plantilla tiene costo de Meta. ¿Enviarla?')">
+      <select name="plantilla" id="pl-sel" style="max-width:100%">${plantillas.map((p) => html`<option value="${p.nombre}|${p.idioma}" data-n="${p.vars_cuerpo}" data-cuerpo="${p.cuerpo}">${p.nombre} (${p.idioma})</option>`)}</select>
+      <p class="small muted" id="pl-cuerpo" style="white-space:pre-wrap;margin:8px 0"></p>
+      <div id="pl-vars">${[1, 2, 3, 4, 5].map((n) => html`<input name="v" data-i="${n}" placeholder="Dato {{${n}}}" maxlength="60" value="${n === 1 ? primerNombre : ''}" style="margin:3px 0">`)}</div>
+      <p class="row"><button class="btn-warn">Enviar plantilla</button></p></form>
+      ${raw(`<script>(()=>{const s=document.getElementById('pl-sel'),c=document.getElementById('pl-cuerpo');const f=()=>{const o=s.selectedOptions[0],n=+o.dataset.n;c.textContent=o.dataset.cuerpo;
+      document.querySelectorAll('#pl-vars input').forEach((i)=>{const on=+i.dataset.i<=n;i.style.display=on?'':'none';i.disabled=!on;i.required=on;});};s.addEventListener('change',f);f();})();</script>`)}`}
+  </div>` : ''}
   ${base ? html`<div id="ia-caja" class="card" style="display:none;max-width:760px;margin:10px 0;font-size:14px"></div>` : ''}
   ${puedeResponder && base ? html`<form class="resp" method="post" action="${base}/responder" enctype="multipart/form-data">
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${[['sugerir', '✨ Sugerir respuesta'], ['resumir', 'Resumir conversación'], ['traducir', 'Traducir']].map(([k, t]) => html`<button type="button" class="btn-warn" data-ia="${k}" style="padding:6px 12px;font-size:13px">${t}</button>`)}</div>

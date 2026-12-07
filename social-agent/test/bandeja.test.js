@@ -123,3 +123,40 @@ test('manda un PDF desde el chat: se guarda en /media y el agente lo envía por 
   assert.equal(viejo.status, 400); assert.match(await viejo.text(), /todavía no sabe mandar archivos/);
   agenteViejo = false;
 });
+
+test('ventana cerrada: ofrece escribir gratis desde WhatsApp o mandar una plantilla (con costo)', async () => {
+  const difusion = await import('../src/difusion.js');
+  const m = db.createClient({ slug: 'casa', nombre: 'Casa', perfil, config: { plan: { servicios: { chat: true } } }, credentials: { api_key: 'k-casa', agente_url: 'https://agente.casa.test', whatsapp: { token: 'T', phone_id: 'PH', waba_id: 'W' } } });
+  db.addLeadMessage(m.id, { telefono: '+5215533334444', nombre: 'Ana López', origen: 'whatsapp' }, { rol: 'lead', texto: 'Info del depa' });
+  const l = db.listLeads(m.id)[0];
+  const meta = [];
+  difusion.hooks.fetch = async (url, opt = {}) => {
+    meta.push({ url, body: opt.body ? JSON.parse(opt.body) : null });
+    const j = (x) => ({ ok: true, status: 200, json: async () => x });
+    if (url.includes('/message_templates')) return j({ data: [
+      { name: 'seguimiento', language: 'es_MX', status: 'APPROVED', category: 'UTILITY', components: [{ type: 'BODY', text: 'Hola {{1}}, ¿sigues buscando depa?' }] },
+      { name: 'con_foto', language: 'es_MX', status: 'APPROVED', category: 'MARKETING', components: [{ type: 'HEADER', format: 'IMAGE' }, { type: 'BODY', text: 'Mira' }] },
+      { name: 'pendiente', language: 'es_MX', status: 'PENDING', category: 'MARKETING', components: [{ type: 'BODY', text: 'x' }] }] });
+    if (url.endsWith('/PH/messages')) return j({ messages: [{ id: 'wamid.1' }] });
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  ventana = false;
+  const admin = await login('', 'maestra-123');
+  const h = await (await get(`/admin/clientes/${m.id}/leads/${l.id}/chat`, admin)).text();
+  assert.match(h, /href="https:\/\/wa\.me\/525533334444"[^>]*>Abrir su chat en WhatsApp/);
+  assert.match(h, /value="seguimiento\|es_MX"/);
+  assert.doesNotMatch(h, /value="(con_foto|pendiente)\|/, 'solo plantillas aprobadas que el chat sabe llenar');
+  assert.match(h, /value="Ana"/, 'prellena el nombre');
+  const r = await post(`/admin/clientes/${m.id}/leads/${l.id}/plantilla`, admin, { plantilla: 'seguimiento|es_MX', v: 'Ana' });
+  assert.equal(r.status, 302);
+  const env = meta.find((x) => x.url.endsWith('/PH/messages'));
+  assert.deepEqual(env.body.template, { name: 'seguimiento', language: { code: 'es_MX' }, components: [{ type: 'body', parameters: [{ type: 'text', text: 'Ana' }] }] });
+  assert.equal(env.body.to, '525533334444');
+  assert.ok(db.leadMessages(l.id).some((x) => x.texto === 'Hola Ana, ¿sigues buscando depa?'), 'queda en el historial como se leyó');
+  const mal = await post(`/admin/clientes/${m.id}/leads/${l.id}/plantilla`, admin, { plantilla: 'seguimiento|es_MX', v: '' });
+  assert.equal(mal.status, 400);
+  assert.match(await mal.text(), /Llena los 1 dato/);
+  ventana = true;
+  const abierta = await (await get(`/admin/clientes/${m.id}/leads/${l.id}/chat`, admin)).text();
+  assert.doesNotMatch(abierta, /Abrir su chat en WhatsApp/, 'con la ventana abierta no aparece');
+});

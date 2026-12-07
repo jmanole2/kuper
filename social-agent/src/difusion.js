@@ -132,6 +132,11 @@ export async function plantillas(client) {
   const l = await todasPlantillas(client);
   return l === null ? null : l.filter((t) => t.estado === 'APPROVED');
 }
+/** Plantillas aprobadas que se pueden mandar a mano desde un chat: sin encabezado multimedia ni variables fuera del cuerpo. */
+export async function plantillasParaChat(client) {
+  const l = await plantillas(client);
+  return l === null ? null : l.filter((t) => !['image', 'video', 'document', 'location', 'texto_variable'].includes(t.encabezado) && !t.botones_url_variable && t.vars_cuerpo <= 5);
+}
 export const CATEGORIAS = { MARKETING: 'Marketing (promociones, recompra, novedades)', UTILITY: 'Utilidad (recordatorios, avisos de un trámite o pedido)' };
 /** Borra una plantilla (todos sus idiomas) de la cuenta de WhatsApp del cliente. */
 export async function borrarPlantilla(client, nombre) {

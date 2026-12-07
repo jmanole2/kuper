@@ -1355,7 +1355,10 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       const b = `${base(req)}/leads/${lead.id}`;
       const dcfg = docs.ajustes(req.client);
       const tarjetaDocs = dcfg.activo ? documentosCard({ docs: docs.listar(req.client.id, lead.id), faltan: docs.faltantes(req.client, lead.id), requeridos: dcfg.requeridos, base: b }) : '';
-      const opts = { base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
+      // Ventana de 24 h cerrada: se ofrecen las plantillas aprobadas que el panel sabe llenar (solo texto en el cuerpo).
+      let plantillasChat = null;
+      if (estado?.ventana_abierta === false && lead.telefono) plantillasChat = await difusion.plantillasParaChat(req.client).catch(() => null);
+      const opts = { base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
       res.status(extra.error ? 400 : 200).send(app ? V.appChatPage(req.client, lead, db.leadMessages(lead.id), opts) : V.leadChatPage(req.client, lead, db.leadMessages(lead.id), opts));
     };
     router.get(`${prefix}/leads/:leadId/chat`, (req, res) => ver(req, res));
@@ -1412,6 +1415,26 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
         db.logEvent({ clientId: req.client.id, tipo: 'respuesta_manual', detalle: `${autor} → ${lead.nombre || lead.telefono || lead.usuario}` });
         res.redirect(`${base(req)}/leads/${lead.id}/chat`);
       } catch (e) { await ver(req, res, { error: e.message, borrador: texto }); }
+    });
+    // Plantilla aprobada a este lead (cuando ya pasaron 24 h y WhatsApp no deja escribir texto libre). Tiene costo de Meta.
+    router.post(`${prefix}/leads/:leadId/plantilla`, async (req, res) => {
+      const lead = leadDe(req, res); if (!lead) return;
+      const tel = String(lead.telefono || '').replace(/\D/g, '');
+      const [plantilla, idioma] = String(req.body?.plantilla || '').split('|');
+      if (tel.length < 10) return ver(req, res, { error: 'Este lead no tiene teléfono de WhatsApp.' });
+      if (!/^[a-z0-9_]+$/.test(plantilla || '') || !/^[A-Za-z_]{2,10}$/.test(idioma || '')) return ver(req, res, { error: 'Elige una plantilla.' });
+      const vals = [].concat(req.body?.v ?? []).map((x) => String(x || '').trim().slice(0, 60));
+      const autor = req.sesion?.user?.nombre || 'Equipo Kuper';
+      try {
+        const p = (await difusion.plantillasParaChat(req.client) || []).find((x) => x.nombre === plantilla && x.idioma === idioma);
+        if (!p) throw new Error('Esa plantilla ya no está aprobada o no se puede mandar desde el chat.');
+        const usados = vals.slice(0, p.vars_cuerpo);
+        if (usados.length < p.vars_cuerpo || usados.some((x) => !x)) throw new Error(`Llena los ${p.vars_cuerpo} dato(s) de la plantilla.`);
+        await difusion.enviarPlantilla(req.client, { telefono: tel.length === 10 ? `52${tel}` : tel, plantilla, idioma, vals: usados, texto: difusion.render(p.cuerpo, usados), leadId: lead.id, autor });
+        db.upsertLead(req.client.id, { ...agente.identidad(lead), control: 'humano' });
+        db.logEvent({ clientId: req.client.id, tipo: 'plantilla_chat', detalle: `${autor} → ${lead.nombre || tel}: ${plantilla}` });
+        res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+      } catch (e) { await ver(req, res, { error: e.message }); }
     });
     // Ayuda de IA para quien contesta: sugerir, resumir, traducir (solo propone texto).
     router.post(`${prefix}/leads/:leadId/ia`, express.json({ limit: '40kb' }), async (req, res) => {
