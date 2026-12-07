@@ -1374,9 +1374,31 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       if (!lead) return res.status(404).json({});
       res.json({ html: V.chatBurbujas(db.leadMessages(lead.id)), control: lead.control });
     });
-    router.post(`${prefix}/leads/:leadId/responder`, async (req, res) => {
+    // Archivo adjunto (PDF, imagen, Word, Excel…): se guarda en /media con nombre imposible de adivinar y WhatsApp lo baja de ahí.
+    const TIPOS_ADJ = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/msword': '.doc',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx', 'application/vnd.ms-excel': '.xls',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx', 'application/vnd.ms-powerpoint': '.ppt',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx' };
+    const subirAdjunto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 16 * 1024 * 1024 }, fileFilter: (_r, f, cb) => (TIPOS_ADJ[f.mimetype] ? cb(null, true) : cb(new Error('Ese tipo de archivo no se puede mandar. Usa PDF, imagen, Word, Excel o PowerPoint.'))) });
+    router.post(`${prefix}/leads/:leadId/responder`, (req, res, next) => subirAdjunto.single('archivo')(req, res, (e) => (e ? ver(req, res, { error: /large/i.test(e.message) ? 'El archivo pesa más de 16 MB.' : e.message, borrador: String(req.body?.texto || '') }) : next())), async (req, res) => {
       const lead = leadDe(req, res); if (!lead) return;
       const texto = String(req.body.texto || '').trim().slice(0, 4000);
+      if (req.file) {
+        if (correo.esCorreo(lead)) return ver(req, res, { error: 'Por correo todavía no se pueden mandar archivos desde aquí.', borrador: texto });
+        const autor = req.sesion?.user?.nombre || 'Equipo Kuper';
+        const orig = String(req.file.originalname || 'archivo'), utf = Buffer.from(orig, 'latin1').toString('utf8'); // multer lo lee como latin1
+        const nombre = path.basename(utf.includes('\uFFFD') ? orig : utf).replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 100) || `archivo${TIPOS_ADJ[req.file.mimetype]}`;
+        const archivo = `adjunto-${Date.now()}-${randomToken(12)}${TIPOS_ADJ[req.file.mimetype]}`;
+        fs.mkdirSync(mediaDir(), { recursive: true });
+        fs.writeFileSync(path.join(mediaDir(), archivo), req.file.buffer);
+        try {
+          const r = await agente.llamarAgente(req.client, 'POST', '/enviar', { ...agente.identidad(lead), texto, autor, archivo: { url: mediaUrl(archivo), tipo: /^image\//.test(req.file.mimetype) ? 'image' : 'document', nombre } }, { timeout: 30000 });
+          if (r.archivo !== true) throw new Error('Tu agente todavía no sabe mandar archivos (se mandó solo el texto). Pide a Kuper que lo actualice.');
+          db.upsertLead(req.client.id, { ...agente.identidad(lead), control: 'humano' });
+          db.logEvent({ clientId: req.client.id, tipo: 'archivo_enviado', detalle: `${autor} → ${lead.nombre || lead.telefono || lead.usuario}: ${nombre}` });
+          return res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+        } catch (e) { return ver(req, res, { error: e.message, borrador: texto }); }
+      }
       if (!texto) return res.redirect(`${base(req)}/leads/${lead.id}/chat`);
       const autor = req.sesion?.user?.nombre || 'Equipo Kuper';
       try {

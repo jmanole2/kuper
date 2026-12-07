@@ -20,13 +20,13 @@ const lead = db.listLeads(c.id)[0], ajeno = db.listLeads(otro.id)[0];
 db.createUser({ email: 'rh@sabor.mx', nombre: 'Rocío RH', rol: 'cliente', client_id: c.id, password_hash: hashPassword('ClaveRocio2030') });
 
 const llamadas = [];
-let ventana = true;
+let ventana = true, agenteViejo = false;
 agente.hooks.fetch = async (url, opt) => {
   const body = JSON.parse(opt.body || '{}');
   llamadas.push({ url, body, auth: opt.headers.Authorization });
   const j = (s, x) => ({ ok: s < 300, status: s, json: async () => x });
   if (url.endsWith('/panel/estado')) return j(200, { humano: false, ventana_abierta: ventana });
-  if (url.endsWith('/panel/enviar')) return ventana ? j(200, { ok: true }) : j(409, { error: 'ventana_cerrada' });
+  if (url.endsWith('/panel/enviar')) return ventana ? j(200, { ok: true, ...(body.archivo && !agenteViejo ? { archivo: true } : {}) }) : j(409, { error: 'ventana_cerrada' });
   if (url.endsWith('/panel/control')) return j(200, { ok: true, humano: body.humano });
   return j(404, {});
 };
@@ -90,4 +90,36 @@ test('el agente reporta la respuesta del equipo con su autor', async () => {
   const m = db.leadMessages(lead.id).at(-1);
   assert.equal(m.rol, 'humano');
   assert.equal(m.autor, 'Rocío RH');
+});
+
+test('manda un PDF desde el chat: se guarda en /media y el agente lo envía por WhatsApp', async () => {
+  ventana = true;
+  const ck = await login('rh@sabor.mx', 'ClaveRocio2030');
+  assert.match(await (await get(`/app/leads/${lead.id}/chat`, ck)).text(), /Adjuntar PDF/);
+  const envia = (archivo, tipo, nombre, texto = 'Te comparto la cotización') => {
+    const f = new FormData(); f.append('texto', texto); if (archivo) f.append('archivo', new Blob([archivo], { type: tipo }), nombre);
+    return fetch(`${base}/app/leads/${lead.id}/responder`, { method: 'POST', headers: { cookie: ck }, body: f, redirect: 'manual' });
+  };
+  llamadas.length = 0;
+  const r = await envia('%PDF-1.4 prueba', 'application/pdf', 'Cotización Inhouse.pdf');
+  assert.equal(r.status, 302);
+  const env = llamadas.find((l) => l.url.endsWith('/panel/enviar'));
+  assert.equal(env.body.texto, 'Te comparto la cotización');
+  assert.equal(env.body.archivo.tipo, 'document'); assert.equal(env.body.archivo.nombre, 'Cotización Inhouse.pdf');
+  const url = new URL(env.body.archivo.url);
+  assert.match(url.pathname, /^\/media\/adjunto-\d+-[A-Za-z0-9_-]{12,}\.pdf$/);
+  const bajado = await fetch(`${base}${url.pathname}`);
+  assert.equal(bajado.status, 200); assert.equal(await bajado.text(), '%PDF-1.4 prueba', 'WhatsApp lo puede bajar');
+  // Imagen → se manda como imagen.
+  llamadas.length = 0;
+  await envia('jpg', 'image/jpeg', 'foto.jpg', '');
+  assert.equal(llamadas.find((l) => l.url.endsWith('/panel/enviar')).body.archivo.tipo, 'image');
+  // Tipo no permitido.
+  const malo = await envia('MZ', 'application/x-msdownload', 'virus.exe');
+  assert.equal(malo.status, 400); assert.match(await malo.text(), /no se puede mandar/);
+  // Agente viejo que no sabe mandar archivos: se avisa.
+  agenteViejo = true;
+  const viejo = await envia('%PDF', 'application/pdf', 'a.pdf');
+  assert.equal(viejo.status, 400); assert.match(await viejo.text(), /todavía no sabe mandar archivos/);
+  agenteViejo = false;
 });

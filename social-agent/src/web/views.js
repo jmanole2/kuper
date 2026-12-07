@@ -640,6 +640,7 @@ export const chatBurbujas = (mensajes) => String(mensajes.length
 export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '' } = {}) {
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
+  const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
   const body = html`<style>${raw(CHAT_CSS)}${raw(FICHA_CSS)}</style>
   ${hero({ kicker: `Conversación · ${lead.origen}`, title: lead.nombre || lead.usuario || lead.telefono || 'Lead', letra: lead.nombre || 'L',
     sub: [lead.telefono, lead.usuario, lead.cita_inicio ? `cita ${fmtDate(lead.cita_inicio)}` : ''].filter(Boolean).join(' · '),
@@ -655,10 +656,12 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
   </div>` : ''}
   <div class="card chat" id="chat">${raw(chatBurbujas(mensajes))}</div>
   ${base ? html`<div id="ia-caja" class="card" style="display:none;max-width:760px;margin:10px 0;font-size:14px"></div>` : ''}
-  ${puedeResponder && base ? html`<form class="resp" method="post" action="${base}/responder">
+  ${puedeResponder && base ? html`<form class="resp" method="post" action="${base}/responder" enctype="multipart/form-data">
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${[['sugerir', '✨ Sugerir respuesta'], ['resumir', 'Resumir conversación'], ['traducir', 'Traducir']].map(([k, t]) => html`<button type="button" class="btn-warn" data-ia="${k}" style="padding:6px 12px;font-size:13px">${t}</button>`)}</div>
-    <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… (al enviar, el agente se pausa en esta conversación)" required>${borrador}</textarea>
-    <p class="row"><button class="btn-accent">${lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email) ? 'Enviar por correo' : 'Enviar por WhatsApp'}</button><span class="muted small">${lead.origen === 'correo' ? 'Sale desde el correo de tu marca, en el mismo hilo.' : 'Sale desde el número del agente.'} ${humano ? 'Cuando termines, toca "Devolver al agente".' : ''}</span></p></form>
+    <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… (al enviar, el agente se pausa en esta conversación)">${borrador}</textarea>
+    ${esCorreoLead ? '' : html`<label class="small muted" style="display:flex;gap:8px;align-items:center;margin:6px 0">📎 Adjuntar PDF, imagen o documento (máx. 16 MB)
+      <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx" style="max-width:260px"></label>`}
+    <p class="row"><button class="btn-accent">${esCorreoLead ? 'Enviar por correo' : 'Enviar por WhatsApp'}</button><span class="muted small">${lead.origen === 'correo' ? 'Sale desde el correo de tu marca, en el mismo hilo.' : 'Sale desde el número del agente.'} ${humano ? 'Cuando termines, toca "Devolver al agente".' : ''}</span></p></form>
   ${raw(`<script>(()=>{const B=${JSON.stringify(base)},caja=document.getElementById('ia-caja'),ta=document.getElementById('resp-texto');
   const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   document.querySelectorAll('[data-ia]').forEach((b)=>b.addEventListener('click',async()=>{const a=b.dataset.ia,txt=b.textContent;b.disabled=true;b.textContent='Pensando…';
