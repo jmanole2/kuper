@@ -87,6 +87,13 @@ test('el asesor ve y descarga el documento desde la ficha', async () => {
   assert.match(html, /Documentos/);
   assert.match(html, /RUT Arepas\.pdf/);
   const d = docs.listar(c.id, lead.id)[0];
+  const foto = docs.listar(c.id, lead.id).find((x) => x.nombre === 'cedula.jpg');
+  const chat = html.slice(html.indexOf('id="chat"'), html.indexOf('id="ia-caja"') > 0 ? html.indexOf('id="ia-caja"') : undefined);
+  assert.match(chat, new RegExp(`<img src="/app/leads/${lead.id}/documentos/${foto.id}"`), 'la foto se ve dentro del chat');
+  assert.match(chat, new RegExp(`href="/app/leads/${lead.id}/documentos/${d.id}"[^>]*>📎 RUT Arepas\\.pdf</a><div[^>]*>mi rut</div>`), 'el PDF se abre desde el chat, con su texto');
+  assert.doesNotMatch(chat, /<div class="burb lead">📎 cedula\.jpg/, 'no se repite como texto');
+  const j = await (await fetch(`${base}/app/leads/${lead.id}/chat.json`, { headers: { Cookie: cookie } })).json();
+  assert.match(j.html, /<img src=/, 'también al refrescarse solo');
   const r = await fetch(`${base}/app/leads/${lead.id}/documentos/${d.id}`, { headers: { Cookie: cookie } });
   assert.equal(r.status, 200);
   assert.equal(await r.text(), '%PDF-1.4 prueba');

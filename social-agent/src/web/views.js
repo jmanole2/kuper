@@ -178,7 +178,9 @@ const sideApp = (on, client) => (client?._caja ? [
   { href: `${AYUDA}?text=${encodeURIComponent(`Hola, soy de ${client?.nombre || 'un cliente'} y necesito ayuda con mi panel`)}`, icon: 'help', label: 'Ayuda por WhatsApp', bottom: true },
   { href: '/salir', icon: 'out', label: 'Salir', bottom: true },
 ]);
-const kpis = (items) => html`<div class="kpis">${items.map(([n, label, color, hot]) => html`<div class="kpi${hot ? ' hot' : ''}"><b>${n}</b><small><i style="background:${color}"></i>${label}</small></div>`)}</div>`;
+const kpis = (items) => html`<div class="kpis">${items.map(([n, label, color, hot, href, on]) => (href
+  ? html`<a class="kpi${hot ? ' hot' : ''}" href="${href}" style="text-decoration:none;color:inherit;${on ? 'outline:2px solid var(--accent);' : ''}" title="${on ? 'Quitar filtro' : `Ver solo: ${label}`}"><b>${n}</b><small><i style="background:${color}"></i>${label}</small></a>`
+  : html`<div class="kpi${hot ? ' hot' : ''}"><b>${n}</b><small><i style="background:${color}"></i>${label}</small></div>`))}</div>`;
 const PCOL = { instagram: '#e1306c', facebook: '#4f7cff', linkedin: '#3d8bd9', tiktok: '#f2f4f8' };
 
 export function loginPage(error, email = '') {
@@ -312,7 +314,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
     if (enChats) leads = leads.filter((l) => enChats.has(l.id));
   }
   const filtrosUI = filtros ? html`<form method="get" action="${urlLeads}" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;padding:12px 14px">
-    ${campanaSel ? html`<input type="hidden" name="campana" value="${campanaSel}">` : ''}
+    ${campanaSel ? html`<input type="hidden" name="campana" value="${campanaSel}">` : ''}${LEAD_ESTADOS[fl.est] ? html`<input type="hidden" name="est" value="${fl.est}">` : ''}
     <label class="small muted" style="margin:0">Mostrar<select name="ver" style="width:auto"><option value="">Todos</option><option value="no_contestados" ${raw(fl.estado === 'no_contestados' ? 'selected' : '')}>No contestados</option></select></label>
     <label class="small muted" style="margin:0">Llegó desde<input type="date" name="desde" value="${fl.desde || ''}" style="width:auto"></label>
     <label class="small muted" style="margin:0">Hasta<input type="date" name="hasta" value="${fl.hasta || ''}" style="width:auto"></label>
@@ -326,12 +328,19 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   const campanas = Object.entries(conteo).sort((a, b) => (a[0] === 'Orgánico') - (b[0] === 'Orgánico') || b[1] - a[1]);
   const sep = urlLeads.includes('?') ? '&' : '?';
   if (campanaSel) leads = leads.filter((l) => etiquetaCampana(l) === campanaSel);
+  // Tarjetas de estado (Nuevo, En conversación…): al picarlas se ve solo ese grupo; los demás filtros se conservan.
+  const estSel = filtros && LEAD_ESTADOS[fl.est] ? fl.est : '';
+  const leadsVista = estSel ? leads.filter((l) => l.estado === estSel) : leads;
+  const urlConEstado = (k) => { const u = new URLSearchParams(); if (campanaSel) u.set('campana', campanaSel); if (verAjenas) u.set('ajenas', '1'); for (const [c, v] of [['ver', fl.estado], ['desde', fl.desde], ['hasta', fl.hasta], ['etapa', fl.etapa], ['t', fl.t], ['est', k]]) if (v) u.set(c, v);
+    const q = u.toString(); return `${urlLeads.split('?')[0]}${q ? `?${q}` : ''}`; };
   return html`${aviso ? html`<div class="okmsg">${aviso}</div>` : ''}${ajenasUI(client, base, urlLeads, campanaSel, verAjenas)}${filtrosUI}<div class="row spread" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
     <div class="pills" style="margin:0">${campanas.length > 1 || campanaSel ? html`<a class="${campanaSel ? '' : 'on'}" href="${urlLeads}">Todas <em>${Object.values(conteo).reduce((a, b) => a + b, 0)}</em></a>${campanas.map(([c, n]) => html`<a class="${c === campanaSel ? 'on' : ''}" href="${urlLeads}${sep}campana=${encodeURIComponent(c)}">${c} <em>${n}</em></a>`)}` : ''}</div>
     ${leads.length ? html`<a class="btn btn-warn" href="${base}/leads.csv${campanaSel ? `?campana=${encodeURIComponent(campanaSel)}` : ''}">Descargar CSV</a>` : ''}
   </div>
-  ${kpis(Object.entries(LEAD_ESTADOS).map(([k, l], i) => [leads.filter((x) => x.estado === k).length, l, ['#93b4ff', '#fbbf24', '#c6ff3d', '#4ade80', '#f87171'][i], k === 'nuevo' && leads.some((x) => x.estado === 'nuevo')]))}
-  ${leads.length ? html`<div class="card" style="padding:8px 14px;overflow-x:auto"><table>
+  ${kpis(Object.entries(LEAD_ESTADOS).map(([k, l], i) => [leads.filter((x) => x.estado === k).length, l, ['#93b4ff', '#fbbf24', '#c6ff3d', '#4ade80', '#f87171'][i], k === 'nuevo' && leads.some((x) => x.estado === 'nuevo'),
+    filtros ? urlConEstado(k === estSel ? '' : k) : null, k === estSel]))}
+  ${estSel ? html`<p class="small" style="margin:-4px 0 10px">Mostrando solo <b>${LEAD_ESTADOS[estSel]}</b> (${leadsVista.length}) · <a href="${urlConEstado('')}">Ver todos</a></p>` : ''}
+  ${(leads = leadsVista, leads.length) ? html`<div class="card" style="padding:8px 14px;overflow-x:auto"><table>
     <tr><th class="small muted">Contacto</th><th class="small muted">Origen</th><th class="small muted">Campaña</th><th class="small muted">Nota</th><th class="small muted">Cita</th><th class="small muted">Actualizado</th><th class="small muted">${filtros ? 'Etapa' : 'Estado'}</th></tr>
     ${leads.map((l) => html`<tr><td>${l.foto ? html`<img src="/media/${l.foto}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">` : ''}<strong>${l.nombre || (l.usuario ? '@' + l.usuario : l.telefono || l.email)}</strong>${l.empresa || l.giro ? html`<div class="muted small">${[l.empresa, l.giro].filter(Boolean).join(' · ')}</div>` : ''}<div class="muted small">${[l.telefono, l.usuario && l.nombre ? '@' + l.usuario : '', l.email].filter(Boolean).join(' · ')}</div>${chats[l.id] ? html`<a class="small" href="${base}/leads/${l.id}/chat" style="color:var(--accent)">Ver chat (${chats[l.id]})</a>` : ''}${l.control === 'humano' ? html` <span class="badge" style="color:#93b4ff">Atiende una persona</span>` : ''}</td>
       <td><span class="badge" style="color:${ORIGEN_COL[l.origen] || '#93b4ff'}">${ORIGEN_TXT[l.origen] || l.origen}</span></td>
@@ -633,11 +642,28 @@ const CHAT_CSS = `.chat{display:flex;flex-direction:column;gap:8px;max-width:760
 .burb.humano{align-self:flex-end;background:rgba(147,180,255,.16);color:#dbe6ff;border-bottom-right-radius:4px}
 .burb time{display:block;font-size:11px;color:var(--muted);margin-top:4px}
 .resp{max-width:760px;margin-top:14px}.resp textarea{min-height:76px}.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:760px;margin:0 0 12px}`;
-export const chatBurbujas = (mensajes) => String(mensajes.length
-  ? html`${mensajes.map((m) => html`<div class="burb ${m.rol}">${m.texto}<time>${m.rol === 'lead' ? 'Lead' : m.rol === 'humano' ? (m.autor || 'Equipo') : 'Agente'} · ${fmtChat(m.created_at)}</time></div>`)}`
-  : html`<p class="muted">Sin mensajes todavía.</p>`);
+// Fotos y archivos que mandó el contacto (comprobantes, INE…): se ven dentro del chat, en el lugar de su mensaje "📎 nombre".
+const burbujaDoc = (x, base, pie = '') => {
+  const url = `${base}/documentos/${x.id}`;
+  return html`<div class="burb lead">${/^image\//.test(x.mime || '') ? html`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${x.nombre}" loading="lazy" style="display:block;max-width:240px;max-height:320px;border-radius:12px"></a>`
+    : html`<a href="${url}" target="_blank" rel="noopener" style="font-weight:600">📎 ${x.nombre}</a>`}${pie ? html`<div style="margin-top:6px">${pie}</div>` : ''}<time>Lead · ${fmtChat(x.created_at)} · <a href="${url}" download>Descargar</a></time></div>`;
+};
+export const chatBurbujas = (mensajes, { docs = [], base = '' } = {}) => {
+  const libres = base ? [...docs] : [];
+  const tomar = (texto) => { const k = libres.findIndex((x) => texto === `📎 ${x.nombre}` || texto.startsWith(`📎 ${x.nombre} · `)); return k < 0 ? null : libres.splice(k, 1)[0]; };
+  const items = mensajes.map((m) => { const x = m.rol === 'lead' && String(m.texto || '').startsWith('📎 ') ? tomar(String(m.texto)) : null;
+    return { f: m.created_at, m, x, pie: x ? String(m.texto).slice(`📎 ${x.nombre}`.length).replace(/^ · /, '') : '' }; });
+  const fecha = (f) => String(f || '').replace('T', ' ').slice(0, 19);
+  for (const x of libres) { // archivos sin mensaje en el chat: se meten en su lugar por fecha, sin mover los mensajes
+    const k = items.findIndex((it) => fecha(it.f) > fecha(x.created_at));
+    items.splice(k < 0 ? items.length : k, 0, { f: x.created_at, x });
+  }
+  return String(items.length
+    ? html`${items.map(({ m, x, pie }) => (x ? burbujaDoc(x, base, pie) : html`<div class="burb ${m.rol}">${m.texto}<time>${m.rol === 'lead' ? 'Lead' : m.rol === 'humano' ? (m.autor || 'Equipo') : 'Agente'} · ${fmtChat(m.created_at)}</time></div>`))}`
+    : html`<p class="muted">Sin mensajes todavía.</p>`);
+};
 
-export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '' } = {}) {
+export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [] } = {}) {
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
   const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
@@ -654,7 +680,7 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
     ${estado && estado.ventana_abierta === false ? html`<span class="badge" style="color:#fbbf24">Ventana de 24 h cerrada</span>` : ''}
     <form method="post" action="${base}/control" class="inline"><input type="hidden" name="humano" value="${humano ? '0' : '1'}"><button class="${humano ? 'btn-accent' : 'btn-warn'}">${humano ? 'Devolver al agente' : 'Tomar control'}</button></form>
   </div>` : ''}
-  <div class="card chat" id="chat">${raw(chatBurbujas(mensajes))}</div>
+  <div class="card chat" id="chat">${raw(chatBurbujas(mensajes, { docs, base: base || '' }))}</div>
   ${puedeResponder && base && tel && estado && estado.ventana_abierta === false ? html`<div class="card" id="ventana-cerrada" style="max-width:760px;margin:10px 0;border-color:#fbbf24">
     <span class="mono" style="color:#fbbf24">Pasaron más de 24 h · dos formas de escribirle</span>
     <p style="margin:10px 0 4px"><b>1. Gratis:</b> escríbele desde el WhatsApp Business de la marca (el celular o un dispositivo vinculado). Desde ahí no hay límite de 24 h ni costo.</p>

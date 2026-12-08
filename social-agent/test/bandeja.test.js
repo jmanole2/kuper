@@ -160,3 +160,20 @@ test('ventana cerrada: ofrece escribir gratis desde WhatsApp o mandar una planti
   const abierta = await (await get(`/admin/clientes/${m.id}/leads/${l.id}/chat`, admin)).text();
   assert.doesNotMatch(abierta, /Abrir su chat en WhatsApp/, 'con la ventana abierta no aparece');
 });
+
+test('al picar una tarjeta de estado (Nuevo, En conversación…) se ven solo esos leads', async () => {
+  db.addLeadMessage(c.id, { telefono: '+5215577778888', nombre: 'Marta Ruiz', origen: 'whatsapp' }, { rol: 'lead', texto: 'Hola' });
+  const marta = db.listLeads(c.id).find((x) => x.nombre === 'Marta Ruiz');
+  db.getDb().prepare("UPDATE leads SET estado = 'conversacion' WHERE id = ?").run(marta.id);
+  db.getDb().prepare("UPDATE leads SET estado = 'nuevo' WHERE id = ?").run(lead.id);
+  const ck = await login('rh@sabor.mx', 'ClaveRocio2030');
+  const todos = await (await get('/app/leads', ck)).text();
+  assert.match(todos, /href="\/app\/leads\?est=conversacion"/);
+  assert.match(todos, /Marta Ruiz/); assert.match(todos, />Luis</);
+  const solo = await (await get('/app/leads?est=conversacion', ck)).text();
+  assert.match(solo, /Marta Ruiz/);
+  assert.doesNotMatch(solo, />Luis</, 'no muestra los de otro estado');
+  assert.match(solo, /Mostrando solo <b>En conversación<\/b> \(1\)/);
+  assert.match(solo, /href="\/app\/leads"[^>]*title="Quitar filtro"/, 'picar otra vez quita el filtro');
+  assert.match(solo, /name="est" value="conversacion"/, 'los demás filtros lo conservan');
+});

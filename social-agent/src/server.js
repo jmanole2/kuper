@@ -665,7 +665,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   rutasAjenas(appR, '', () => '/app/leads');
   appR.get('/leads', (req, res) => {
     const q = (k, n = 80) => String(req.query[k] || '').slice(0, n);
-    const filtros = { estado: q('ver', 20), desde: q('desde', 10), hasta: q('hasta', 10), etapa: q('etapa', 120), t: q('t') };
+    const filtros = { estado: q('ver', 20), est: q('est', 20), desde: q('desde', 10), hasta: q('hasta', 10), etapa: q('etapa', 120), t: q('t') };
     res.send(V.appLeadsPage(req.client, db.listLeads(req.client.id, { ajenas: req.query.ajenas === '1' }), db.leadMessageCounts(req.client.id), appPosts(req.client), String(req.query.campana || ''),
       { verAjenas: req.query.ajenas === '1', aviso: String(req.query.aviso || '').slice(0, 200), filtros, ultimos: db.ultimosMensajes(req.client.id), enChats: filtros.t ? db.buscarEnChats(req.client.id, filtros.t) : null }));
   });
@@ -1358,7 +1358,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       // Ventana de 24 h cerrada: se ofrecen las plantillas aprobadas que el panel sabe llenar (solo texto en el cuerpo).
       let plantillasChat = null;
       if (estado?.ventana_abierta === false && lead.telefono) plantillasChat = await difusion.plantillasParaChat(req.client).catch(() => null);
-      const opts = { base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
+      const opts = { docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
       res.status(extra.error ? 400 : 200).send(app ? V.appChatPage(req.client, lead, db.leadMessages(lead.id), opts) : V.leadChatPage(req.client, lead, db.leadMessages(lead.id), opts));
     };
     router.get(`${prefix}/leads/:leadId/chat`, (req, res) => ver(req, res));
@@ -1375,7 +1375,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     router.get(`${prefix}/leads/:leadId/chat.json`, (req, res) => {
       const lead = db.getLead(req.client.id, Number(req.params.leadId));
       if (!lead) return res.status(404).json({});
-      res.json({ html: V.chatBurbujas(db.leadMessages(lead.id)), control: lead.control });
+      res.json({ html: V.chatBurbujas(db.leadMessages(lead.id), { docs: docs.listar(req.client.id, lead.id), base: `${base(req)}/leads/${lead.id}` }), control: lead.control });
     });
     // Archivo adjunto (PDF, imagen, Word, Excel…): se guarda en /media con nombre imposible de adivinar y WhatsApp lo baja de ahí.
     const TIPOS_ADJ = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/msword': '.doc',
