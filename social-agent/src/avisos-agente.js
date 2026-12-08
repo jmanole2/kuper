@@ -8,7 +8,26 @@ import { asignarPorTurno } from './embudo.js';
 import * as push from './push.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const hooks = { send: (m) => sendMail(m) }; // pruebas
+export const hooks = { send: (m) => sendMail(m), espera: (ms) => new Promise((ok) => setTimeout(ok, ms)) }; // pruebas
+
+// Fallas pasajeras del servidor de correo (p. ej. "454 Temporary authentication failure", conexión caída):
+// se reintenta a los 30 s y a los 2 min en segundo plano, para que el aviso no se pierda.
+const pasajera = (e) => (e?.responseCode >= 400 && e?.responseCode < 500) || ['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'ECONNRESET', 'EDNS'].includes(e?.code) || /temporar|timeout|connection (lost|closed)/i.test(String(e?.message || ''));
+export const REINTENTOS = [30000, 120000];
+async function mandar(m) {
+  try { await hooks.send(m); return true; } catch (e) {
+    if (!pasajera(e)) throw e;
+    console.error(`[avisos agente] el correo falló (${e.message}); se reintenta en segundo plano`);
+    (async () => {
+      for (const ms of REINTENTOS) {
+        await hooks.espera(ms);
+        try { await hooks.send(m); console.log(`[avisos agente] reintento OK: ${m.subject}`); return; } catch (e2) { if (!pasajera(e2)) { console.error('[avisos agente] reintento falló:', e2.message); return; } }
+      }
+      console.error(`[avisos agente] no se pudo mandar después de reintentar: ${m.subject}`);
+    })();
+    return 'reintentando';
+  }
+}
 
 export async function recibir(client, body = {}) {
   const titulo = String(body.titulo || 'El agente necesita que alguien atienda esta conversación').slice(0, 160);
@@ -40,6 +59,6 @@ ${texto ? `<div style="color:#555;font-size:14px;white-space:pre-wrap;margin-bot
 ${mensajes.length ? `<div style="font-size:12px;color:#666;font-weight:700;text-transform:uppercase;margin:16px 0 6px">Últimos mensajes</div><table width="100%" cellpadding="0" cellspacing="0">${mensajes.map(burbuja).join('')}</table>` : ''}
 <p style="color:#888;font-size:12px;margin-top:18px">Aviso del agente de WhatsApp de ${esc(client.nombre)}. El prospecto está esperando: escríbele desde tu WhatsApp o toma el control desde el panel.</p>
 </td></tr></table></td></tr></table></body></html>`;
-  await hooks.send({ to: para, subject: `${body.urgente ? '🔴' : '🙋'} ${titulo}: ${lead?.nombre || body.nombre || 'prospecto'}`.slice(0, 140), text: `${titulo}\n${texto}\n${tel ? `https://wa.me/${tel}` : ''}`, html });
-  return { ok: true, lead_id: lead?.id ?? null, correo: true };
+  const r = await mandar({ to: para, subject: `${body.urgente ? '🔴' : '🙋'} ${titulo}: ${lead?.nombre || body.nombre || 'prospecto'}`.slice(0, 140), text: `${titulo}\n${texto}\n${tel ? `https://wa.me/${tel}` : ''}`, html });
+  return { ok: true, lead_id: lead?.id ?? null, correo: r };
 }

@@ -30,3 +30,19 @@ test('sin correo de avisos: queda en el panel y lo dice', async () => {
   assert.equal(r.correo, false); assert.equal(r.motivo, 'sin_correo_de_avisos');
   assert.equal(enviados.length, 1);
 });
+
+test('si el correo falla por algo pasajero, se reintenta y no se pierde', async () => {
+  const orig = avisos.hooks.send, esperas = [];
+  let fallas = 2;
+  avisos.hooks.espera = async (ms) => { esperas.push(ms); };
+  avisos.hooks.send = async (m) => { if (fallas-- > 0) throw Object.assign(new Error('Invalid login: 454 4.7.0 Temporary authentication failure'), { responseCode: 454 }); enviados.push(m); };
+  const antes = enviados.length;
+  const r = await avisos.recibir(conCorreo, { telefono: '5215522223333', nombre: 'Jorge Luis', titulo: 'Pago de evento', correo: true });
+  assert.equal(r.correo, 'reintentando');
+  await new Promise((ok) => setTimeout(ok, 20));
+  assert.deepEqual(esperas, avisos.REINTENTOS);
+  assert.equal(enviados.length, antes + 1, 'al segundo reintento sí sale');
+  avisos.hooks.send = async () => { throw Object.assign(new Error('550 buzón no existe'), { responseCode: 550 }); };
+  await assert.rejects(avisos.recibir(conCorreo, { telefono: '5215522223333', titulo: 'x', correo: true }), /550/, 'un error definitivo no se reintenta');
+  avisos.hooks.send = orig;
+});
