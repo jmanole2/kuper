@@ -663,7 +663,7 @@ export const chatBurbujas = (mensajes, { docs = [], base = '' } = {}) => {
     : html`<p class="muted">Sin mensajes todavía.</p>`);
 };
 
-export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [] } = {}) {
+export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [], rapidas = [] } = {}) {
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
   const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
@@ -699,10 +699,22 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
   ${base ? html`<div id="ia-caja" class="card" style="display:none;max-width:760px;margin:10px 0;font-size:14px"></div>` : ''}
   ${puedeResponder && base ? html`<form class="resp" method="post" action="${base}/responder" enctype="multipart/form-data">
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${[['sugerir', '✨ Sugerir respuesta'], ['resumir', 'Resumir conversación'], ['traducir', 'Traducir']].map(([k, t]) => html`<button type="button" class="btn-warn" data-ia="${k}" style="padding:6px 12px;font-size:13px">${t}</button>`)}</div>
+    ${rapidas.length ? html`<select id="rapidas" style="width:auto;max-width:100%;margin-bottom:6px"><option value="">⚡ Respuestas rápidas…</option>${rapidas.map((r, i) => html`<option value="${i}">${r.titulo}</option>`)}</select>` : ''}
     <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… (al enviar, el agente se pausa en esta conversación)">${borrador}</textarea>
     ${esCorreoLead ? '' : html`<label class="small muted" style="display:flex;gap:8px;align-items:center;margin:6px 0">📎 Adjuntar PDF, imagen o documento (máx. 16 MB)
       <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx" style="max-width:260px"></label>`}
     <p class="row"><button class="btn-accent">${esCorreoLead ? 'Enviar por correo' : 'Enviar por WhatsApp'}</button><span class="muted small">${lead.origen === 'correo' ? 'Sale desde el correo de tu marca, en el mismo hilo.' : 'Sale desde el número del agente.'} ${humano ? 'Cuando termines, toca "Devolver al agente".' : ''}</span></p></form>
+  <details style="max-width:760px;margin:6px 0 10px"><summary class="muted small" style="cursor:pointer">⚡ ${rapidas.length ? `Editar respuestas rápidas (${rapidas.length})` : 'Crear respuestas rápidas (mensajes predeterminados)'}</summary>
+    <form method="post" action="${base}/rapidas" class="card" style="margin-top:8px">
+      <p class="small muted" style="margin:0 0 6px">Una respuesta por bloque, separadas por una línea con <b>---</b>. La primera línea es el nombre que ves en la lista; lo de abajo es el mensaje. Escribe <b>{nombre}</b> y se cambia por el nombre del cliente. Las comparte todo tu equipo.</p>
+      <textarea name="rapidas" rows="10" placeholder="Saludo
+Hola {nombre}, gracias por escribir a INHOUSE 🏡 ¿En qué te ayudo?
+---
+Datos para transferencia
+Te paso los datos para tu pago: …">${rapidas.map((r) => `${r.titulo}\n${r.texto}`).join('\n---\n')}</textarea>
+      <p><button class="btn-warn">Guardar respuestas rápidas</button></p></form></details>
+  ${raw(`<script>(()=>{const s=document.getElementById('rapidas');if(!s)return;const R=${JSON.stringify(rapidas.map((r) => r.texto)).replace(/</g, '\\u003c')},N=${JSON.stringify(primerNombre || '').replace(/</g, '\\u003c')},ta=document.getElementById('resp-texto');
+  s.addEventListener('change',()=>{const t=R[+s.value];if(t==null||s.value==='')return;ta.value=t.replace(/\\{nombre\\}/g,N||'').replace(/ ,/g,',');ta.focus();s.value='';});})();</script>`)}
   ${raw(`<script>(()=>{const B=${JSON.stringify(base)},caja=document.getElementById('ia-caja'),ta=document.getElementById('resp-texto');
   const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   document.querySelectorAll('[data-ia]').forEach((b)=>b.addEventListener('click',async()=>{const a=b.dataset.ia,txt=b.textContent;b.disabled=true;b.textContent='Pensando…';

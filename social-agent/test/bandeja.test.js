@@ -177,3 +177,14 @@ test('al picar una tarjeta de estado (Nuevo, En conversación…) se ven solo es
   assert.match(solo, /href="\/app\/leads"[^>]*title="Quitar filtro"/, 'picar otra vez quita el filtro');
   assert.match(solo, /name="est" value="conversacion"/, 'los demás filtros lo conservan');
 });
+
+test('respuestas rápidas: se guardan para toda la marca y aparecen en el chat', async () => {
+  const ck = await login('rh@sabor.mx', 'ClaveRocio2030');
+  const r = await post(`/app/leads/${lead.id}/rapidas`, ck, { rapidas: 'Saludo\nHola {nombre}, ¿en qué te ayudo?\n---\nHorario\nAbrimos de 8 a 19 h.\n\nTe esperamos.\n---\n\n' });
+  assert.equal(r.status, 302);
+  assert.deepEqual(db.getClient(c.id).config.respuestas_rapidas, [{ titulo: 'Saludo', texto: 'Hola {nombre}, ¿en qué te ayudo?' }, { titulo: 'Horario', texto: 'Abrimos de 8 a 19 h.\n\nTe esperamos.' }]);
+  const h = await (await get(`/app/leads/${lead.id}/chat`, ck)).text();
+  assert.match(h, /<option value="0">Saludo<\/option><option value="1">Horario<\/option>/);
+  assert.match(h, /const R=\["Hola \{nombre\}, ¿en qué te ayudo\?","Abrimos de 8 a 19 h\.\\n\\nTe esperamos\."\],N="Luis"/);
+  assert.match(h, /Editar respuestas rápidas \(2\)/);
+});

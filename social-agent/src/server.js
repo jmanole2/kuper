@@ -1358,7 +1358,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       // Ventana de 24 h cerrada: se ofrecen las plantillas aprobadas que el panel sabe llenar (solo texto en el cuerpo).
       let plantillasChat = null;
       if (estado?.ventana_abierta === false && lead.telefono) plantillasChat = await difusion.plantillasParaChat(req.client).catch(() => null);
-      const opts = { docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
+      const opts = { rapidas: Array.isArray(req.client.config?.respuestas_rapidas) ? req.client.config.respuestas_rapidas : [], docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
       res.status(extra.error ? 400 : 200).send(app ? V.appChatPage(req.client, lead, db.leadMessages(lead.id), opts) : V.leadChatPage(req.client, lead, db.leadMessages(lead.id), opts));
     };
     router.get(`${prefix}/leads/:leadId/chat`, (req, res) => ver(req, res));
@@ -1459,6 +1459,17 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       if (req.body.quitar !== '1' && !req.file) return ver(req, res, { error: 'Elige una foto JPG, PNG o WEBP.' });
       if (lead.foto) fs.rm(path.join(mediaDir(), path.basename(lead.foto)), { force: true }, () => {});
       db.getDb().prepare('UPDATE leads SET foto = ? WHERE id = ?').run(req.file ? req.file.filename : null, lead.id);
+      res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+    });
+    // Respuestas rápidas (mensajes predeterminados de la marca): bloques separados por una línea "---"; la 1a línea es el nombre.
+    router.post(`${prefix}/leads/:leadId/rapidas`, (req, res) => {
+      const lead = leadDe(req, res); if (!lead) return;
+      const lista = String(req.body?.rapidas || '').replace(/\r/g, '').split(/\n\s*-{3,}\s*\n/).map((bl) => bl.trim()).filter(Boolean).slice(0, 60).map((bl) => {
+        const [titulo, ...resto] = bl.split('\n');
+        return { titulo: titulo.trim().slice(0, 60), texto: (resto.join('\n').trim() || titulo.trim()).slice(0, 2000) };
+      });
+      db.updateClient(req.client.id, { config: { ...req.client.config, respuestas_rapidas: lista } });
+      db.logEvent({ clientId: req.client.id, tipo: 'respuestas_rapidas', detalle: `${req.sesion?.user?.nombre || 'Kuper'}: ${lista.length} respuestas` });
       res.redirect(`${base(req)}/leads/${lead.id}/chat`);
     });
     router.post(`${prefix}/leads/:leadId/control`, async (req, res) => {
