@@ -1,5 +1,7 @@
 Options -Indexes
 DirectoryIndex index.php
+AddType video/mp4 .mp4
+AddType video/webm .webm
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"

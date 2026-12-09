@@ -1,5 +1,4 @@
-/* Landing interactions (no dependencies). The 3D ship lives in hero-ship.js and reads
-   window.__heroP (0..1 progress through the hero) that this file keeps updated. */
+/* Landing interactions (no dependencies). */
 (() => {
   'use strict';
 
@@ -55,68 +54,19 @@
   burger.addEventListener('click', () => { const open = header.classList.toggle('menu-open'); burger.setAttribute('aria-expanded', open); });
   $$('.mobile-menu a, .nav-menu a').forEach(a => a.addEventListener('click', () => { header.classList.remove('menu-open'); closeMenus(); }));
 
-  /* ---------- hero: 2D sky (behind the ship) + 2D grid/particles (in front) ---------- */
-  const hero = $('#hero');
-  const sky = $('#heroSky'), skyCtx = sky.getContext('2d');
-  const fx = $('#heroFx'), fxCtx = fx.getContext('2d');
+  /* ---------- hero: video slowly zooms in and darkens while the headlines play ---------- */
+  const hero = $('#hero'), heroMedia = $('.hero-media'), video = $('#heroVideo');
   const lines = $$('.hero-line').map(el => ({ el, chars: splitChars(el) }));
-  const windows = [[0.04, 0.27], [0.55, 0.76], [0.79, 1.01]];   // when each headline shows
-  let W = 0, H = 0, heroP = 0, heroVisible = true;
-  window.__heroP = 0;
-
-  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-  const dots = Array.from({ length: 170 }, () => ({ x: rnd(), y: rnd(), z: 0.3 + rnd() * 0.7, ph: rnd() * 6.28 }));
-  const streaks = Array.from({ length: 9 }, () => ({ x: rnd(), y: rnd(), a: rnd() * 6.28, l: 0.05 + rnd() * 0.1, sp: 0.2 + rnd() * 0.5 }));
-
-  function resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = sky.clientWidth; H = sky.clientHeight;
-    for (const [cv, ctx] of [[sky, skyCtx], [fx, fxCtx]]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  const windows = [[0.02, 0.36], [0.36, 0.7], [0.7, 1.01]];   // when each headline shows
+  let heroP = 0;
+  function drawHero() {
+    hero.style.setProperty('--hp', heroP.toFixed(4));
+    if (heroMedia && !reduced) heroMedia.style.transform = `scale(${(1.04 + heroP * 0.12).toFixed(4)})`;
   }
-  // shared timeline with hero-ship.js
-  const phase = p => ({ dusk: smooth(clamp((p - 0.24) / 0.22)), grid: smooth(clamp((p - 0.36) / 0.16)) });
-
-  function drawHero(time) {
-    const t = time / 1000, { dusk, grid } = phase(heroP);
-    const mix = (a, b) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], dusk))).join(',')})`;
-    const g = skyCtx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, mix([196, 196, 212], [0, 0, 0]));
-    g.addColorStop(0.42, mix([228, 192, 166], [1, 3, 4]));
-    g.addColorStop(0.62, mix([236, 168, 92], [3, 8, 10]));
-    g.addColorStop(1, mix([40, 54, 66], [0, 0, 0]));
-    skyCtx.fillStyle = g; skyCtx.fillRect(0, 0, W, H);
-    if (dusk < 1) {
-      const sx = W * 0.8, sy = H * 0.6, r = skyCtx.createRadialGradient(sx, sy, 0, sx, sy, H * 0.6);
-      r.addColorStop(0, `rgba(255,214,140,${0.8 * (1 - dusk)})`); r.addColorStop(1, 'rgba(255,214,140,0)');
-      skyCtx.fillStyle = r; skyCtx.fillRect(0, 0, W, H);
-    }
-
-    fxCtx.clearRect(0, 0, W, H);
-    if (grid < 0.01) return;
-    const cell = Math.max(64, Math.round(W / 16.4)), gap = 14, drift = (t * 6) % cell;
-    fxCtx.strokeStyle = `rgba(255,255,255,${0.1 * grid})`; fxCtx.lineWidth = 1.5;
-    fxCtx.beginPath();
-    for (let x = -cell + (W / 2 % cell); x < W + cell; x += cell) {
-      for (let y = -cell + drift; y < H + cell; y += cell) {
-        fxCtx.moveTo(x + gap, y); fxCtx.lineTo(x + cell - gap, y);
-        fxCtx.moveTo(x, y + gap); fxCtx.lineTo(x, y + cell - gap);
-      }
-    }
-    fxCtx.stroke();
-    streaks.forEach(s => {
-      const cx = ((s.x + t * 0.012 * s.sp) % 1) * W, cy = s.y * H, dx = Math.cos(s.a) * s.l * W, dy = Math.sin(s.a) * s.l * W;
-      const lg = fxCtx.createLinearGradient(cx, cy, cx + dx, cy + dy);
-      lg.addColorStop(0, `rgba(255,255,255,${0.38 * grid})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
-      fxCtx.strokeStyle = lg; fxCtx.lineWidth = 2.5; fxCtx.beginPath(); fxCtx.moveTo(cx, cy); fxCtx.lineTo(cx + dx, cy + dy); fxCtx.stroke();
-    });
-    dots.forEach(d => {
-      const x = ((d.x + t * 0.004 * d.z) % 1) * W, y = ((d.y - heroP * 0.6 * d.z + 2) % 1) * H;
-      fxCtx.fillStyle = `rgba(255,255,255,${(0.25 + 0.55 * Math.abs(Math.sin(t * 0.9 + d.ph))) * grid * d.z})`;
-      fxCtx.fillRect(x, y, 1.6 * d.z, 1.6 * d.z);
-    });
-    const v = fxCtx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.95);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${0.7 * grid})`);
-    fxCtx.fillStyle = v; fxCtx.fillRect(0, 0, W, H);
+  // don't spend battery playing a video nobody sees
+  if (video) {
+    if (reduced) video.removeAttribute('autoplay');
+    new IntersectionObserver(es => { if (reduced) return; es[0].isIntersecting ? video.play().catch(() => {}) : video.pause(); }).observe(hero);
   }
 
   function updateHeroText() {
@@ -146,15 +96,12 @@
   function onScroll() {
     const r = hero.getBoundingClientRect();
     heroP = clamp(-r.top / (r.height - innerHeight));
-    window.__heroP = heroP;
-    heroVisible = r.bottom > 0;
-    header.classList.toggle('on-dark', r.bottom > 80 && heroP > 0.3);
-    updateHeroText(); updateSteps();
+    header.classList.toggle('on-dark', r.bottom > 80);
+    drawHero(); updateHeroText(); updateSteps();
     ticking = false;
   }
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-  addEventListener('resize', () => { resize(); onScroll(); layoutTrack(); });
-  function frame(t) { if (heroVisible) drawHero(reduced ? 0 : t); requestAnimationFrame(frame); }
+  addEventListener('resize', () => { onScroll(); layoutTrack(); });
 
   /* ---------- in-view reveals ---------- */
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
@@ -304,6 +251,5 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { header.classList.remove('menu-open'); closeMenus(); } });
 
   /* ---------- boot ---------- */
-  resize(); onScroll(); calc(); go(0);
-  requestAnimationFrame(frame);
+  onScroll(); calc(); go(0);
 })();

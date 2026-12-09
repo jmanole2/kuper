@@ -18,6 +18,9 @@ $linkedin = c('site.linkedin');
 $tel = c('contacto.telefono');
 $telHref = 'tel:' . preg_replace('/[^0-9+]/', '', $tel);
 $mail = c('contacto.correo');
+// hero video: uploaded in the panel, else the one that ships with the site
+$heroVideo = c('hero.video') !== '' ? upload_src(c('hero.video')) : (is_file(__DIR__ . '/video/hero.mp4') ? 'video/hero.mp4' : '');
+$heroPoster = c('hero.poster') !== '' ? upload_src(c('hero.poster')) : (is_file(__DIR__ . '/video/hero.jpg') ? 'video/hero.jpg' : '');
 $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>';
 ?><!DOCTYPE html>
 <html lang="es-ES">
@@ -77,12 +80,15 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 
 <main id="top">
 
-<!-- HERO: the 3D ship sails, turns and becomes a digital twin as you scroll -->
+<!-- HERO: full-screen video; the headlines appear one after another as you scroll -->
 <section class="hero" id="hero" aria-label="Presentación">
   <div class="hero-sticky">
-    <canvas id="heroSky" aria-hidden="true"></canvas>
-    <canvas id="heroShip" aria-hidden="true"></canvas>
-    <canvas id="heroFx" aria-hidden="true"></canvas>
+    <?php if ($heroVideo !== ''): ?>
+    <video class="hero-media" id="heroVideo" autoplay muted loop playsinline preload="auto"<?= $heroPoster !== '' ? ' poster="' . e($heroPoster) . '"' : '' ?> aria-hidden="true"><?php if ($heroVideo === 'video/hero.mp4' && is_file(__DIR__ . '/video/hero-movil.mp4')): ?><source src="video/hero-movil.mp4" type="video/mp4" media="(max-width: 800px)"><?php endif; ?><source src="<?= e($heroVideo) ?>" type="video/<?= str_ends_with($heroVideo, '.webm') ? 'webm' : 'mp4' ?>"></video>
+    <?php elseif ($heroPoster !== ''): ?>
+    <img class="hero-media" src="<?= e($heroPoster) ?>" alt="" aria-hidden="true">
+    <?php endif; ?>
+    <div class="hero-shade" aria-hidden="true"></div>
     <div class="hero-copy">
       <h1 class="hero-line reveal-chars"><?= e(c('hero.linea1')) ?></h1>
       <p class="hero-line reveal-chars"><?= e(c('hero.linea2')) ?></p>
@@ -399,6 +405,5 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 <?php endif; ?>
 
 <script src="<?= asset_url('main.js') ?>" defer></script>
-<script type="module" src="<?= asset_url('hero-ship.js') ?>"></script>
 </body>
 </html>

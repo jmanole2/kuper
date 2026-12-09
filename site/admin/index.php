@@ -53,9 +53,10 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $up = db()->prepare('INSERT INTO content (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
             foreach (CONTENT_SCHEMA[$sec]['fields'] as $k => $f) {
                 $key = "$sec.$k";
-                if ($f['type'] === 'image') {
+                if ($f['type'] === 'image' || $f['type'] === 'video') {
                     if (!empty($_POST["quitar_$k"])) { delete_upload(c($key)); $up->execute([$key, '']); }
-                    $new = save_upload($_FILES[$k] ?? ['error' => UPLOAD_ERR_NO_FILE]);
+                    $file = $_FILES[$k] ?? ['error' => UPLOAD_ERR_NO_FILE];
+                    $new = $f['type'] === 'video' ? save_video($file) : save_upload($file);
                     if ($new !== '') { delete_upload(c($key)); $up->execute([$key, $new]); }
                     continue;
                 }
@@ -159,6 +160,9 @@ function field_input(string $name, array $f, string $value): string
         case 'textarea': return $label . '<textarea id="' . e($id) . '" name="' . e($name) . '" rows="4"' . $req . '>' . e($value) . '</textarea>';
         case 'lines': return $label . '<textarea id="' . e($id) . '" name="' . e($name) . '" rows="5">' . e($value) . '</textarea><small>Escribe una opción por línea.</small>';
         case 'checkbox': return '<label class="chk"><input type="checkbox" name="' . e($name) . '" value="1"' . ($value === '1' ? ' checked' : '') . '> ' . e($f['label']) . '</label>';
+        case 'video':
+            $prev = $value !== '' ? '<div class="prev"><video src="../' . e(upload_src($value)) . '" muted playsinline controls preload="metadata"></video><label class="chk"><input type="checkbox" name="quitar_' . e($name) . '" value="1"> Quitar video (vuelve al incluido)</label></div>' : '';
+            return $label . $prev . '<input id="' . e($id) . '" type="file" name="' . e($name) . '" accept="video/mp4,video/webm"><small>MP4 (H.264) o WEBM, sin sonido, máximo 40 MB y lo más ligero posible (ideal 5–15 MB, 15–30 s). Si el hosting no deja subir tanto, súbelo por FTP reemplazando <code>video/hero.mp4</code>.</small>';
         case 'image':
             $prev = $value !== '' ? '<div class="prev"><img src="../' . e(upload_src($value)) . '" alt=""><label class="chk"><input type="checkbox" name="quitar_' . e($name) . '" value="1"> Quitar imagen</label></div>' : '';
             return $label . $prev . '<input id="' . e($id) . '" type="file" name="' . e($name) . '" accept="image/jpeg,image/png,image/webp,image/gif"><small>JPG, PNG, WEBP o GIF, máximo 4 MB.</small>';

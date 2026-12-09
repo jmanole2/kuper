@@ -43,6 +43,7 @@ small{display:block;color:var(--muted);margin-top:4px}
 .form{display:grid;gap:18px;max-width:760px}
 .form .chk{font-weight:500;display:flex;gap:8px;align-items:center}
 .prev{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.prev video{max-height:140px;max-width:260px;border-radius:6px;background:#000}
 .prev img{max-height:70px;max-width:180px;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/14px 14px}
 .prev .chk{margin:0;font-weight:500}
 .actions{display:flex;gap:10px}

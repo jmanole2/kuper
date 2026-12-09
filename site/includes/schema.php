@@ -19,7 +19,9 @@ const CONTENT_SCHEMA = [
     'boton2' => ['label' => 'Botón blanco (abre la promoción si está activa)', 'type' => 'text', 'default' => 'Promoción'],
     'boton3' => ['label' => 'Botón gris (lleva a Eventos)', 'type' => 'text', 'default' => 'Eventos'],
   ]],
-  'hero' => ['label' => 'Portada (barco animado)', 'fields' => [
+  'hero' => ['label' => 'Portada (video)', 'fields' => [
+    'video'  => ['label' => 'Video de fondo (MP4, sin sonido, máx. 40 MB). Vacío = video incluido', 'type' => 'video', 'default' => ''],
+    'poster' => ['label' => 'Imagen mientras carga el video (opcional)', 'type' => 'image', 'default' => ''],
     'linea1' => ['label' => 'Frase 1 (al empezar a bajar)', 'type' => 'textarea', 'default' => 'Impulsamos tu negocio hacia mercados globales.'],
     'linea2' => ['label' => 'Frase 2', 'type' => 'textarea', 'default' => 'Proyectos entre México y España, con socios en ambos continentes...'],
     'linea3' => ['label' => 'Frase 3', 'type' => 'textarea', 'default' => 'con España como tu puerta de entrada a Europa.'],

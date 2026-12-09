@@ -8,6 +8,7 @@ define('DATA_DIR', getenv('KUPER_DATA_DIR') ?: APP_ROOT . '/data');
 const UPLOAD_DIR = APP_ROOT . '/uploads';
 const UPLOAD_URL = 'uploads';
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 require_once __DIR__ . '/schema.php';
 
@@ -98,7 +99,7 @@ function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES 
 function nl(string $s): string { return nl2br(e($s), false); }
 function asset_url(string $path): string { return e($path) . '?v=' . (is_file(APP_ROOT . '/' . $path) ? filemtime(APP_ROOT . '/' . $path) : 0); }
 // images that ship with the site live under img/; the ones uploaded from the admin panel under uploads/
-function is_bundled_image(string $file): bool { return (bool)preg_match('#^img/[a-z0-9/_.-]+\.(jpe?g|png|webp|gif|svg)$#i', $file) && !str_contains($file, '..'); }
+function is_bundled_image(string $file): bool { return (bool)preg_match('#^(img|video)/[a-z0-9/_.-]+\.(jpe?g|png|webp|gif|svg|mp4|webm)$#i', $file) && !str_contains($file, '..'); }
 function upload_src(string $file): string
 {
     if ($file === '') return '';
@@ -151,6 +152,21 @@ function save_upload(array $file): string
     if (!resize_image($file['tmp_name'], $dest, $mime, 1600) && !move_uploaded_file($file['tmp_name'], $dest)) {
         throw new RuntimeException('No se pudo guardar la imagen.');
     }
+    return $name;
+}
+/** Saves an uploaded MP4/WEBM video as is. Returns the stored file name. */
+function save_video(array $file): string
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
+    if (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) throw new RuntimeException('El video pesa más de lo que permite el hosting. Súbelo por FTP como video/hero.mp4.');
+    if ($file['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('No se pudo subir el video.');
+    if ($file['size'] > MAX_VIDEO_BYTES) throw new RuntimeException('El video pesa más de 40 MB. Comprímelo o súbelo por FTP como video/hero.mp4.');
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    $ext = ['video/mp4' => 'mp4', 'video/webm' => 'webm'][$mime] ?? null;
+    if (!$ext) throw new RuntimeException('Formato no permitido. Usa MP4 (H.264) o WEBM.');
+    if (!is_dir(UPLOAD_DIR)) mkdir(UPLOAD_DIR, 0775, true);
+    $name = date('Ymd') . '-' . bin2hex(random_bytes(8)) . '.' . $ext;
+    if (!move_uploaded_file($file['tmp_name'], UPLOAD_DIR . '/' . $name)) throw new RuntimeException('No se pudo guardar el video.');
     return $name;
 }
 function resize_image(string $src, string $dest, string $mime, int $max): bool

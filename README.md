@@ -42,24 +42,19 @@ node render.mjs --page src/agent.html --config agent.config.json --out out/kuper
 
 One-page site for Tradius Hispana (tradius.es), consultoría de importación y exportación
 México – España. Layout and interactions follow the structure of terminal-industries.com
-(floating glass nav, scroll-driven 3D hero with letter-by-letter headlines, grid wall, cards,
+(floating glass nav, full-screen video hero with scroll-driven letter-by-letter headlines, grid wall, cards,
 calculator, scrubbed steps with a rolling counter, tabbed carousel, contact form, tabbed FAQ) with
 Tradius' own logo, partners, services, events and contact details taken from their current site.
 Fonts (Inter Tight, JetBrains Mono — both OFL) are bundled in `site/fonts/`.
 
-## Container ship 3D model (`site/ship/`)
-
-Procedural Three.js container ship rebuilt from a top-down reference photo (hull loft, forecastle,
-468 containers as one InstancedMesh, lashing bridges, superstructure). Only the top colour of each
-container stack was sampled from the photo; everything else is generated geometry.
-Three.js r170 is vendored in `site/ship/vendor/` (MIT, see `THREE-LICENSE`).
-Open `/ship/` on the running site (views: `?view=top|three|side`).
-
 ## Sitio en PHP con panel de administración (`site/`)
 
-The landing page is now PHP + SQLite (`site/index.php`). The hero is the 3D container ship
-(`site/hero-ship.js`) driven by scroll: it sails in at sunset, the camera climbs to the top-down
-view while a wireframe "digital twin" lights up at night.
+The landing page is PHP + SQLite (`site/index.php`). The hero is a looping aerial video of a
+container ship (`site/video/hero.mp4`, 40 s seamless loop, plus a lighter `hero-movil.mp4` for
+phones and `hero.jpg` shown while it loads). The video slowly zooms and darkens while the three
+headlines appear as you scroll. It can be replaced from the panel (Textos → Portada, MP4 up to
+40 MB) or by uploading a new `video/hero.mp4` by FTP. The source clip was supplied by the client
+as free for commercial use; confirm its license before launch.
 
 **Requirements:** PHP 8.1+ with `pdo_sqlite` (GD optional, used to shrink uploaded images). No MySQL needed.
 
