@@ -66,5 +66,5 @@ void main(){
   };
   new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
   requestAnimationFrame(draw);
-  return { set(p, z = 1) { wipe = Math.min(1, Math.max(0, p)); zoom = z; } };
+  return { set(p, z = 1) { wipe = Math.min(1, Math.max(0, p)); zoom = z; }, video(v) { video = v; } };
 };

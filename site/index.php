@@ -198,10 +198,10 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     </ol>
     <div class="ops-media" aria-hidden="true">
       <div class="ops-frame">
-        <?php if ($heroVideo !== ''): ?>
-        <video class="ops-video" id="opsVideo" muted loop playsinline preload="metadata"<?= $heroPoster !== '' ? ' poster="' . e($heroPoster) . '"' : '' ?>><?php if ($heroVideo === 'video/hero.mp4' && is_file(__DIR__ . '/video/hero-movil.mp4')): ?><source src="video/hero-movil.mp4" type="video/mp4" media="(max-width: 800px)"><?php endif; ?><source src="<?= e($heroVideo) ?>"></video>
+        <?php for ($i = 1; $i <= 4; $i++): $clip = is_file(__DIR__ . "/video/paso$i.mp4") ? "video/paso$i.mp4" : ($heroVideo !== '' ? $heroVideo : ''); $still = is_file(__DIR__ . "/video/paso$i.jpg") ? "video/paso$i.jpg" : $heroPoster; ?>
+        <?php if ($clip !== ''): ?><video class="ops-video<?= $i === 1 ? ' is-on' : '' ?>" data-step="<?= $i - 1 ?>" muted loop playsinline preload="<?= $i === 1 ? 'auto' : 'metadata' ?>"<?= $still !== '' ? ' poster="' . e($still) . '"' : '' ?> src="<?= e($clip) ?>"></video><?php endif; ?>
+        <?php endfor; ?>
         <canvas class="ops-gl" id="opsGl"></canvas>
-        <?php elseif ($heroPoster !== ''): ?><img class="ops-video" src="<?= e($heroPoster) ?>" alt=""><?php endif; ?>
         <span class="ops-tag" id="opsTag">Operación real</span>
       </div>
     </div>

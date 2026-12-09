@@ -85,11 +85,21 @@
 
   /* ---------- "cómo trabajamos": sticky video that turns into a wireframe as the steps scroll by ---------- */
   const scrubs = $$('.scrub').map(el => ({ el, chars: splitChars(el) }));
-  const ops = $('#porque'), opsSteps = $$('.ops-step'), opsVideo = $('#opsVideo'), opsTag = $('#opsTag');
-  const opsWire = opsVideo && $('#opsGl') && window.TradiusWire ? window.TradiusWire($('#opsGl'), opsVideo) : null;
-  if (opsVideo) {
-    opsVideo.addEventListener('loadedmetadata', () => { try { opsVideo.currentTime = 18; } catch (_) {} }, { once: true });
-    new IntersectionObserver(es => { if (reduced) return; es[0].isIntersecting ? opsVideo.play().catch(() => {}) : opsVideo.pause(); }, { rootMargin: '200px' }).observe(ops);
+  const ops = $('#porque'), opsSteps = $$('.ops-step'), opsTag = $('#opsTag'), opsVids = $$('.ops-video[data-step]');
+  const opsWire = opsVids.length && $('#opsGl') && window.TradiusWire ? window.TradiusWire($('#opsGl'), opsVids[0]) : null;
+  let opsOn = 0, opsInView = false;
+  // one clip per step; only the clip of the active step plays
+  const playOps = () => opsVids.forEach((v, i) => { if (i === opsOn && opsInView && !reduced) v.play().catch(() => {}); else v.pause(); });
+  if (ops && opsVids.length) new IntersectionObserver(es => { opsInView = es[0].isIntersecting; playOps(); }, { rootMargin: '200px' }).observe(ops);
+  function setOpsClip(i) {
+    if (i === opsOn || !opsVids[i]) return;
+    opsOn = i;
+    opsVids.forEach((v, k) => v.classList.toggle('is-on', k === i));
+    if (opsVids[i].preload !== 'auto') { opsVids[i].preload = 'auto'; opsVids[i].load(); }
+    if (opsVids[i + 1] && opsVids[i + 1].preload !== 'auto') { opsVids[i + 1].preload = 'auto'; opsVids[i + 1].load(); }
+    opsWire?.video(opsVids[i]);
+    const fr = $('.ops-frame'); fr.classList.remove('swap'); void fr.offsetWidth; fr.classList.add('swap');
+    playOps();
   }
   function updateSteps() {
     const vh = innerHeight;
@@ -97,11 +107,13 @@
     let best = 0, bd = Infinity;
     opsSteps.forEach((st, i) => { const r = st.getBoundingClientRect(), d = Math.abs(r.top + r.height * 0.35 - vh / 2); if (d < bd) { bd = d; best = i; } });
     opsSteps.forEach((st, i) => st.classList.toggle('is-on', i === best));
-    if (ops) {
-      const r = ops.querySelector('.ops-list').getBoundingClientRect();
-      const p = clamp((vh * 0.5 - r.top) / r.height);
-      const w = smooth(clamp((p - 0.3) / 0.35));
-      if (opsWire) opsWire.set(w, 1.02 + p * 0.06);
+    if (ops && opsSteps.length) {
+      setOpsClip(best);
+      // inside each step: real footage first, then it is wiped into the wireframe
+      const r = opsSteps[best].getBoundingClientRect();
+      const p = clamp((vh * 0.62 - r.top) / r.height);
+      const w = smooth(clamp((p - 0.25) / 0.45));
+      if (opsWire) opsWire.set(w, 1.02 + p * 0.05);
       if (opsTag) opsTag.textContent = w > 0.5 ? 'Gemelo digital' : 'Operación real';
     }
   }
