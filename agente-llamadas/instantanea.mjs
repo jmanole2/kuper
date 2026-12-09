@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pedirJSON } from './chat.mjs';
 
 export const hooks = { fetch: (...a) => fetch(...a), lookup: (h) => lookup(h, { all: true }), ia: (...a) => pedirJSON(...a) }; // pruebas
-export const LIMITES = { llamadas: 1, segundos: 120, mensajes: 20, dias: 7 };
+export const LIMITES = { llamadas: 3, segundos: 120, mensajes: 20, dias: 7 };
 const MAX_BYTES = 1_500_000, MAX_TEXTO = 14000;
 
 // ------------------------------------------------------------ leer la página (sin SSRF)
