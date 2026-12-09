@@ -16,19 +16,19 @@ void main(){
   uv=uv/zoom+.5; uv.y=1.-uv.y;
   vec3 col=texture2D(t,uv).rgb;
   // Sobel on a slightly wide kernel = cleaner "CAD" lines on the hull and containers
-  vec2 d=2.2/vid;
+  vec2 d=1./vid;   // one video pixel: thin "x-ray" lines
   float tl=L(uv+d*vec2(-1,-1)),tc=L(uv+d*vec2(0,-1)),tr=L(uv+d*vec2(1,-1));
   float ml=L(uv+d*vec2(-1,0)),mr=L(uv+d*vec2(1,0));
   float bl=L(uv+d*vec2(-1,1)),bc=L(uv+d*vec2(0,1)),br=L(uv+d*vec2(1,1));
   float gx=tr+2.*mr+br-tl-2.*ml-bl, gy=bl+2.*bc+br-tl-2.*tc-tr;
-  float e=smoothstep(.34,.85,length(vec2(gx,gy)));
+  float e=smoothstep(.22,.6,length(vec2(gx,gy)));
   // the sea is busy: keep strong lines (hull, containers), fade the wave texture
   float sat=length(col-vec3(L(uv)));
   e*=mix(.35,1.,smoothstep(.12,.32,abs(L(uv)-.35)+sat*.6));
   // blueprint grid
   vec2 g=abs(fract(gl_FragCoord.xy/vec2(64.))-.5);
   float grid=(1.-smoothstep(.0,.012,min(g.x,g.y)))*.07;
-  vec3 wire=vec3(.05,.055,.06)*L(uv)+vec3(.92,.9,.84)*e*.85+vec3(.96,.77,.09)*grid;
+  vec3 wire=vec3(.05,.055,.06)*L(uv)+vec3(.95,.97,1.)*e*1.15+vec3(.96,.77,.09)*grid;
   // wipe from the top; a yellow scan line rides the edge
   float y=1.-v.y, edge=wipe*1.15-.075;
   float k=smoothstep(edge+.01,edge-.01,y);
@@ -50,7 +50,7 @@ void main(){
   let wipe = 0, zoom = 1, ok = false, visible = true;
 
   const fit = () => {
-    const dpr = Math.min(1.5, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
   };
   const draw = () => {

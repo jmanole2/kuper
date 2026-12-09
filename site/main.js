@@ -98,14 +98,13 @@
     if (opsVids[i].preload !== 'auto') { opsVids[i].preload = 'auto'; opsVids[i].load(); }
     if (opsVids[i + 1] && opsVids[i + 1].preload !== 'auto') { opsVids[i + 1].preload = 'auto'; opsVids[i + 1].load(); }
     opsWire?.video(opsVids[i]);
-    const fr = $('.ops-frame'); fr.classList.remove('swap'); void fr.offsetWidth; fr.classList.add('swap');
     playOps();
   }
   function updateSteps() {
     const vh = innerHeight;
     scrubs.forEach(s => { const r = s.el.getBoundingClientRect(); setChars(s.chars, reduced ? 1 : (vh * 0.8 - r.top) / (r.height + vh * 0.2), false); });
-    let best = 0, bd = Infinity;
-    opsSteps.forEach((st, i) => { const r = st.getBoundingClientRect(), d = Math.abs(r.top + r.height * 0.35 - vh / 2); if (d < bd) { bd = d; best = i; } });
+    let best = 0;
+    opsSteps.forEach((st, i) => { if (st.getBoundingClientRect().top < vh * 0.55) best = i; });
     opsSteps.forEach((st, i) => st.classList.toggle('is-on', i === best));
     if (ops && opsSteps.length) {
       setOpsClip(best);
@@ -113,7 +112,7 @@
       const r = opsSteps[best].getBoundingClientRect();
       const p = clamp((vh * 0.62 - r.top) / r.height);
       const w = smooth(clamp((p - 0.25) / 0.45));
-      if (opsWire) opsWire.set(w, 1.02 + p * 0.05);
+      if (opsWire) opsWire.set(w, 1.03);
       if (opsTag) opsTag.textContent = w > 0.5 ? 'Gemelo digital' : 'Operación real';
     }
   }
