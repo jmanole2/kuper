@@ -88,6 +88,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <?php elseif ($heroPoster !== ''): ?>
     <img class="hero-media" src="<?= e($heroPoster) ?>" alt="" aria-hidden="true">
     <?php endif; ?>
+    <?php if ($heroVideo !== ''): ?><canvas class="hero-media hero-gl" id="heroGl" aria-hidden="true"></canvas><?php endif; ?>
     <div class="hero-shade" aria-hidden="true"></div>
     <div class="hero-copy">
       <h1 class="hero-line reveal-chars"><?= e(c('hero.linea1')) ?></h1>
@@ -179,22 +180,31 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
   </div>
 </section>
 
-<section class="why" id="porque">
+<section class="ops" id="porque">
   <header class="sec-head fade-up">
     <p class="eyebrow"><?= e(c('porque.eyebrow')) ?></p>
     <h2 class="h-display"><?= nl(c('porque.titulo')) ?></h2>
     <p class="sec-lead"><?= nl(c('porque.intro')) ?></p>
   </header>
-  <div class="steps">
-    <div class="steps-counter" aria-hidden="true">
-      <div class="digit"><div class="digit-reel"><span>0</span></div></div>
-      <div class="digit"><div class="digit-reel" id="reelB"><span>1</span><span>2</span><span>3</span><span>4</span></div></div>
-    </div>
-    <ol class="steps-list">
+  <div class="ops-body">
+    <ol class="ops-list">
       <?php for ($i = 1; $i <= 4; $i++): ?>
-      <li class="step"><h3 class="scrub"><?= e(c("porque.p{$i}_titulo")) ?></h3><p class="scrub"><?= e(c("porque.p{$i}_texto")) ?></p></li>
+      <li class="ops-step<?= $i === 1 ? ' is-on' : '' ?>">
+        <span class="ops-num">0<?= $i ?></span>
+        <h3><?= e(c("porque.p{$i}_titulo")) ?></h3>
+        <p class="scrub"><?= e(c("porque.p{$i}_texto")) ?></p>
+      </li>
       <?php endfor; ?>
     </ol>
+    <div class="ops-media" aria-hidden="true">
+      <div class="ops-frame">
+        <?php if ($heroVideo !== ''): ?>
+        <video class="ops-video" id="opsVideo" muted loop playsinline preload="metadata"<?= $heroPoster !== '' ? ' poster="' . e($heroPoster) . '"' : '' ?>><?php if ($heroVideo === 'video/hero.mp4' && is_file(__DIR__ . '/video/hero-movil.mp4')): ?><source src="video/hero-movil.mp4" type="video/mp4" media="(max-width: 800px)"><?php endif; ?><source src="<?= e($heroVideo) ?>"></video>
+        <canvas class="ops-gl" id="opsGl"></canvas>
+        <?php elseif ($heroPoster !== ''): ?><img class="ops-video" src="<?= e($heroPoster) ?>" alt=""><?php endif; ?>
+        <span class="ops-tag" id="opsTag">Operación real</span>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -404,6 +414,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 </div>
 <?php endif; ?>
 
+<script src="<?= asset_url('wire.js') ?>" defer></script>
 <script src="<?= asset_url('main.js') ?>" defer></script>
 </body>
 </html>

@@ -49,7 +49,7 @@ const CONTENT_SCHEMA = [
     'titulo'  => ['label' => 'Título', 'type' => 'text', 'default' => '¿Cuánto cuesta poner tu mercancía en España?'],
     'nota'    => ['label' => 'Nota bajo el resultado', 'type' => 'textarea', 'default' => 'Estimación orientativa: el arancel y el IVA se calculan sobre el valor en aduana (mercancía + flete + seguro). No incluye impuestos especiales ni otros cargos. Consulta el arancel exacto de tu producto antes de decidir; nosotros te ayudamos a confirmarlo.'],
   ]],
-  'porque' => ['label' => 'Pasos (contador 01–04)', 'fields' => [
+  'porque' => ['label' => 'Cómo trabajamos (4 pasos con video)', 'fields' => [
     'eyebrow' => ['label' => 'Texto pequeño', 'type' => 'text', 'default' => 'Cómo trabajamos'],
     'titulo'  => ['label' => 'Título', 'type' => 'textarea', 'default' => "De la idea al contenedor,\npaso a paso"],
     'intro'   => ['label' => 'Introducción', 'type' => 'textarea', 'default' => 'Te acompañamos en cada etapa del proceso comercial internacional, aprovechando nuestra presencia formal en México y España.'],
@@ -112,7 +112,7 @@ const CONTENT_SCHEMA = [
     'texto'        => ['label' => 'Texto de la ventana', 'type' => 'textarea', 'default' => 'Regístrate para ser elegible al descuento en tu proyecto de exportación. Revisamos tu caso y te contactamos para confirmar las condiciones.'],
     'boton'        => ['label' => 'Texto del botón', 'type' => 'text', 'default' => 'Quiero registrarme'],
     'gracias'      => ['label' => 'Mensaje al registrarse', 'type' => 'textarea', 'default' => '¡Gracias por registrarte! Te contactaremos para confirmar si tu proyecto es elegible.'],
-    'segundos'     => ['label' => 'Abrir la ventana sola después de N segundos (0 = solo con la franja)', 'type' => 'number', 'default' => '12'],
+    'segundos'     => ['label' => 'Abrir la ventana sola N segundos después de entrar (0 = solo con la franja)', 'type' => 'number', 'default' => '2'],
     'condiciones'  => ['label' => 'Condiciones (texto pequeño)', 'type' => 'textarea', 'default' => 'Sujeto a revisión del proyecto. El registro no garantiza el descuento.'],
   ]],
   'aviso' => ['label' => 'Política de privacidad', 'fields' => [

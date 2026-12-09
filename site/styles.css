@@ -169,20 +169,34 @@ section{scroll-margin-top:150px}
 .res-cta h4{font-weight:400;font-size:26px;letter-spacing:-.02em}
 .res-cta p{margin:10px 0 24px;font-size:15px;color:rgba(255,255,255,.65);line-height:1.4}
 
-/* ---------- why / steps ---------- */
-.why{padding:clamp(70px,9vw,140px) var(--pad) clamp(40px,6vw,100px)}
-.steps{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:clamp(60px,9vw,150px);align-items:start}
-.steps-counter{position:sticky;top:calc(50vh - 150px);display:flex;justify-content:center;font-weight:300;font-size:clamp(150px,22vw,320px);line-height:1;letter-spacing:-.06em;color:var(--ink);height:1em}
-.digit{height:1em;overflow:hidden}
-.digit-reel{transition:transform .9s var(--ease)}
-.digit-reel span{display:block;height:1em}
-.steps-list{max-width:340px;justify-self:center;width:100%}
-.step{position:relative;padding:11vh 0 16vh}
-.step::before{content:"";position:absolute;left:-22px;top:calc(11vh + 12px);width:5px;height:5px;border-radius:50%;background:var(--ink-30);box-shadow:-7px 0 0 var(--ink-12)}
-.step h3{font-weight:600;font-size:26px;letter-spacing:-.03em;line-height:1.15;margin-bottom:34px}
-.step p{font-size:26px;line-height:1.14;letter-spacing:-.025em}
+/* ---------- cómo trabajamos: steps + sticky video/wireframe ---------- */
+.ops{padding:clamp(70px,9vw,140px) var(--pad) clamp(60px,8vw,120px)}
+.ops-body{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(30px,5vw,80px);margin-top:clamp(50px,7vw,110px);align-items:start}
+.ops-list{list-style:none;margin:0;padding:0}
+.ops-step{min-height:72vh;display:flex;flex-direction:column;justify-content:center;padding:6vh 0;opacity:.35;transition:opacity .5s}
+.ops-step.is-on{opacity:1}
+.ops-num{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--ink-60)}
+.ops-step h3{font-weight:500;font-size:clamp(26px,2.6vw,38px);letter-spacing:-.035em;line-height:1.08;margin:14px 0 22px;position:relative;padding-left:18px}
+.ops-step h3::before{content:"";position:absolute;left:0;top:.18em;bottom:.12em;width:4px;border-radius:2px;background:var(--ink-12);transition:background .4s}
+.ops-step.is-on h3::before{background:var(--accent)}
+.ops-step p{font-size:clamp(18px,1.6vw,22px);line-height:1.38;letter-spacing:-.015em;max-width:26em}
+.ops-media{position:sticky;top:calc(50vh - min(38vh,330px));height:min(76vh,660px)}
+.ops-frame{position:relative;height:100%;border-radius:14px;overflow:hidden;background:#0b0d0f;
+  clip-path:polygon(0 0,38% 0,41% 22px,82% 22px,85% 0,100% 0,100% 100%,0 100%)}
+.ops-video,.ops-gl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ops-gl,.hero-gl{opacity:0;transition:opacity .6s}
+.ops-gl.is-live,.hero-gl.is-live{opacity:1}
+.ops-tag{position:absolute;left:18px;bottom:16px;font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.45);padding:7px 10px;border-radius:4px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ops-tag::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:9px;vertical-align:1px}
+@media (max-width:1000px){
+  .ops-body{grid-template-columns:1fr;gap:0}
+  .ops-media{order:-1;top:86px;height:38vh;z-index:2}
+  .has-promo .ops-media{top:128px}
+  .ops-step{min-height:auto;padding:7vh 0;opacity:1}
+}
 .scrub .ch{color:var(--ink-12);transition:color .25s linear}
 .scrub .ch.on{color:var(--ink)}
+.ops-step .scrub .ch.tip{color:var(--accent-dark)}
 
 /* ---------- platform ---------- */
 .platform{padding:clamp(60px,8vw,120px) 0 clamp(80px,10vw,150px);overflow:hidden}
@@ -334,12 +348,6 @@ a.grid-cell:hover img{filter:none;opacity:1}
   .cards-3{grid-template-columns:1fr}
   .p-card-text{min-height:0}
   .calc-body,.contact-body,.faq{grid-template-columns:1fr}
-  .steps{grid-template-columns:1fr;gap:0}
-  .steps-counter{display:none}
-  .steps-list{max-width:none;padding-left:24px;counter-reset:st}
-  .step{counter-increment:st}
-  .step h3::before{content:"0" counter(st);display:block;font-weight:300;font-size:84px;letter-spacing:-.06em;line-height:1;margin-bottom:18px;color:var(--ink)}
-  .step{padding:5vh 0 9vh}.step::before{top:calc(5vh + 12px)}
   .foot-top{grid-template-columns:1fr}
   .foot-cols{flex-wrap:wrap}
 }

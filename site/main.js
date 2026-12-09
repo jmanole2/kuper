@@ -59,9 +59,12 @@
   const lines = $$('.hero-line').map(el => ({ el, chars: splitChars(el) }));
   const windows = [[0.02, 0.36], [0.36, 0.7], [0.7, 1.01]];   // when each headline shows
   let heroP = 0;
+  const heroWire = video && $('#heroGl') && window.TradiusWire ? window.TradiusWire($('#heroGl'), video) : null;
   function drawHero() {
     hero.style.setProperty('--hp', heroP.toFixed(4));
-    if (heroMedia && !reduced) heroMedia.style.transform = `scale(${(1.04 + heroP * 0.12).toFixed(4)})`;
+    const zoom = reduced ? 1.04 : 1.04 + heroP * 0.12;
+    if (heroWire) heroWire.set(smooth(clamp((heroP - 0.3) / 0.45)), zoom);   // real ship -> wireframe while the 2nd headline plays
+    else if (heroMedia) heroMedia.style.transform = `scale(${zoom.toFixed(4)})`;
   }
   // don't spend battery playing a video nobody sees
   if (video) {
@@ -80,15 +83,27 @@
     $('.hero-scroll').style.opacity = heroP > 0.03 ? 0 : 1;
   }
 
-  /* ---------- scrubbed step text + counter ---------- */
+  /* ---------- "cómo trabajamos": sticky video that turns into a wireframe as the steps scroll by ---------- */
   const scrubs = $$('.scrub').map(el => ({ el, chars: splitChars(el) }));
-  const steps = $$('.step'), reelB = $('#reelB');
+  const ops = $('#porque'), opsSteps = $$('.ops-step'), opsVideo = $('#opsVideo'), opsTag = $('#opsTag');
+  const opsWire = opsVideo && $('#opsGl') && window.TradiusWire ? window.TradiusWire($('#opsGl'), opsVideo) : null;
+  if (opsVideo) {
+    opsVideo.addEventListener('loadedmetadata', () => { try { opsVideo.currentTime = 18; } catch (_) {} }, { once: true });
+    new IntersectionObserver(es => { if (reduced) return; es[0].isIntersecting ? opsVideo.play().catch(() => {}) : opsVideo.pause(); }, { rootMargin: '200px' }).observe(ops);
+  }
   function updateSteps() {
     const vh = innerHeight;
-    scrubs.forEach(s => { const r = s.el.getBoundingClientRect(); setChars(s.chars, reduced ? 1 : (vh * 0.78 - r.top) / (r.height + vh * 0.22), false); });
+    scrubs.forEach(s => { const r = s.el.getBoundingClientRect(); setChars(s.chars, reduced ? 1 : (vh * 0.8 - r.top) / (r.height + vh * 0.2), false); });
     let best = 0, bd = Infinity;
-    steps.forEach((st, i) => { const r = st.getBoundingClientRect(), d = Math.abs(r.top + r.height * 0.4 - vh / 2); if (d < bd) { bd = d; best = i; } });
-    if (reelB) reelB.style.transform = `translateY(${-best * (100 / steps.length)}%)`;
+    opsSteps.forEach((st, i) => { const r = st.getBoundingClientRect(), d = Math.abs(r.top + r.height * 0.35 - vh / 2); if (d < bd) { bd = d; best = i; } });
+    opsSteps.forEach((st, i) => st.classList.toggle('is-on', i === best));
+    if (ops) {
+      const r = ops.querySelector('.ops-list').getBoundingClientRect();
+      const p = clamp((vh * 0.5 - r.top) / r.height);
+      const w = smooth(clamp((p - 0.3) / 0.35));
+      if (opsWire) opsWire.set(w, 1.02 + p * 0.06);
+      if (opsTag) opsTag.textContent = w > 0.5 ? 'Gemelo digital' : 'Operación real';
+    }
   }
 
   /* ---------- scroll loop ---------- */
@@ -217,7 +232,7 @@
     let lastFocus = null;
     const open = () => {
       if (!modal.hidden) return;
-      store('promoSeen', String(Date.now()));
+      store('promoSeen', String(Date.now())); try { sessionStorage.setItem('promoVisit', '1'); } catch (_) {}
       lastFocus = document.activeElement; modal.hidden = false;
       requestAnimationFrame(() => modal.classList.add('show'));
       document.documentElement.classList.add('modal-open');
@@ -240,9 +255,10 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     });
-    // open by itself once per 3 days, unless the visitor already signed up
+    // opens by itself shortly after arriving, once per visit, unless the visitor already signed up
     const delay = parseInt(modal.dataset.delay, 10) || 0;
-    const due = () => !store('promoDone') && Date.now() - (+store('promoSeen') || 0) > 3 * 864e5;
+    const seenThisVisit = () => { try { return sessionStorage.getItem('promoVisit') === '1'; } catch (_) { return false; } };
+    const due = () => !store('promoDone') && !seenThisVisit();
     // re-checked when the timer fires: the visitor may have opened, closed or signed up meanwhile
     if (delay > 0 && due()) setTimeout(() => { if (due()) open(); }, delay * 1000);
     if (location.hash === '#promocion') open();
