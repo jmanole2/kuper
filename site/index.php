@@ -80,7 +80,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 
 <main id="top">
 
-<!-- HERO: full-screen video; the headlines appear one after another as you scroll -->
+<!-- HERO: full-screen video; headline 1 on arrival, the next ones as you scroll -->
 <section class="hero" id="hero" aria-label="Presentación">
   <div class="hero-sticky">
     <?php if ($heroVideo !== ''): ?>
@@ -88,7 +88,6 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <?php elseif ($heroPoster !== ''): ?>
     <img class="hero-media" src="<?= e($heroPoster) ?>" alt="" aria-hidden="true">
     <?php endif; ?>
-    <?php if ($heroVideo !== ''): ?><canvas class="hero-media hero-gl" id="heroGl" aria-hidden="true"></canvas><?php endif; ?>
     <div class="hero-shade" aria-hidden="true"></div>
     <div class="hero-copy">
       <h1 class="hero-line reveal-chars"><?= e(c('hero.linea1')) ?></h1>
@@ -201,8 +200,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
         <?php for ($i = 1; $i <= 4; $i++): $clip = is_file(__DIR__ . "/video/paso$i.mp4") ? "video/paso$i.mp4" : ($heroVideo !== '' ? $heroVideo : ''); $still = is_file(__DIR__ . "/video/paso$i.jpg") ? "video/paso$i.jpg" : $heroPoster; ?>
         <?php if ($clip !== ''): ?><video class="ops-video<?= $i === 1 ? ' is-on' : '' ?>" data-step="<?= $i - 1 ?>" muted loop playsinline preload="<?= $i === 1 ? 'auto' : 'metadata' ?>"<?= $still !== '' ? ' poster="' . e($still) . '"' : '' ?> src="<?= e($clip) ?>"></video><?php endif; ?>
         <?php endfor; ?>
-        <canvas class="ops-gl" id="opsGl"></canvas>
-        <span class="ops-tag" id="opsTag">Operación real</span>
+        <span class="ops-tag" id="opsTag">Paso 01</span>
       </div>
     </div>
   </div>
@@ -279,10 +277,13 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <?php foreach ($chips as $chip): ?><div class="grid-cell"><span><?= e($chip) ?></span></div><?php endforeach; ?>
   </div>
   <?php endif; ?>
-  <blockquote class="quote fade-up">
+  <div class="quote-band fade-up">
+    <?php if (is_file(__DIR__ . '/video/barco.mp4')): ?><video class="band-video" id="bandVideo" muted loop playsinline preload="metadata" poster="video/barco.jpg" src="video/barco.mp4" aria-hidden="true"></video><?php endif; ?>
+  <blockquote class="quote">
     <p><?= e(c('promesa.cita')) ?></p>
     <footer><b><?= e(c('promesa.autor')) ?></b><span><?= e(c('promesa.autor_sub')) ?></span></footer>
   </blockquote>
+  </div>
 </section>
 
 <section class="contact" id="contacto">
@@ -414,7 +415,6 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 </div>
 <?php endif; ?>
 
-<script src="<?= asset_url('wire.js') ?>" defer></script>
 <script src="<?= asset_url('main.js') ?>" defer></script>
 </body>
 </html>

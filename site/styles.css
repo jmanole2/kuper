@@ -80,7 +80,7 @@ section{scroll-margin-top:150px}
 /* ---------- hero ---------- */
 .hero{height:340vh;background:#0b0d0f;position:relative}
 .hero-sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
-.hero-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.04);transform-origin:50% 55%;will-change:transform}
+.hero-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero-shade{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 28%,rgba(0,0,0,0) 62%,rgba(0,0,0,.6) 100%),rgba(0,0,0,calc(.26 + var(--hp,0) * .08))}
 .hero-copy{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:0 var(--pad);pointer-events:none}
@@ -169,7 +169,7 @@ section{scroll-margin-top:150px}
 .res-cta h4{font-weight:400;font-size:26px;letter-spacing:-.02em}
 .res-cta p{margin:10px 0 24px;font-size:15px;color:rgba(255,255,255,.65);line-height:1.4}
 
-/* ---------- cómo trabajamos: steps + sticky video/wireframe ---------- */
+/* ---------- cómo trabajamos: steps + sticky video panel ---------- */
 .ops{padding:clamp(70px,9vw,140px) var(--pad) clamp(60px,8vw,120px)}
 .ops-body{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(30px,5vw,80px);margin-top:clamp(50px,7vw,110px);align-items:start}
 .ops-list{list-style:none;margin:0;padding:0}
@@ -183,10 +183,8 @@ section{scroll-margin-top:150px}
 .ops-media{position:sticky;top:calc(50vh - min(38vh,330px));height:min(76vh,660px)}
 .ops-frame{position:relative;height:100%;border-radius:14px;overflow:hidden;background:#0b0d0f;
   clip-path:polygon(0 0,38% 0,41% 22px,82% 22px,85% 0,100% 0,100% 100%,0 100%)}
-.ops-video,.ops-gl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ops-video{opacity:0}.ops-video.is-on{opacity:1}
-.ops-gl,.hero-gl{opacity:0;transition:opacity .6s}
-.ops-gl.is-live,.hero-gl.is-live{opacity:1}
+.ops-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ops-video{opacity:0;transition:opacity .7s ease}.ops-video.is-on{opacity:1}
 .ops-tag{position:absolute;left:18px;bottom:16px;font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.45);padding:7px 10px;border-radius:4px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .ops-tag::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:9px;vertical-align:1px}
 @media (max-width:1000px){
@@ -415,3 +413,11 @@ a.grid-cell:hover img{filter:none;opacity:1}
   .promo-strip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .promo-strip b{font-size:10px;letter-spacing:.12em}
 }
+
+/* quote over the ship video */
+.quote-band{position:relative;max-width:1200px;margin:clamp(40px,6vw,80px) auto 0;border-radius:16px;overflow:hidden;background:#0b0d0f;min-height:clamp(380px,46vw,560px);display:grid;place-items:center;padding:clamp(40px,6vw,90px) clamp(22px,5vw,80px)}
+.band-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.quote-band::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.55))}
+.quote-band .quote{position:relative;z-index:1;margin:0;color:#fff}
+.quote-band .quote p{text-shadow:0 2px 30px rgba(0,0,0,.5)}
+.quote-band .quote footer span{color:rgba(255,255,255,.7)}

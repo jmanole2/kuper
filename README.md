@@ -49,12 +49,14 @@ Fonts (Inter Tight, JetBrains Mono — both OFL) are bundled in `site/fonts/`.
 
 ## Sitio en PHP con panel de administración (`site/`)
 
-The landing page is PHP + SQLite (`site/index.php`). The hero is a looping aerial video of a
-container ship (`site/video/hero.mp4`, 40 s seamless loop, plus a lighter `hero-movil.mp4` for
-phones and `hero.jpg` shown while it loads). The video slowly zooms and darkens while the three
-headlines appear as you scroll. It can be replaced from the panel (Textos → Portada, MP4 up to
-40 MB) or by uploading a new `video/hero.mp4` by FTP. The source clip was supplied by the client
-as free for commercial use; confirm its license before launch.
+The landing page is PHP + SQLite (`site/index.php`). The hero is an aerial video of a container
+ship (`site/video/hero.mp4`, plus a lighter `hero-movil.mp4` for phones and `hero.jpg` while it
+loads); the first headline types in on arrival and the other two follow the scroll. "Cómo
+trabajamos" has a sticky panel with one port clip per step (`video/paso1-4.mp4`), and the quote
+sits over a short ship clip (`video/barco.mp4`). Clips loop through a brief fade to dark (no
+blending, no reverse) so nothing jumps. The hero video can be replaced from the panel (Textos →
+Portada, MP4 up to 40 MB) or by FTP. The clips were supplied by the client as free for commercial
+use; confirm their licenses before launch.
 
 **Requirements:** PHP 8.1+ with `pdo_sqlite` (GD optional, used to shrink uploaded images). No MySQL needed.
 

@@ -54,39 +54,43 @@
   burger.addEventListener('click', () => { const open = header.classList.toggle('menu-open'); burger.setAttribute('aria-expanded', open); });
   $$('.mobile-menu a, .nav-menu a').forEach(a => a.addEventListener('click', () => { header.classList.remove('menu-open'); closeMenus(); }));
 
-  /* ---------- hero: video slowly zooms in and darkens while the headlines play ---------- */
-  const hero = $('#hero'), heroMedia = $('.hero-media'), video = $('#heroVideo');
+  /* ---------- hero: full-screen video; headline 1 shows on arrival, the others follow the scroll ---------- */
+  const hero = $('#hero'), video = $('#heroVideo');
   const lines = $$('.hero-line').map(el => ({ el, chars: splitChars(el) }));
-  const windows = [[0.02, 0.36], [0.36, 0.7], [0.7, 1.01]];   // when each headline shows
-  let heroP = 0;
-  const heroWire = video && $('#heroGl') && window.TradiusWire ? window.TradiusWire($('#heroGl'), video) : null;
-  function drawHero() {
-    hero.style.setProperty('--hp', heroP.toFixed(4));
-    const zoom = reduced ? 1.04 : 1.04 + heroP * 0.12;
-    if (heroWire) heroWire.set(smooth(clamp((heroP - 0.3) / 0.45)), zoom);   // real ship -> wireframe while the 2nd headline plays
-    else if (heroMedia) heroMedia.style.transform = `scale(${zoom.toFixed(4)})`;
-  }
+  const windows = [[0, 0.34], [0.34, 0.68], [0.68, 1.01]];   // scroll range of each headline
+  let heroP = 0, intro = reduced ? 1 : 0;
+  function drawHero() { hero.style.setProperty('--hp', heroP.toFixed(4)); }
   // don't spend battery playing a video nobody sees
   if (video) {
     if (reduced) video.removeAttribute('autoplay');
     new IntersectionObserver(es => { if (reduced) return; es[0].isIntersecting ? video.play().catch(() => {}) : video.pause(); }).observe(hero);
   }
+  // headline 1 types itself in when the page opens
+  if (!reduced) {
+    const t0 = performance.now() + 250;
+    const run = now => { intro = clamp((now - t0) / 1300); updateHeroText(); if (intro < 1) requestAnimationFrame(run); };
+    requestAnimationFrame(run);
+  }
 
   function updateHeroText() {
     lines.forEach((ln, i) => {
       const [a, b] = windows[i], last = i === lines.length - 1, u = (heroP - a) / (b - a);
-      const fadeOut = last ? 0 : clamp((u - 0.86) / 0.14);
-      ln.el.style.opacity = u <= 0 || u >= 1 ? 0 : 1 - fadeOut;
+      const fadeOut = last ? 0 : clamp((u - 0.8) / 0.2);
+      if (i === 0) {
+        ln.el.style.opacity = u >= 1 ? 0 : 1 - fadeOut;
+        setChars(ln.chars, intro);
+      } else {
+        ln.el.style.opacity = u <= 0 || u >= 1 ? 0 : 1 - fadeOut;
+        setChars(ln.chars, reduced ? (u > 0 ? 1 : 0) : clamp(u / 0.55));
+      }
       ln.el.style.transform = `translateY(${(-fadeOut * 30).toFixed(1)}px)`;
-      setChars(ln.chars, reduced ? (u > 0 ? 1 : 0) : clamp(u / 0.62));
     });
     $('.hero-scroll').style.opacity = heroP > 0.03 ? 0 : 1;
   }
 
-  /* ---------- "cómo trabajamos": sticky video that turns into a wireframe as the steps scroll by ---------- */
+  /* ---------- "cómo trabajamos": sticky panel, one port clip per step (cross-fades) ---------- */
   const scrubs = $$('.scrub').map(el => ({ el, chars: splitChars(el) }));
   const ops = $('#porque'), opsSteps = $$('.ops-step'), opsTag = $('#opsTag'), opsVids = $$('.ops-video[data-step]');
-  const opsWire = opsVids.length && $('#opsGl') && window.TradiusWire ? window.TradiusWire($('#opsGl'), opsVids[0]) : null;
   let opsOn = 0, opsInView = false;
   // one clip per step; only the clip of the active step plays
   const playOps = () => opsVids.forEach((v, i) => { if (i === opsOn && opsInView && !reduced) v.play().catch(() => {}); else v.pause(); });
@@ -97,7 +101,6 @@
     opsVids.forEach((v, k) => v.classList.toggle('is-on', k === i));
     if (opsVids[i].preload !== 'auto') { opsVids[i].preload = 'auto'; opsVids[i].load(); }
     if (opsVids[i + 1] && opsVids[i + 1].preload !== 'auto') { opsVids[i + 1].preload = 'auto'; opsVids[i + 1].load(); }
-    opsWire?.video(opsVids[i]);
     playOps();
   }
   function updateSteps() {
@@ -108,14 +111,12 @@
     opsSteps.forEach((st, i) => st.classList.toggle('is-on', i === best));
     if (ops && opsSteps.length) {
       setOpsClip(best);
-      // inside each step: real footage first, then it is wiped into the wireframe
-      const r = opsSteps[best].getBoundingClientRect();
-      const p = clamp((vh * 0.62 - r.top) / r.height);
-      const w = smooth(clamp((p - 0.25) / 0.45));
-      if (opsWire) opsWire.set(w, 1.03);
-      if (opsTag) opsTag.textContent = w > 0.5 ? 'Gemelo digital' : 'Operación real';
+      if (opsTag) opsTag.textContent = 'Paso 0' + (best + 1);
     }
   }
+
+  const band = $('#bandVideo');
+  if (band) new IntersectionObserver(es => { if (reduced) return; es[0].isIntersecting ? band.play().catch(() => {}) : band.pause(); }, { rootMargin: '150px' }).observe(band);
 
   /* ---------- scroll loop ---------- */
   let ticking = false;
