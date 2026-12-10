@@ -1,6 +1,6 @@
 import path from 'node:path';
 import express from 'express';
-import { ROOT, config, env } from './config.js';
+import { ROOT, config, env, assetPath, hasAsset } from './config.js';
 import * as loyalty from './loyalty.js';
 import { LoyaltyError } from './loyalty.js';
 import { appleEnabled, buildApplePass } from './apple/pass.js';
@@ -30,7 +30,15 @@ app.get('/health', (req, res) => res.json({ ok: true, apple: appleEnabled, googl
 app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
 app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
 
+app.get('/brand/:file', (req, res) => {
+  const file = req.params.file;
+  if (!['logo.png', 'building.png'].includes(file) || !hasAsset(file)) return res.sendStatus(404);
+  res.set('Cache-Control', 'public, max-age=86400').sendFile(assetPath(file));
+});
+
 app.get('/api/program', (req, res) => res.json({
+  hasBuilding: hasAsset('building.png'),
+  hasLogo: hasAsset('logo.png') && Boolean(config.showLogoOnPages),
   business: config.business.name, privacyUrl: config.business.privacyUrl || '', stampsPerCard: config.stampsPerCard, rewards: config.rewards, colors: config.colors,
 }));
 

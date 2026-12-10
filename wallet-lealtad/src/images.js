@@ -1,10 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import sharp from 'sharp';
-import { ROOT, config } from './config.js';
-
-const ASSETS = path.join(ROOT, 'assets');
-const asset = (name) => path.join(ASSETS, name);
+import { config, assetPath as asset, hasAsset } from './config.js';
 const cache = new Map();
 
 async function memo(key, fn) {
@@ -21,7 +16,7 @@ export const cssRgb = (hex) => { const { r, g, b } = hexToRgb(hex); return `rgb(
 
 /** Sello "vacío": usa assets/stamp-empty.png o genera una versión gris y translúcida del sello. */
 async function emptyStamp(size) {
-  if (fs.existsSync(asset('stamp-empty.png'))) {
+  if (hasAsset('stamp-empty.png')) {
     return sharp(asset('stamp-empty.png')).resize(size, size, { fit: 'contain', background: '#0000' }).png().toBuffer();
   }
   const { data, info } = await sharp(asset('stamp.png'))
@@ -42,11 +37,12 @@ export function stampStrip(filled, width, height) {
     const total = config.stampsPerCard;
     const rows = total > 6 ? 2 : 1;
     const cols = Math.ceil(total / rows);
-    const padX = Math.round(width * 0.04);
-    const padY = Math.round(height * 0.06);
+    const layout = { padX: 0.04, padY: 0.06, scale: 0.86, ...config.strip };
+    const padX = Math.round(width * layout.padX);
+    const padY = Math.round(height * layout.padY);
     const cellW = (width - padX * 2) / cols;
     const cellH = (height - padY * 2) / rows;
-    const size = Math.floor(Math.min(cellW, cellH) * 0.86);
+    const size = Math.floor(Math.min(cellW, cellH) * layout.scale);
     const [on, off] = await Promise.all([
       sharp(asset('stamp.png')).resize(size, size, { fit: 'contain', background: '#0000' }).png().toBuffer(),
       emptyStamp(size),

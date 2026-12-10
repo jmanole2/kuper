@@ -1,0 +1,26 @@
+{
+  "business": {
+    "name": "Los Juan Camaney",
+    "website": "",
+    "phone": "",
+    "address": "",
+    "privacyUrl": ""
+  },
+  "colors": {
+    "background": "#ECE9DA",
+    "foreground": "#1E3464",
+    "label": "#EE3C35",
+    "stripBackground": "#ECE9DA"
+  },
+  "strip": { "padX": 0.04, "padY": 0.03, "scale": 1 },
+  "uppercaseValues": true,
+  "showLogoOnPages": true,
+  "stampsPerCard": 10,
+  "rewards": [
+    { "stamps": 5, "name": "Agua fresca gratis" },
+    { "stamps": 10, "name": "Orden de tacos gratis" }
+  ],
+  "stampCooldownMinutes": 60,
+  "undoWindowMinutes": 30,
+  "terms": "Un sello por visita con consumo. Los premios no son canjeables por efectivo ni acumulables con otras promociones."
+}

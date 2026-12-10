@@ -33,7 +33,16 @@ const $ = (id) => document.getElementById(id);
 fetch('/api/program').then((r) => r.json()).then((p) => {
   document.title = `Tarjeta de lealtad · ${p.business}`;
   $('business').textContent = p.business;
+  if (p.hasLogo) {
+    const img = new Image(); img.src = '/brand/logo.png'; img.alt = p.business; img.className = 'logo';
+    $('business').replaceWith(img);
+  }
+  if (p.hasBuilding) {
+    const img = new Image(); img.src = '/brand/building.png'; img.alt = ''; img.className = 'building';
+    document.querySelector('main').append(img);
+  }
   document.documentElement.style.setProperty('--brand', p.colors.foreground);
+  if (!matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.style.setProperty('--bg', p.colors.background);
   $('rewards').replaceChildren(...p.rewards.map((r) => {
     const li = document.createElement('li');
     const name = document.createElement('span'); name.textContent = r.name;

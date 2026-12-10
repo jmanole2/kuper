@@ -7,11 +7,10 @@ services:
     environment:
       DATA_DIR: /data
       PORT: "3000"
+      CLIENT_DIR: ${CLIENT_DIR:-.}
     volumes:
       - ./data:/data
       - ./certs:/app/certs:ro
-      - ./config.json:/app/config.json:ro
-      - ./assets:/app/assets:ro
 
   caddy:
     image: caddy:2.8

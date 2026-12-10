@@ -53,3 +53,5 @@ button:disabled { opacity: .55; cursor: default; }
 .rewards li:first-child { border-top: 0; }
 .rewards b { color: var(--brand); white-space: nowrap; }
 .strip { width: 100%; border-radius: 12px; display: block; background: #fff; }
+.logo { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto 12px; }
+.building { display: block; width: 80%; max-width: 360px; margin: 24px auto 0; opacity: .9; }

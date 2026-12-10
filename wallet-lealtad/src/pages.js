@@ -1,4 +1,4 @@
-import { config } from './config.js';
+import { config, hasAsset } from './config.js';
 import { summary } from './loyalty.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -18,9 +18,11 @@ export function cardPage(c, { appleEnabled, googleEnabled }) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tu tarjeta · ${esc(config.business.name)}</title>
 <link rel="stylesheet" href="/styles.css">
-<style>:root{--brand:${esc(config.colors.foreground)}}</style>
+<style>:root{--brand:${esc(config.colors.foreground)};--accent:${esc(config.colors.label)}}@media (prefers-color-scheme: light){:root{--bg:${esc(config.colors.background)}}}</style>
 </head><body><main>
-  <div class="brand">${esc(config.business.name)}</div>
+  ${hasAsset('logo.png') && config.showLogoOnPages
+    ? `<img class="logo" src="/brand/logo.png" alt="${esc(config.business.name)}">`
+    : `<div class="brand">${esc(config.business.name)}</div>`}
   <h1>¡Listo, ${esc(s.name.split(' ')[0])}!</h1>
   <p class="muted">Guarda tu tarjeta en el Wallet de tu celular. En cada visita muestra el código QR en caja para sumar un sello.</p>
   <div class="card">

@@ -20,10 +20,13 @@ function certificates() {
   return certs;
 }
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => {
+  const t = `${n} ${n === 1 ? one : many}`;
+  return config.uppercaseValues ? t.toUpperCase() : t;
+};
 
 export function programText() {
-  const lines = config.rewards.map((r) => `• ${plural(r.stamps, 'sello', 'sellos')}: ${r.name}`);
+  const lines = config.rewards.map((r) => `• ${r.stamps} ${r.stamps === 1 ? 'sello' : 'sellos'}: ${r.name}`);
   return `Recibe un sello en cada visita.\n${lines.join('\n')}\nAl completar ${config.stampsPerCard} sellos empiezas una tarjeta nueva.`;
 }
 

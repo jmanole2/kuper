@@ -10,9 +10,13 @@ Tarjeta de sellos digital: el cliente se registra, guarda la tarjeta en su Walle
 
 Pon un QR impreso en caja que apunte a `https://<tu-dominio>/` para que los clientes se registren.
 
-## Reglas del programa (`config.json`)
+## Clientes
 
-Copia `config.example.json` a `config.json` y ajústalo:
+Cada cliente vive en `clients/<nombre>/` con su `config.json` y su carpeta `assets/`. Se elige con `CLIENT_DIR` en `.env` (por ejemplo `CLIENT_DIR=clients/camaney`). Sin `CLIENT_DIR` se usan `config.json` (o `config.example.json`) y `assets/` de la raíz.
+
+- `clients/camaney/`: Los Juan Camaney. Las imágenes salen del diseño original (`diseno/CamaneyClienteFrecuente.ai`).
+
+## Reglas del programa (`config.json`)
 
 - `business`: nombre, sitio, teléfono, dirección y liga al aviso de privacidad (`privacyUrl`).
 - `colors`: fondo, texto y etiquetas de la tarjeta (hex).
@@ -20,12 +24,22 @@ Copia `config.example.json` a `config.json` y ajústalo:
 - `rewards`: premios por número de sellos. Se ganan al llegar exactamente a ese sello y quedan disponibles hasta canjearse.
 - `stampCooldownMinutes`: tiempo mínimo entre sellos del mismo cliente (el panel deja forzarlo).
 - `undoWindowMinutes`: tiempo para deshacer un sello por error.
+- `strip` (opcional): márgenes y tamaño de los sellos en la tira (`padX`, `padY`, `scale`).
+- `uppercaseValues` (opcional): valores en mayúsculas ("3 SELLOS").
+- `showLogoOnPages` (opcional): muestra `logo.png` en las páginas de registro y tarjeta; si existe `building.png` se muestra al pie del registro.
 
 ## Imágenes (`assets/`)
 
 - `stamp.png`: el sello (cuadrado, fondo transparente, ≥ 600 px). El sello vacío se genera en gris; si quieres uno propio, agrega `stamp-empty.png`.
 - `icon.png`: ícono cuadrado (≥ 600 px).
 - `logo.png`: logo horizontal (≥ 480 × 150 px, fondo transparente).
+
+### Qué no se puede igualar del diseño
+
+Apple y Google arman la tarjeta con su propia plantilla:
+- Los textos ("3 SELLOS", "0 PREMIOS") usan la letra del sistema; no aceptan tipografías propias. Sí se respetan los colores.
+- El logo va arriba a la izquierda y mide como máximo 160 × 50 pt; no se puede centrar ni agrandar.
+- No hay espacio para ilustraciones extra (por ejemplo, el edificio) y el QR siempre sale negro sobre blanco, centrado abajo.
 
 `npm run assets` genera unas de ejemplo; reemplázalas por las del cliente.
 
@@ -73,7 +87,6 @@ Requiere un servidor con Docker y un dominio apuntando a él. Apple exige HTTPS 
 
 ```bash
 cp .env.example .env            # llena todo
-cp config.example.json config.json
 docker compose up -d --build
 ```
 

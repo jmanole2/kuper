@@ -6,9 +6,18 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* sin .env: se usan las variables del entorno */ }
 
-const configFile = fs.existsSync(path.join(ROOT, 'config.json'))
-  ? path.join(ROOT, 'config.json')
-  : path.join(ROOT, 'config.example.json');
+// Carpeta del cliente (config.json + assets/). Por defecto, la raíz del proyecto.
+export const CLIENT_DIR = path.resolve(ROOT, process.env.CLIENT_DIR || '.');
+
+const configFile = [path.join(CLIENT_DIR, 'config.json'), path.join(ROOT, 'config.json'), path.join(ROOT, 'config.example.json')]
+  .find((f) => fs.existsSync(f));
+
+/** Ruta de una imagen: primero la del cliente, si no la de ejemplo en assets/. */
+export function assetPath(name) {
+  const own = path.join(CLIENT_DIR, 'assets', name);
+  return fs.existsSync(own) ? own : path.join(ROOT, 'assets', name);
+}
+export const hasAsset = (name) => fs.existsSync(assetPath(name));
 
 export const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
 config.rewards = [...config.rewards].sort((a, b) => a.stamps - b.stamps);
