@@ -55,3 +55,15 @@ test('búsqueda por teléfono, serie y código corto', () => {
   assert.equal(L.find(c.serial.slice(-6).toUpperCase()).id, c.id);
   assert.equal(L.find('zzz'), null);
 });
+
+test('un sello por día', async () => {
+  const { config } = await import('../src/config.js');
+  const prev = { ...config };
+  Object.assign(config, { oneStampPerDay: true, stampCooldownMinutes: 0 });
+  try {
+    const c = L.createCustomer({ name: 'Eva', phone: '5555555555' });
+    L.addStamp(c.serial);
+    assert.throws(() => L.addStamp(c.serial), /sello de hoy/);
+    assert.equal(L.addStamp(c.serial, { force: true }).customer.stamps, 2);
+  } finally { Object.assign(config, prev); }
+});

@@ -20,7 +20,9 @@
     { "stamps": 5, "name": "Bebida gratis" },
     { "stamps": 10, "name": "Orden de tacos gratis" }
   ],
-  "stampCooldownMinutes": 60,
+  "timezone": "America/Mexico_City",
+  "oneStampPerDay": true,
+  "stampCooldownMinutes": 0,
   "undoWindowMinutes": 30,
-  "terms": "Un sello por visita con consumo. El premio se aplica en la misma cuenta en la que se gana. No canjeable por efectivo ni acumulable con otras promociones."
+  "terms": "Un sello por visita con consumo, máximo uno por día. El premio se aplica en la misma cuenta en la que se gana. No canjeable por efectivo ni acumulable con otras promociones."
 }

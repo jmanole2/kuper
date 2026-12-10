@@ -7,6 +7,7 @@ export class LoyaltyError extends Error {
 }
 
 const now = () => Date.now();
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const randomHex = (bytes) => crypto.randomBytes(bytes).toString('hex');
 
 /** Deja solo dígitos y conserva los últimos 10 (formato MX). */
@@ -92,10 +93,15 @@ export function summary(c) {
 export const addStamp = db.transaction((serial, { force = false } = {}) => {
   const c = getBySerial(serial);
   if (!c) throw new LoyaltyError('not_found', 'Tarjeta no encontrada.', 404);
-  const cooldown = config.stampCooldownMinutes * 60_000;
-  if (!force && c.last_stamp_at && now() - c.last_stamp_at < cooldown) {
-    const mins = Math.ceil((cooldown - (now() - c.last_stamp_at)) / 60_000);
-    throw new LoyaltyError('cooldown', `Este cliente ya recibió un sello hace poco (faltan ${mins} min).`, 429);
+  if (!force && c.last_stamp_at) {
+    if (config.oneStampPerDay && sameDay(c.last_stamp_at, now())) {
+      throw new LoyaltyError('cooldown', 'Este cliente ya recibió su sello de hoy (es un sello por día).', 429);
+    }
+    const cooldown = (config.stampCooldownMinutes || 0) * 60_000;
+    if (now() - c.last_stamp_at < cooldown) {
+      const mins = Math.ceil((cooldown - (now() - c.last_stamp_at)) / 60_000);
+      throw new LoyaltyError('cooldown', `Este cliente ya recibió un sello hace poco (faltan ${mins} min).`, 429);
+    }
   }
   const before = { stamps: c.stamps, cards_done: c.cards_done, last_stamp_at: c.last_stamp_at, last_message: c.last_message };
   c.stamps += 1;

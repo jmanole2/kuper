@@ -22,7 +22,9 @@ Cada cliente vive en `clients/<nombre>/` con su `config.json` y su carpeta `asse
 - `colors`: fondo, texto y etiquetas de la tarjeta (hex).
 - `stampsPerCard`: sellos por tarjeta (1–12). Al completarla se reinicia en 0.
 - `rewards`: premios por número de sellos. Se ganan al llegar exactamente a ese sello y quedan disponibles hasta canjearse.
-- `stampCooldownMinutes`: tiempo mínimo entre sellos del mismo cliente (el panel deja forzarlo).
+- `oneStampPerDay`: máximo un sello por cliente al día, según `timezone` (por defecto `America/Mexico_City`).
+- `stampCooldownMinutes`: tiempo mínimo entre sellos del mismo cliente (0 = sin espera).
+- En ambos casos el panel avisa y deja forzar el sello si la cajera lo confirma.
 - `undoWindowMinutes`: tiempo para deshacer un sello por error.
 - `strip` (opcional): márgenes y tamaño de los sellos en la tira (`padX`, `padY`, `scale`).
 - `uppercaseValues` (opcional): valores en mayúsculas ("3 SELLOS").

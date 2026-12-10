@@ -22,6 +22,10 @@ export const hasAsset = (name) => fs.existsSync(assetPath(name));
 export const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
 config.rewards = [...config.rewards].sort((a, b) => a.stamps - b.stamps);
 
+// Zona horaria del negocio: define qué es "hoy" (un sello por día, estadísticas del día).
+config.timezone ||= 'America/Mexico_City';
+process.env.TZ = config.timezone;
+
 const bad = config.rewards.find((r) => r.stamps < 1 || r.stamps > config.stampsPerCard);
 if (bad) throw new Error(`Premio "${bad.name}" pide ${bad.stamps} sellos; debe estar entre 1 y stampsPerCard (${config.stampsPerCard}).`);
 if (config.stampsPerCard < 1 || config.stampsPerCard > 12) throw new Error('stampsPerCard debe estar entre 1 y 12.');
