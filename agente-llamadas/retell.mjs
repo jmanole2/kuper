@@ -335,8 +335,12 @@ async function conectarNumero() {
   const base = String(process.env.PUBLIC_URL || 'https://llamadas.kuper.media').replace(/\/+$/, '');
   const webhook = `${base}/retell/entrante?demo=${encodeURIComponent(demoClave)}&t=${tokenFunciones(KEY)}`;
   const datos = { inbound_agents: [{ agent_id: agente.agent_id, weight: 1 }], nickname: `${cfg.negocio} · ${cfg.asistente}`, inbound_webhook_url: webhook };
-  const existentes = await api('GET', '/list-phone-numbers').catch(() => []);
-  if ((existentes || []).some((n) => n.phone_number === numero)) {
+  // GET /list-phone-numbers ya no existe en Retell (06/2026): se busca el número directo; 404 = no está en Retell.
+  const yaEsta = await api('GET', `/get-phone-number/${encodeURIComponent(numero)}`).then(() => true, (e) => {
+    if (/ -> 404:/.test(e.message)) return false;
+    throw e;
+  });
+  if (yaEsta) {
     await api('PATCH', `/update-phone-number/${encodeURIComponent(numero)}`, datos);
     console.log(`Número ${numero} actualizado: contesta ${cfg.asistente}.`);
   } else {
