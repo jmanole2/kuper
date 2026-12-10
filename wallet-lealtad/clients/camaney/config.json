@@ -17,10 +17,10 @@
   "showLogoOnPages": true,
   "stampsPerCard": 10,
   "rewards": [
-    { "stamps": 5, "name": "Agua fresca gratis" },
+    { "stamps": 5, "name": "Bebida gratis" },
     { "stamps": 10, "name": "Orden de tacos gratis" }
   ],
   "stampCooldownMinutes": 60,
   "undoWindowMinutes": 30,
-  "terms": "Un sello por visita con consumo. Los premios no son canjeables por efectivo ni acumulables con otras promociones."
+  "terms": "Un sello por visita con consumo. El premio se aplica en la misma cuenta en la que se gana. No canjeable por efectivo ni acumulable con otras promociones."
 }

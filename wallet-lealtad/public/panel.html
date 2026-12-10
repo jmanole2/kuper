@@ -152,14 +152,19 @@ async function stamp(force = false) {
     render(c);
     toast(c.earned.length ? `¡Ganó ${c.earned.join(' y ')}!` : `Sello agregado: ${c.stamps}/${c.perCard}`);
     loadStats();
+    // El premio se aplica en la misma cuenta: se ofrece canjearlo de inmediato.
+    for (const name of c.earned) {
+      const r = current.available.find((x) => x.name === name);
+      if (r && confirm(`¡${c.name} ganó ${name}!\n\nAplícalo en esta cuenta y presiona Aceptar para canjearlo.`)) await redeem(r, true);
+    }
   } catch (e) {
     if (e.status === 429 && confirm(e.message + '\n\n¿Sumar el sello de todos modos?')) return stamp(true);
     if (e.status !== 429) toast(e.message, true);
   } finally { $('stamp').disabled = false; }
 }
 
-async function redeem(r) {
-  if (!confirm(`¿Canjear "${r.name}"?`)) return;
+async function redeem(r, confirmed = false) {
+  if (!confirmed && !confirm(`¿Canjear "${r.name}"?`)) return;
   try { const c = await api('/redeem', { serial: current.serial, rewardId: r.id }); render(c); toast(`Canjeado: ${c.redeemed}`); loadStats(); }
   catch (e) { toast(e.message, true); }
 }
