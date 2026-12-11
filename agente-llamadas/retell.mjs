@@ -169,7 +169,8 @@ async function crear() {
 
 // Disponibilidad en el momento (Airtable del cliente vía su panel): la asistente dice "dame un segundo" y consulta.
 function herramientaDisponibilidad() {
-  if (!cfg.panel_slug) return null;
+  // "disponibilidad_panel": false = el panel solo recibe los leads (sin consultar oficinas, que es de Inhouse).
+  if (!cfg.panel_slug || cfg.disponibilidad_panel === false) return null;
   const base = String(process.env.PUBLIC_URL || 'https://llamadas.kuper.media').replace(/\/+$/, '');
   return {
     type: 'custom', name: 'consultar_disponibilidad', method: 'POST', url: `${base}/funciones/disponibilidad?demo=${encodeURIComponent(demoClave)}`,

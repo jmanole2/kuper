@@ -364,7 +364,7 @@ async function mensajeChat(req, res) {
     const a = aplicanteDe(demo, url);
     const texto = await chat.responder({ cfg: cfgChat, mensajes: cuerpo.mensajes, variables: a ? envios.variables(demo, a) : {},
       infoPanel: demo ? await infoDelPanel(demo) : '',
-      disponibilidad: demo?.panel_slug && llaveDe(demo.panel_slug) ? (args) => disponibilidadDe(demo, args) : null });
+      disponibilidad: demo?.panel_slug && demo.disponibilidad_panel !== false && llaveDe(demo.panel_slug) ? (args) => disponibilidadDe(demo, args) : null });
     json(res, 200, { texto });
   } catch (e) {
     if (e.message === 'sin_mensaje') return json(res, 400, { error: 'Escribe un mensaje.' });
