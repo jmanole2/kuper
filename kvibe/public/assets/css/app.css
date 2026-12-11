@@ -158,7 +158,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 0 16px 40px; }
 }
 
 /* ---------- Finalistas ---------- */
-.finalists { max-width: 980px; margin: 34px auto 0; text-align: center; }
+.finalists.card { max-width: 980px; margin: 28px auto 0; text-align: center; }
+.results .hero-head { --w: min(78vw, 400px); width: var(--w); }
+.results .pill-hero { margin-top: -2%; }
 .finalists-kicker { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--secondary); }
 .finalists .section-title { font-size: clamp(1.7rem, 7vw, 2.8rem); }
 .finalists-text { max-width: 36em; margin: 0 auto 24px; color: var(--muted); }
@@ -313,7 +315,10 @@ main.narrow { max-width: 560px; padding-top: 16px; }
   .grid-2 { grid-template-columns: 1fr 1fr; }
   .finalist-list { grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .finalist { padding: 18px 20px; }
-  .finalists { margin-top: 44px; }
+  .finalists.card { margin-top: 36px; }
+  .results .hero-head { --w: min(30vw, 440px); }
+  .results .d-gusano { width: 150px; }
+  .results .d-estrellas { width: 120px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
