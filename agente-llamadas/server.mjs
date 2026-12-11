@@ -118,6 +118,7 @@ const archivos = {
   '/vendor/retell-sdk.js': ['public/vendor/retell-sdk.js', 'text/javascript; charset=utf-8'],
   '/gratis': ['public/gratis.html', 'text/html; charset=utf-8'],
   '/kuper-blanco.png': ['public/kuper-blanco.png', 'image/png'],
+  '/esfera.gif': ['public/esfera.gif', 'image/gif'], // animación de Kuper para los correos
   '/logo.png': [cfg.logo || '../assets/kuper-logo.png', 'image/png'],
 };
 
