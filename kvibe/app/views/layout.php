@@ -52,7 +52,7 @@ if (is_file($fontDir . 'LGEIHeadline-Bold.woff2')): ?>
 
 <header class="site-head">
   <a class="brand" href="<?= e(url('')) ?>" aria-label="K-VIBE+ inicio"><?php require APP_DIR . '/views/_logo.php'; ?></a>
-  <a class="btn btn-neon btn-sm" href="<?= e(url('') . '#participa') ?>"><?= e(t('nav_cta')) ?></a>
+  <?php if (contest_state() === 'open'): ?><a class="btn btn-neon btn-sm" href="<?= e(url('') . '#participa') ?>"><?= e(t('nav_cta')) ?></a><?php endif; ?>
 </header>
 
 <?= $content ?>

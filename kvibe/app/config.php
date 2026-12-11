@@ -26,6 +26,23 @@ return [
     'winners_announce_date' => '11 de diciembre de 2026',   // publicación de resultados según bases
     'contact_email' => 'glopez@vinter.mx',     // contacto de las bases (va en el correo de confirmación)
 
+    // ---------- Finalistas (se muestran cuando el concurso está cerrado) ----------
+    // Lista vacía = se muestra solo el mensaje de "concurso cerrado".
+    'finalists' => [
+        'Angel Abraham Gutierrez Figueroa',
+        'Ilene Stefania Flores',
+        'Dulce Esmeralda De Jesus Cortes',
+        'Maximiliano Mendoza',
+        'Miguel Angel López Salazar',
+        'Ulises Jimenez',
+        'Eric Rivas',
+        'David Cachon Panti',
+        'Rubén Mendoza Bermúdez',
+        'Beatriz Gutierrez',
+        'Ignacio Varela Eugenio',
+        'Miguel Chanes',
+    ],
+
     // ---------- Origen del QR (?src=) ----------
     'sources'        => ['pantalla', 'redes', 'impreso'],  // extensible
     'default_source' => 'directo',
@@ -79,6 +96,10 @@ return [
         'thanks_title' => '¡Gracias por compartir tu K-VIBE+!',
         'thanks_text'  => 'Tu participación quedó registrada. Guarda tu folio.',
 
+        'finalists_kicker' => 'Resultados',
+        'finalists_title'  => '¡Conoce a nuestros 12 finalistas!',
+        'finalists_text'   => 'El jurado de K-VIBE+ eligió a las participaciones más creativas. ¡Felicidades a cada uno de nuestros finalistas!',
+        'finalists_note'   => 'Nos pondremos en contacto con cada finalista por correo electrónico para validar sus datos. Gracias a todos por mostrar su lado K-VIBE+ más creativo.',
         'closed_title' => 'El concurso ha cerrado',
         'closed_text'  => 'Gracias por tu interés en K-VIBE+. Muy pronto anunciaremos a los ganadores.',
         'soon_title'   => 'Muy pronto',

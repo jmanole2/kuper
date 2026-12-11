@@ -157,6 +157,27 @@ main { max-width: 1240px; margin: 0 auto; padding: 0 16px 40px; }
   100% { filter: hue-rotate(-35deg) drop-shadow(0 0 14px rgba(79,214,255,.4)); }
 }
 
+/* ---------- Finalistas ---------- */
+.finalists { max-width: 980px; margin: 34px auto 0; text-align: center; }
+.finalists-kicker { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--secondary); }
+.finalists .section-title { font-size: clamp(1.7rem, 7vw, 2.8rem); }
+.finalists-text { max-width: 36em; margin: 0 auto 24px; color: var(--muted); }
+.finalist-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; text-align: left; }
+.finalist {
+  position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 18px;
+  background: linear-gradient(110deg, rgba(255,255,255,.16), rgba(255,255,255,.05));
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35), 0 0 18px rgba(255,63,210,.18);
+  animation: pop .6s cubic-bezier(.2,.8,.3,1.2) both; animation-delay: calc(var(--i) * 70ms);
+}
+.finalist-star {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--primary) 55%, var(--secondary));
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 0 16px rgba(255,63,210,.55);
+}
+.finalist-name { font-weight: 700; font-size: 1.05rem; line-height: 1.25; text-transform: uppercase; font-style: italic; letter-spacing: .01em; }
+.finalists-note { margin: 24px auto 0; max-width: 40em; font-size: .92rem; color: var(--muted); }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+
 /* ---------- Secciones ---------- */
 .sheet { padding: 8px 0 20px; }
 .card { padding: 26px 20px; margin: 22px 0; }
@@ -290,10 +311,13 @@ main.narrow { max-width: 560px; padding-top: 16px; }
   .rules, .form-wrap { max-width: 780px; margin-left: auto; margin-right: auto; }
   .form-wrap { margin-top: 40px; }
   .grid-2 { grid-template-columns: 1fr 1fr; }
+  .finalist-list { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .finalist { padding: 18px 20px; }
+  .finalists { margin-top: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .orb, .deco { animation: none !important; }
+  .orb, .deco, .finalist { animation: none !important; }
   *, *::before, *::after { transition: none !important; }
 }
