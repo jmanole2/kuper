@@ -93,7 +93,7 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 go("p=lista&t=$type");
             }
             if ($act === 'item_guardar') {
-                $row = ['title' => '', 'subtitle' => '', 'body' => '', 'date' => '', 'place' => '', 'url' => '', 'image' => $cur['image'] ?? ''];
+                $row = ['title' => '', 'subtitle' => '', 'body' => '', 'date' => '', 'place' => '', 'url' => '', 'status' => '', 'image' => $cur['image'] ?? ''];
                 foreach (LIST_SCHEMA[$type]['fields'] as $k => $f) {
                     if ($f['type'] === 'image') {
                         if (!empty($_POST['quitar_image'])) { delete_upload($row['image']); $row['image'] = ''; }
@@ -105,20 +105,23 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!empty($f['required']) && $v === '') throw new RuntimeException('Falta: ' . $f['label']);
                     if ($f['type'] === 'url' && $v !== '') { if (!preg_match('~^https?://~i', $v)) $v = 'https://' . $v; if (!filter_var($v, FILTER_VALIDATE_URL)) throw new RuntimeException('El enlace no es válido.'); }
                     if ($f['type'] === 'date' && $v !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) throw new RuntimeException('Fecha no válida.');
+                    if ($f['type'] === 'select' && !isset($f['options'][$v])) $v = (string)array_key_first($f['options']);
                     $row[$k] = clip($v, 5000);
                 }
                 if ($cur) {
-                    db()->prepare('UPDATE items SET title=?, subtitle=?, body=?, date=?, place=?, url=?, image=? WHERE id=?')
-                        ->execute([$row['title'], $row['subtitle'], $row['body'], $row['date'], $row['place'], $row['url'], $row['image'], $id]);
+                    db()->prepare('UPDATE items SET title=?, subtitle=?, body=?, date=?, place=?, url=?, status=?, image=? WHERE id=?')
+                        ->execute([$row['title'], $row['subtitle'], $row['body'], $row['date'], $row['place'], $row['url'], $row['status'], $row['image'], $id]);
                 } else {
                     $sort = (int)db()->query('SELECT COALESCE(MAX(sort), -1) + 1 FROM items WHERE type = ' . db()->quote($type))->fetchColumn();
-                    db()->prepare('INSERT INTO items (type, title, subtitle, body, date, place, url, image, sort) VALUES (?,?,?,?,?,?,?,?,?)')
-                        ->execute([$type, $row['title'], $row['subtitle'], $row['body'], $row['date'], $row['place'], $row['url'], $row['image'], $sort]);
+                    db()->prepare('INSERT INTO items (type, title, subtitle, body, date, place, url, status, image, sort) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                        ->execute([$type, $row['title'], $row['subtitle'], $row['body'], $row['date'], $row['place'], $row['url'], $row['status'], $row['image'], $sort]);
                 }
                 flash('Guardado. Ya se ve en el sitio.'); go("p=lista&t=$type");
             }
         }
         if ($act === 'registro_borrar') {
+            $st = db()->prepare('SELECT adjunto FROM registros WHERE id = ?'); $st->execute([(int)post('id')]);
+            if (($adj = (string)$st->fetchColumn()) !== '' && is_file(ATTACH_DIR . '/' . basename($adj))) @unlink(ATTACH_DIR . '/' . basename($adj));
             db()->prepare('DELETE FROM registros WHERE id = ?')->execute([(int)post('id')]);
             flash('Registro eliminado.'); go('p=registros&t=' . reg_type(post('tipo')));
         }
@@ -140,15 +143,28 @@ if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if (is_admin() && $p === 'csv') {
     $t = reg_type($_GET['t'] ?? null);
     header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . ['promo' => 'registros-promocion', 'contacto' => 'mensajes-contacto', 'boletin' => 'suscriptores-boletin'][$t] . '-' . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="' . ['promo' => 'registros-promocion', 'contacto' => 'mensajes-contacto', 'boletin' => 'suscriptores-boletin', 'calculadora' => 'calculadora'][$t] . '-' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     $cols = ['created_at' => 'Fecha', 'nombre' => 'Nombre', 'empresa' => 'Empresa', 'puesto' => 'Puesto', 'correo' => 'Correo', 'telefono' => 'Teléfono', 'producto' => 'Producto', 'pais' => 'País destino', 'motivo' => 'Motivo', 'mensaje' => 'Mensaje'];
     if ($t === 'boletin') $cols = ['created_at' => 'Fecha', 'correo' => 'Correo'];
+    if ($t === 'promo') $cols = ['created_at' => 'Fecha', 'nombre' => 'Nombre', 'empresa' => 'Empresa', 'correo' => 'Correo', 'telefono' => 'Teléfono', 'producto' => 'Producto', 'pais' => 'País destino', 'web' => 'Página web', 'propietario' => 'Propietario de la marca', 'adjunto' => 'Imagen'];
+    if ($t === 'calculadora') $cols = ['created_at' => 'Fecha', 'producto' => 'Descripción del producto', 'pais' => 'Origen', 'motivo' => 'Término de venta', 'mensaje' => 'Datos y cálculo', 'nombre' => 'Nombre', 'correo' => 'Correo'];
     fputcsv($out, array_values($cols));
     $st = db()->prepare('SELECT * FROM registros WHERE tipo = ? ORDER BY id DESC'); $st->execute([$t]);
     foreach ($st as $r) fputcsv($out, array_map(fn($k) => preg_replace('/^([=+\-@])/', "'$1", (string)$r[$k]), array_keys($cols)));
     exit;
+}
+
+// product photo sent with the promotion form (stored outside the public folders)
+if (is_admin() && $p === 'adjunto') {
+    $st = db()->prepare('SELECT adjunto FROM registros WHERE id = ?'); $st->execute([(int)($_GET['id'] ?? 0)]);
+    $file = ATTACH_DIR . '/' . basename((string)$st->fetchColumn());
+    if (!is_file($file)) { http_response_code(404); exit('No encontrado'); }
+    header('Content-Type: ' . ((new finfo(FILEINFO_MIME_TYPE))->file($file) ?: 'application/octet-stream'));
+    header('Content-Disposition: inline; filename="' . basename($file) . '"');
+    header('Content-Length: ' . filesize($file));
+    readfile($file); exit;
 }
 
 // ---------- views ----------
@@ -159,6 +175,10 @@ function field_input(string $name, array $f, string $value): string
     switch ($f['type']) {
         case 'textarea': return $label . '<textarea id="' . e($id) . '" name="' . e($name) . '" rows="4"' . $req . '>' . e($value) . '</textarea>';
         case 'lines': return $label . '<textarea id="' . e($id) . '" name="' . e($name) . '" rows="5">' . e($value) . '</textarea><small>Escribe una opción por línea.</small>';
+        case 'select':
+            $o = '';
+            foreach ($f['options'] as $ov => $ol) $o .= '<option value="' . e((string)$ov) . '"' . ((string)$ov === $value ? ' selected' : '') . '>' . e($ol) . '</option>';
+            return $label . '<select id="' . e($id) . '" name="' . e($name) . '">' . $o . '</select>';
         case 'checkbox': return '<label class="chk"><input type="checkbox" name="' . e($name) . '" value="1"' . ($value === '1' ? ' checked' : '') . '> ' . e($f['label']) . '</label>';
         case 'video':
             $prev = $value !== '' ? '<div class="prev"><video src="../' . e(upload_src($value)) . '" muted playsinline controls preload="metadata"></video><label class="chk"><input type="checkbox" name="quitar_' . e($name) . '" value="1"> Quitar video (vuelve al incluido)</label></div>' : '';
@@ -173,7 +193,7 @@ function field_input(string $name, array $f, string $value): string
             return $label . '<input id="' . e($id) . '" type="' . $type . '" name="' . e($name) . '" value="' . e($value) . '"' . $extra . $req . '>';
     }
 }
-function reg_type(?string $t): string { return in_array($t, ['promo', 'contacto', 'boletin'], true) ? $t : 'promo'; }
+function reg_type(?string $t): string { return in_array($t, ['promo', 'contacto', 'boletin', 'calculadora'], true) ? $t : 'promo'; }
 function count_reg(string $t): int { $st = db()->prepare('SELECT COUNT(*) FROM registros WHERE tipo = ?'); $st->execute([$t]); return (int)$st->fetchColumn(); }
 
 $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'registros' => 'Registros', 'cuenta' => 'Mi cuenta', 'login' => 'Entrar', 'setup' => 'Crear cuenta'][$p] ?? 'Panel';
@@ -209,7 +229,7 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
       <p class="grp">Listas</p>
       <?php foreach (LIST_SCHEMA as $t => $def): ?><a href="?p=lista&amp;t=<?= e($t) ?>" class="<?= $p === 'lista' && ($_GET['t'] ?? '') === $t ? 'on' : '' ?>"><?= e($def['label']) ?></a><?php endforeach; ?>
       <p class="grp">Registros</p>
-      <?php foreach (['promo' => 'Promoción', 'contacto' => 'Mensajes de contacto', 'boletin' => 'Suscriptores boletín'] as $rt => $rl): ?><a href="?p=registros&amp;t=<?= $rt ?>" class="<?= $p === 'registros' && reg_type($_GET['t'] ?? null) === $rt ? 'on' : '' ?>"><?= $rl ?> <span class="badge"><?= count_reg($rt) ?></span></a><?php endforeach; ?>
+      <?php foreach (['promo' => 'Promoción', 'contacto' => 'Mensajes de contacto', 'boletin' => 'Suscriptores boletín', 'calculadora' => 'Cálculos de importación'] as $rt => $rl): ?><a href="?p=registros&amp;t=<?= $rt ?>" class="<?= $p === 'registros' && reg_type($_GET['t'] ?? null) === $rt ? 'on' : '' ?>"><?= $rl ?> <span class="badge"><?= count_reg($rt) ?></span></a><?php endforeach; ?>
       <p class="grp">Textos del sitio</p>
       <?php foreach (CONTENT_SCHEMA as $s => $def): ?><a href="?p=textos&amp;s=<?= e($s) ?>" class="<?= $p === 'textos' && ($_GET['s'] ?? '') === $s ? 'on' : '' ?>"><?= e($def['label']) ?></a><?php endforeach; ?>
       <p class="grp">Cuenta</p>
@@ -230,6 +250,8 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
       <a class="tile" href="?p=textos&amp;s=promo"><b>Promoción</b><span><?= promo_active() ? 'Activa en el sitio' : 'Apagada' ?> · cambiar texto, descuento y fecha</span></a>
       <a class="tile" href="?p=registros&amp;t=contacto"><b><?= $n = count_reg('contacto') ?> <?= $n === 1 ? 'mensaje' : 'mensajes' ?></b><span>Del formulario de contacto</span></a>
       <a class="tile" href="?p=registros&amp;t=boletin"><b><?= $n = count_reg('boletin') ?> <?= $n === 1 ? 'suscriptor' : 'suscriptores' ?></b><span>Al boletín de novedades</span></a>
+      <a class="tile" href="?p=registros&amp;t=calculadora"><b><?= $n = count_reg('calculadora') ?> <?= $n === 1 ? 'cálculo' : 'cálculos' ?></b><span>Hechos en la calculadora de importación</span></a>
+      <a class="tile" href="?p=textos&amp;s=calcp"><b>Calculadora</b><span>Fletes, gastos, aranceles e IVA (no se ven en el sitio)</span></a>
       <a class="tile" href="?p=textos&amp;s=hero"><b>Textos</b><span>Frases de la portada y de cada sección</span></a>
     </div>
 
@@ -244,7 +266,7 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
 <?php elseif ($p === 'lista' && isset(LIST_SCHEMA[$_GET['t'] ?? ''])): $t = $_GET['t']; $def = LIST_SCHEMA[$t];
     $editId = (int)($_GET['id'] ?? 0); $adding = isset($_GET['nuevo']);
     $edit = null; if ($editId) { $st = db()->prepare('SELECT * FROM items WHERE id = ? AND type = ?'); $st->execute([$editId, $t]); $edit = $st->fetch() ?: null; }
-    if ($edit || $adding): $row = $edit ?: ['title' => '', 'subtitle' => '', 'body' => '', 'date' => '', 'place' => '', 'url' => '', 'image' => '']; ?>
+    if ($edit || $adding): $row = $edit ?: ['title' => '', 'subtitle' => '', 'body' => '', 'date' => '', 'place' => '', 'url' => '', 'status' => '', 'image' => '']; ?>
     <h1><?= $edit ? 'Editar ' : 'Nuevo ' ?><?= e($def['singular']) ?></h1>
     <form method="post" enctype="multipart/form-data" class="card form">
       <?= csrf_field() ?><input type="hidden" name="accion" value="item_guardar"><input type="hidden" name="tipo" value="<?= e($t) ?>"><input type="hidden" name="id" value="<?= (int)($edit['id'] ?? 0) ?>">
@@ -253,15 +275,15 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
     </form>
     <?php else: $rows = items($t, false); ?>
     <div class="head"><h1><?= e($def['label']) ?></h1><a class="btn" href="?p=lista&amp;t=<?= e($t) ?>&amp;nuevo=1">+ Agregar <?= e($def['singular']) ?></a></div>
-    <?php if ($t === 'eventos'): ?><p class="muted">En el sitio solo se muestran los eventos de hoy en adelante, ordenados por fecha. Los pasados se ocultan solos.</p><?php else: ?><p class="muted">Usa las flechas para cambiar el orden en el que aparecen en el sitio.</p><?php endif; ?>
+    <?php if ($t === 'eventos'): ?><p class="muted">Los próximos eventos se ordenan por fecha. Cuando un evento pasa, se muestra en gris en “Eventos anteriores” (o se oculta, si así lo eliges en su “Estado”). También puedes archivarlo antes con “Estado: Archivado”.</p><?php else: ?><p class="muted">Usa las flechas para cambiar el orden en el que aparecen en el sitio.</p><?php endif; ?>
     <?php if (!$rows): ?><p class="card empty">Todavía no hay nada aquí. Usa “Agregar”.</p><?php endif; ?>
     <ul class="items">
-      <?php foreach ($rows as $i => $r): $past = $t === 'eventos' && $r['date'] !== '' && $r['date'] < date('Y-m-d'); ?>
+      <?php foreach ($rows as $i => $r): $past = $t === 'eventos' && (($r['date'] !== '' && $r['date'] < date('Y-m-d')) || $r['status'] === 'archivado'); ?>
       <li class="card item<?= !$r['visible'] || $past ? ' dim' : '' ?>">
         <?php if ($r['image'] !== ''): ?><img src="../<?= e(upload_src($r['image'])) ?>" alt=""><?php endif; ?>
         <div class="info">
           <b><?= e($r['title']) ?></b>
-          <span><?= e(implode(' · ', array_filter([$r['subtitle'], $r['date'], $r['place']]))) ?><?= !$r['visible'] ? ' · Oculto' : '' ?><?= $past ? ' · Ya pasó' : '' ?></span>
+          <span><?= e(implode(' · ', array_filter([$r['subtitle'], $r['date'], $r['place']]))) ?><?= !$r['visible'] ? ' · Oculto' : '' ?><?= $past ? ($r['status'] === 'ocultar' ? ' · Ya pasó (oculto)' : ' · En gris (anterior)') : '' ?></span>
         </div>
         <div class="ops">
           <?php foreach (['up' => '↑', 'down' => '↓'] as $dir => $sym): ?>
@@ -278,23 +300,26 @@ $title = ['inicio' => 'Inicio', 'textos' => 'Textos', 'lista' => 'Listas', 'regi
 
 <?php elseif ($p === 'registros'): $t = reg_type($_GET['t'] ?? null);
     $st = db()->prepare('SELECT * FROM registros WHERE tipo = ? ORDER BY id DESC LIMIT 500'); $st->execute([$t]); $rows = $st->fetchAll(); ?>
-    <div class="head"><h1><?= ['promo' => 'Registros a la promoción', 'contacto' => 'Mensajes de contacto', 'boletin' => 'Suscriptores al boletín'][$t] ?></h1><?php if ($rows): ?><a class="btn" href="?p=csv&amp;t=<?= $t ?>">Descargar Excel (CSV)</a><?php endif; ?></div>
+    <div class="head"><h1><?= ['promo' => 'Registros a la promoción', 'contacto' => 'Mensajes de contacto', 'boletin' => 'Suscriptores al boletín', 'calculadora' => 'Cálculos de importación'][$t] ?></h1><?php if ($rows): ?><a class="btn" href="?p=csv&amp;t=<?= $t ?>">Descargar Excel (CSV)</a><?php endif; ?></div>
     <?php if (!$rows): ?><p class="card empty">Aún no hay registros.</p><?php else: ?>
     <div class="table-wrap card"><table>
-      <?php if ($t === 'boletin'): ?>
+      <?php if ($t === 'calculadora'): ?>
+      <thead><tr><th>Fecha</th><th>Producto</th><th>Origen</th><th>Término</th><th>Datos y cálculo</th><th>Correo</th><th></th></tr></thead>
+      <?php elseif ($t === 'boletin'): ?>
       <thead><tr><th>Fecha</th><th>Correo</th><th></th></tr></thead>
       <?php else: ?>
-      <thead><tr><th>Fecha</th><th>Nombre</th><th>Empresa</th><th>Correo</th><th>Teléfono</th><?php if ($t === 'promo'): ?><th>Producto</th><th>País</th><?php else: ?><th>Puesto</th><th>Motivo</th><?php endif; ?><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Nombre</th><th>Empresa</th><th>Correo</th><th>Teléfono</th><?php if ($t === 'promo'): ?><th>Producto</th><th>País</th><th>Web</th><th>¿Propietario?</th><th>Imagen</th><?php else: ?><th>Puesto</th><th>Motivo</th><?php endif; ?><th></th></tr></thead>
       <?php endif; ?>
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
           <td><?= e(substr($r['created_at'], 0, 16)) ?></td>
-          <?php if ($t === 'boletin'): ?><td><a href="mailto:<?= e($r['correo']) ?>"><?= e($r['correo']) ?></a></td><?php else: ?>
+          <?php if ($t === 'calculadora'): ?><td><?= e($r['producto']) ?></td><td><?= e($r['pais']) ?></td><td><?= e($r['motivo']) ?></td><td class="small"><?= e($r['mensaje']) ?></td><td><?= $r['correo'] !== '' ? '<a href="mailto:' . e($r['correo']) . '">' . e($r['correo']) . '</a>' . ($r['nombre'] !== '' ? '<br>' . e($r['nombre']) : '') : '—' ?></td>
+          <?php elseif ($t === 'boletin'): ?><td><a href="mailto:<?= e($r['correo']) ?>"><?= e($r['correo']) ?></a></td><?php else: ?>
           <td><?= e($r['nombre']) ?></td><td><?= e($r['empresa']) ?></td>
           <td><a href="mailto:<?= e($r['correo']) ?>"><?= e($r['correo']) ?></a></td><td><?= e($r['telefono']) ?></td>
           <?php endif; ?>
-          <?php if ($t === 'boletin'): ?><?php elseif ($t === 'promo'): ?><td><?= e($r['producto']) ?></td><td><?= e($r['pais']) ?></td><?php else: ?><td><?= e($r['puesto']) ?></td><td><?= e($r['motivo']) ?></td><?php endif; ?>
+          <?php if ($t === 'boletin' || $t === 'calculadora'): ?><?php elseif ($t === 'promo'): ?><td><?= e($r['producto']) ?></td><td><?= e($r['pais']) ?></td><td><?php if ($r['web'] !== ''): ?><a href="<?= e($r['web']) ?>" target="_blank" rel="noopener noreferrer"><?= e(preg_replace('~^https?://~', '', $r['web'])) ?></a><?php endif; ?></td><td><?= e($r['propietario']) ?></td><td><?php if ($r['adjunto'] !== ''): ?><a href="?p=adjunto&amp;id=<?= (int)$r['id'] ?>" target="_blank" rel="noopener"><img class="thumb" src="?p=adjunto&amp;id=<?= (int)$r['id'] ?>" alt="Imagen del producto"></a><?php endif; ?></td><?php else: ?><td><?= e($r['puesto']) ?></td><td><?= e($r['motivo']) ?></td><?php endif; ?>
           <td><form method="post" onsubmit="return confirm('¿Eliminar este registro?')"><?= csrf_field() ?><input type="hidden" name="accion" value="registro_borrar"><input type="hidden" name="tipo" value="<?= $t ?>"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="icon" title="Eliminar">×</button></form></td>
         </tr>
       <?php endforeach; ?>

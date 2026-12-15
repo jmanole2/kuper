@@ -68,3 +68,5 @@ td form{margin:0}
   .grp{width:100%}
   .item{flex-wrap:wrap}.ops{width:100%;justify-content:flex-start}
 }
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:6px;display:block}
+td.small{font-size:12px;max-width:360px;color:var(--muted)}

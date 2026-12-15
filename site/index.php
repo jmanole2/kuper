@@ -6,10 +6,23 @@ $logo = c('site.logo') !== '' ? upload_src(c('site.logo')) : 'img/tradius-logo.p
 $name = c('site.nombre');
 $promo = promo_active();
 $today = date('Y-m-d');
-$eventos = array_values(array_filter(items('eventos'), fn($ev) => $ev['date'] >= $today));
-usort($eventos, fn($a, $b) => strcmp($a['date'], $b['date']));
-$socios = items('socios');
 $slides = items('soluciones');
+// upcoming events by date; past or archived ones go grey below (unless set to hide once they pass)
+$eventos = $pasados = [];
+foreach (items('eventos') as $ev) {
+    $gone = $ev['date'] !== '' && $ev['date'] < $today;
+    if ($ev['status'] === 'archivado' || ($gone && $ev['status'] !== 'ocultar')) $pasados[] = $ev;
+    elseif (!$gone) $eventos[] = $ev;
+}
+usort($eventos, fn($a, $b) => strcmp($a['date'], $b['date']));
+usort($pasados, fn($a, $b) => strcmp($b['date'], $a['date']));
+$pasados = array_slice($pasados, 0, max(0, (int)c('eventos.pasados_max')));
+$slideIdx = [];
+foreach ($slides as $i => $s) $slideIdx[mb_strtolower(trim($s['subtitle']))] = $i;
+$ivaOps = [];
+foreach (lines('calcp.iva_opciones') as $ln) $ivaOps[] = trim(explode('|', $ln, 2)[0]);
+$langs = c('site.idiomas') === '1';
+$socios = items('socios');
 $faqs = items('faq');
 $faqGroups = [];
 foreach ($faqs as $q) $faqGroups[$q['subtitle']][] = $q;
@@ -31,6 +44,10 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 <meta name="description" content="<?= e(c('site.descripcion')) ?>">
 <meta name="csrf" content="<?= e(csrf_token()) ?>">
 <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="theme-color" content="#16181b">
 <link rel="stylesheet" href="<?= asset_url('styles.css') ?>">
 </head>
 <body<?= $promo ? ' class="has-promo"' : '' ?>>
@@ -61,6 +78,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
       <a class="nav-item nav-plain" href="#socios">Socios</a>
     </nav>
     <div class="nav-cta">
+      <?php if ($langs): ?><div class="lang-switch notranslate" role="group" aria-label="Idioma" translate="no"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="it">IT</button></div><?php endif; ?>
       <a class="btn btn-lime" href="#contacto"><?= e(c('nav.boton1')) ?></a>
       <?php if ($promo): ?><button type="button" class="btn btn-white" data-open-promo><?= e(c('nav.boton2')) ?></button><?php endif; ?>
       <a class="btn btn-grey" href="#eventos"><?= e(c('nav.boton3')) ?></a>
@@ -75,6 +93,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <a href="#eventos">Eventos</a>
     <a href="#socios">Socios</a>
     <a href="#contacto">Contacto</a>
+    <?php if ($langs): ?><div class="lang-switch notranslate" role="group" aria-label="Idioma" translate="no"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="it">IT</button></div><?php endif; ?>
   </nav>
 </header>
 
@@ -97,19 +116,6 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <div class="hero-scroll" aria-hidden="true"><span></span></div>
   </div>
 </section>
-
-<?php if ($socios): ?>
-<section class="logo-wall" id="socios">
-  <h2 class="h-display fade-up"><?= nl(c('socios.titulo')) ?></h2>
-  <div class="grid-wall fade-up" style="--n:<?= min(6, count($socios)) ?>;--nm:<?= min(3, count($socios)) ?>">
-    <?php foreach ($socios as $s): $tag = $s['url'] !== '' ? 'a' : 'div'; ?>
-    <<?= $tag ?> class="grid-cell"<?= $s['url'] !== '' ? ' href="' . e($s['url']) . '" target="_blank" rel="noopener"' : '' ?>>
-      <?php if ($s['image'] !== ''): ?><img src="<?= e(upload_src($s['image'])) ?>" alt="<?= e($s['title']) ?>" loading="lazy"><?php else: ?><span><?= e($s['title']) ?></span><?php endif; ?>
-    </<?= $tag ?>>
-    <?php endforeach; ?>
-  </div>
-</section>
-<?php endif; ?>
 
 <section class="product-grid" id="planes">
   <h2 class="h-display fade-up"><?= nl(c('planes.titulo')) ?></h2>
@@ -142,41 +148,55 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <h2 class="h-display"><?= e(c('calc.titulo')) ?></h2>
   </header>
   <div class="calc-body">
-    <form class="calc-form" id="calcForm" onsubmit="return false">
+    <form class="calc-form" id="calcForm" novalidate>
       <p class="eyebrow left">Calculadora</p>
       <h3>Datos de tu envío:</h3>
       <div class="field-grid">
-        <label class="field"><span>Valor de la mercancía</span><div class="money"><i>€</i><input type="number" id="cValor" min="0" step="any" value="20000" inputmode="decimal"></div></label>
-        <label class="field"><span>Flete internacional</span><div class="money"><i>€</i><input type="number" id="cFlete" min="0" step="any" value="2500" inputmode="decimal"></div></label>
-        <label class="field"><span>Seguro</span><div class="money"><i>€</i><input type="number" id="cSeguro" min="0" step="any" value="150" inputmode="decimal"></div></label>
-        <label class="field"><span>Gastos de despacho y gestión</span><div class="money"><i>€</i><input type="number" id="cGastos" min="0" step="any" value="400" inputmode="decimal"></div></label>
-        <label class="field"><span>Arancel de tu producto</span><div class="money suffix"><input type="number" id="cArancel" min="0" max="100" step="any" value="5" inputmode="decimal"><i>%</i></div></label>
-        <label class="field"><span>IVA de importación</span>
-          <select id="cIva"><option value="21">21 % · general</option><option value="10">10 % · reducido</option><option value="4">4 % · superreducido</option></select>
+        <label class="field"><span>Valor estimado de la mercancía *</span><div class="money"><i>€</i><input type="number" name="valor" min="1" step="any" placeholder="20000" inputmode="decimal" required></div></label>
+        <fieldset class="field choice"><legend>¿Contratarás el seguro por tu cuenta? *</legend>
+          <div class="pills"><label><input type="radio" name="seguro" value="si" required><span>Sí</span></label><label><input type="radio" name="seguro" value="no"><span>No</span></label></div>
+        </fieldset>
+        <label class="field"><span>Elige tu término de venta *</span>
+          <select name="termino" required><option value="">Elige una opción</option><option value="FOB">FOB</option><option value="CIF">CIF</option><option value="CFR">CFR</option><option value="FAS">FAS</option><option value="NS">No tengo esa información</option></select>
+        </label>
+        <label class="field"><span>Elige el país de origen / procedencia *</span>
+          <select name="origen" required><option value="">Elige una opción</option><option value="mx">México</option><option value="us">Estados Unidos</option><option value="ca">Canadá</option><option value="eu">Eurozona</option><option value="cn">China</option><option value="otro">Otro</option></select>
+        </label>
+        <label class="field wide"><span>Descripción detallada de tu producto *</span><textarea name="descripcion" rows="3" maxlength="1000" required data-min="<?= (int)c('calcp.min_desc') ?>" data-words="<?= (int)c('calcp.min_palabras') ?>" placeholder="Ej.: café verde de especialidad en grano, arábica lavado, en sacos de yute de 60 kg, para tostar y vender en cafeterías"></textarea><small class="desc-count" aria-live="polite"></small></label>
+        <label class="field wide"><span>Elige el IVA de importación *</span>
+          <select name="iva" required><option value="">Elige una opción</option><?php foreach ($ivaOps as $i => $t): ?><option value="<?= $i ?>"><?= e($t) ?></option><?php endforeach; ?></select>
         </label>
       </div>
-      <p class="calc-hint">Si no sabes el arancel de tu producto, déjalo en una cifra aproximada: te ayudamos a confirmarlo con su código arancelario.</p>
+      <button class="btn-wide lime calc-go" type="submit">Calcular</button>
+      <p class="form-msg" role="status" aria-live="polite"></p>
     </form>
-    <div class="calc-result">
-      <p class="res-lead">Tu mercancía puesta en España <em>cuesta aprox.</em></p>
-      <p class="res-big"><b id="rTotal">0</b> <span>€</span></p>
-      <p class="res-pct">Impuestos y gastos sobre el valor: <b><span id="rPct">0</span> %</b></p>
+    <div class="calc-result" id="calcResult">
+      <p class="res-lead">Importar tu mercancía a España <em>cuesta aprox.</em></p>
+      <p class="res-big"><b id="rTotal">—</b> <span>€</span></p>
+      <p class="res-pct">Impuestos y gastos sobre el valor: <b><span id="rPct">—</span> %</b></p>
       <hr>
       <p class="res-sub">Desglose estimado:</p>
       <dl class="res-list">
-        <div><dt>Valor en aduana <i>(mercancía + flete + seguro)</i>:</dt><dd><span id="rCif">0</span> €</dd></div>
-        <div><dt>Arancel:</dt><dd><span id="rArancel">0</span> €</dd></div>
-        <div><dt>IVA de importación:</dt><dd><span id="rIva">0</span> €</dd></div>
-        <div><dt>Gastos de despacho y gestión:</dt><dd><span id="rGastos">0</span> €</dd></div>
+        <div><dt>Valor de tu mercancía:</dt><dd><span id="rValor">—</span> €</dd></div>
+        <div><dt>IVA de importación:</dt><dd><span id="rIva">—</span> €</dd></div>
+        <div><dt>Transporte, seguro, aranceles y gestión:</dt><dd><span id="rOtros">—</span> €</dd></div>
       </dl>
-      <p class="res-note"><?= nl(c('calc.nota')) ?></p>
-      <div class="res-cta">
-        <h4>¿Quieres un cálculo exacto?</h4>
-        <p>Escríbenos y revisamos tu producto, su clasificación arancelaria y la mejor ruta logística.</p>
-        <a class="btn-wide dark" href="#contacto">Hablar con un experto</a>
-      </div>
+      <p class="res-eu" id="rEu" hidden>Desde la Eurozona no hay aduana: no se paga arancel ni IVA de importación (el IVA se declara como compra intracomunitaria).</p>
+      <p class="res-wait" id="rWait">Completa los datos y pulsa <b>Calcular</b>.</p>
+      <form class="res-cta js-calc-mail" id="calcMail" hidden novalidate>
+        <h4>¿Quieres la cotización exacta?</h4>
+        <p>Déjanos tu correo: revisamos tu producto, su código arancelario y la mejor ruta logística.</p>
+        <div class="mail-row">
+          <label class="field"><span>Nombre</span><input name="nombre" maxlength="120" autocomplete="name"></label>
+          <label class="field"><span>Correo *</span><input name="correo" type="email" required maxlength="160" autocomplete="email"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="acepto" value="1" required> <span>Acepto la <a href="aviso.php" target="_blank" rel="noopener">política de privacidad</a> *</span></label>
+        <button class="btn-wide dark" type="submit">Quiero la cotización exacta</button>
+        <p class="form-msg" role="status" aria-live="polite"></p>
+      </form>
     </div>
   </div>
+  <aside class="calc-note fade-up" role="note"><b>Importante</b><p><?= nl(c('calc.nota')) ?></p></aside>
 </section>
 
 <section class="ops" id="porque">
@@ -265,6 +285,27 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
   <?php else: ?>
   <p class="events-empty"><?= e(c('eventos.vacio')) ?></p>
   <?php endif; ?>
+  <?php if ($pasados): ?>
+  <h3 class="events-past-title fade-up"><?= e(c('eventos.pasados_titulo')) ?></h3>
+  <div class="event-list past">
+    <?php foreach ($pasados as $ev): [$y, $m, $d] = array_map('intval', explode('-', $ev['date']) + [0, 0, 0]); ?>
+    <article class="event is-past fade-up">
+      <?php if ($ev['subtitle'] !== ''): ?>
+      <div class="event-date as-text"><b><?= e($ev['subtitle']) ?></b><?php if (!str_contains($ev['subtitle'], (string)$y)): ?><span><?= $y ?></span><?php endif; ?></div>
+      <?php else: ?>
+      <div class="event-date"><b><?= sprintf('%02d', $d) ?></b><span><?= e($meses[$m] ?? '') ?> <?= $y ?></span></div>
+      <?php endif; ?>
+      <?php if ($ev['image'] !== ''): ?><img class="event-img" src="<?= e(upload_src($ev['image'])) ?>" alt="" loading="lazy"><?php endif; ?>
+      <div class="event-info"><span class="event-done">Finalizado</span>
+        <?php if ($ev['place'] !== ''): ?><p class="eyebrow-mono"><?= e($ev['place']) ?></p><?php endif; ?>
+        <h3><?= e($ev['title']) ?></h3>
+        <?php if ($ev['body'] !== ''): ?><p><?= nl($ev['body']) ?></p><?php endif; ?>
+      </div>
+      <?php if ($ev['url'] !== ''): ?><a class="btn-wide event-btn" href="<?= e($ev['url']) ?>" target="_blank" rel="noopener">Ver más</a><?php endif; ?>
+    </article>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
 </section>
 
 <section class="statement" id="promesa">
@@ -274,7 +315,10 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
   </header>
   <?php if ($chips = lines('promesa.chips')): ?>
   <div class="grid-wall slim fade-up" style="--n:<?= min(5, count($chips)) ?>;--nm:<?= min(3, count($chips)) ?>">
-    <?php foreach ($chips as $chip): ?><div class="grid-cell"><span><?= e($chip) ?></span></div><?php endforeach; ?>
+    <?php foreach ($chips as $chip): [$txt, $to] = array_map('trim', explode('|', $chip, 2) + [1 => '']);
+      $k = $slideIdx[mb_strtolower($to)] ?? null; $href = $k !== null ? '#plataforma' : (preg_match('~^(#[\w-]+|https?://\S+)$~', $to) ? $to : '#contacto'); ?>
+    <a class="grid-cell chip-link" href="<?= e($href) ?>"<?= $k !== null ? ' data-slide="' . $k . '"' : '' ?>><span><?= e($txt) ?></span><i aria-hidden="true">→</i></a>
+    <?php endforeach; ?>
   </div>
   <?php endif; ?>
   <div class="quote-band fade-up">
@@ -305,7 +349,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
       <div class="hp" aria-hidden="true"><label>No llenar <input name="sitio_web" tabindex="-1" autocomplete="off"></label></div>
       <div class="field-grid">
         <label class="field"><span>Nombre completo *</span><input name="nombre" type="text" placeholder="Ana Pérez" required maxlength="120" autocomplete="name"></label>
-        <label class="field"><span>Puesto *</span><input name="puesto" type="text" placeholder="Directora comercial" required maxlength="120" autocomplete="organization-title"></label>
+        <label class="field"><span>Cargo *</span><input name="puesto" type="text" placeholder="Directora comercial" required maxlength="120" autocomplete="organization-title"></label>
         <label class="field"><span>Teléfono</span><input name="telefono" type="tel" placeholder="+34 600 000 000" maxlength="40" autocomplete="tel"></label>
         <label class="field"><span>Correo *</span><input name="correo" type="email" placeholder="nombre@correo.com" required maxlength="160" autocomplete="email"></label>
         <label class="field wide"><span>Empresa *</span><input name="empresa" type="text" placeholder="Mi empresa" required maxlength="160" autocomplete="organization"></label>
@@ -343,6 +387,19 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 </section>
 <?php endif; ?>
 
+<?php if ($socios): ?>
+<section class="logo-wall" id="socios">
+  <h2 class="h-display fade-up"><?= nl(c('socios.titulo')) ?></h2>
+  <div class="grid-wall fade-up" style="--n:<?= min(6, count($socios)) ?>;--nm:<?= min(3, count($socios)) ?>">
+    <?php foreach ($socios as $s): $tag = $s['url'] !== '' ? 'a' : 'div'; ?>
+    <<?= $tag ?> class="grid-cell"<?= $s['url'] !== '' ? ' href="' . e($s['url']) . '" target="_blank" rel="noopener"' : '' ?>>
+      <?php if ($s['image'] !== ''): ?><img src="<?= e(upload_src($s['image'])) ?>" alt="<?= e($s['title']) ?>" loading="lazy"><?php else: ?><span><?= e($s['title']) ?></span><?php endif; ?>
+    </<?= $tag ?>>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+
 </main>
 
 <footer class="site-footer">
@@ -357,7 +414,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
       </p>
     </div>
     <nav class="foot-cols" aria-label="Pie de página">
-      <div><h5>Servicios</h5><?php foreach (array_slice($slides, 0, 5) as $sl): ?><a href="#plataforma"><?= e($sl['title']) ?></a><?php endforeach; ?></div>
+      <div><h5>Servicios</h5><?php foreach ($slides as $k => $sl): ?><a href="#plataforma" data-slide="<?= $k ?>"><?= e($sl['title']) ?></a><?php endforeach; ?></div>
       <div><h5>Empresa</h5><a href="#planes">Nosotros</a><a href="#eventos">Eventos</a><a href="#socios">Socios</a><a href="#calculadora">Calculadora</a><a href="#faq">Preguntas</a><a href="#contacto">Contacto</a><?php if ($linkedin !== ''): ?><a href="<?= e($linkedin) ?>" target="_blank" rel="noopener">LinkedIn ↗</a><?php endif; ?></div>
       <div><h5>Legal</h5><a href="aviso.php">Política de privacidad</a></div>
     </nav>
@@ -400,12 +457,17 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
     <form class="promo-form js-form" novalidate>
       <input type="hidden" name="tipo" value="promo">
       <div class="hp" aria-hidden="true"><label>No llenar <input name="sitio_web" tabindex="-1" autocomplete="off"></label></div>
-      <label class="field"><span>Nombre completo *</span><input name="nombre" required maxlength="120" autocomplete="name"></label>
-      <label class="field"><span>Empresa *</span><input name="empresa" required maxlength="160" autocomplete="organization"></label>
-      <label class="field"><span>Correo *</span><input name="correo" type="email" required maxlength="160" autocomplete="email"></label>
-      <label class="field"><span>Teléfono</span><input name="telefono" type="tel" maxlength="40" autocomplete="tel"></label>
-      <label class="field"><span>Producto a exportar *</span><input name="producto" required maxlength="200"></label>
-      <label class="field"><span>País de destino</span><input name="pais" maxlength="120" autocomplete="off"></label>
+      <label class="field half"><span>Nombre completo *</span><input name="nombre" required maxlength="120" autocomplete="name"></label>
+      <label class="field half"><span>Empresa *</span><input name="empresa" required maxlength="160" autocomplete="organization"></label>
+      <label class="field half"><span>Correo *</span><input name="correo" type="email" required maxlength="160" autocomplete="email"></label>
+      <label class="field half"><span>Teléfono</span><input name="telefono" type="tel" maxlength="40" autocomplete="tel"></label>
+      <label class="field half"><span>Producto a exportar *</span><input name="producto" required maxlength="200"></label>
+      <label class="field half"><span>País de destino</span><input name="pais" maxlength="120" autocomplete="off"></label>
+      <label class="field half"><span>Página web</span><input name="web" type="text" inputmode="url" maxlength="200" placeholder="www.tuempresa.com" autocomplete="url"></label>
+      <fieldset class="field choice half"><legend>¿Eres el propietario de la marca?</legend>
+        <div class="pills"><label><input type="radio" name="propietario" value="si"><span>Sí</span></label><label><input type="radio" name="propietario" value="no"><span>No</span></label></div>
+      </fieldset>
+      <label class="field file-field"><span>Imagen del producto (opcional)</span><input name="imagen" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WEBP, máximo 4 MB.</small></label>
       <label class="check"><input type="checkbox" name="acepto" value="1" required> <span>Acepto la <a href="aviso.php" target="_blank" rel="noopener">política de privacidad</a> *</span></label>
       <button class="btn-wide lime" type="submit"><?= e(c('promo.boton')) ?></button>
       <p class="form-msg" role="status" aria-live="polite"></p>
@@ -415,6 +477,7 @@ $chev = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></sv
 </div>
 <?php endif; ?>
 
+<?php if ($langs): ?><div id="google_translate_element" hidden></div><?php endif; ?>
 <script src="<?= asset_url('main.js') ?>" defer></script>
 </body>
 </html>

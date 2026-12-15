@@ -18,9 +18,14 @@ if ($tipo === 'boletin' && c('boletin.activo') !== '1') out(400, ['ok' => false,
 if (!rate_ok('form', 8, 3600)) out(429, ['ok' => false, 'error' => 'Demasiados envíos. Inténtalo más tarde.']);
 
 $f = [];
-foreach (['nombre' => 120, 'empresa' => 160, 'puesto' => 120, 'correo' => 160, 'telefono' => 40, 'pais' => 120, 'producto' => 200, 'motivo' => 200, 'mensaje' => 2000] as $k => $max) {
+foreach (['nombre' => 120, 'empresa' => 160, 'puesto' => 120, 'correo' => 160, 'telefono' => 40, 'pais' => 120, 'producto' => 200, 'motivo' => 200, 'mensaje' => 2000, 'web' => 200] as $k => $max) {
     $f[$k] = clip((string)($_POST[$k] ?? ''), $max);
 }
+// promotion only: optional website, brand owner yes/no, one optional product photo
+$f['propietario'] = $tipo === 'promo' && in_array($_POST['propietario'] ?? '', ['si', 'no'], true) ? ($_POST['propietario'] === 'si' ? 'Sí' : 'No') : '';
+if ($tipo !== 'promo') $f['web'] = '';
+if ($f['web'] !== '' && !preg_match('~^https?://~i', $f['web'])) $f['web'] = 'https://' . $f['web'];
+if ($f['web'] !== '' && !filter_var($f['web'], FILTER_VALIDATE_URL)) $f['web'] = '';
 
 $errors = [];
 if ($tipo !== 'boletin' && $f['nombre'] === '') $errors[] = 'nombre';
@@ -37,6 +42,13 @@ if ($tipo === 'boletin') {
 }
 if ($errors) out(422, ['ok' => false, 'error' => 'Revisa los campos marcados.', 'campos' => $errors]);
 
+$adjunto = '';
+if ($tipo === 'promo' && isset($_FILES['imagen']) && is_array($_FILES['imagen']) && ($_FILES['imagen']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+    if (in_array($_FILES['imagen']['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) out(422, ['ok' => false, 'error' => 'La imagen pesa más de 4 MB.', 'campos' => ['imagen']]);
+    try { $adjunto = save_upload($_FILES['imagen'], ATTACH_DIR); }
+    catch (RuntimeException $ex) { out(422, ['ok' => false, 'error' => $ex->getMessage(), 'campos' => ['imagen']]); }
+}
+
 if ($tipo === 'boletin') {
     // subscribing twice is not an error, it just doesn't duplicate the row
     $st = db()->prepare("SELECT 1 FROM registros WHERE tipo = 'boletin' AND lower(correo) = lower(?)");
@@ -44,8 +56,9 @@ if ($tipo === 'boletin') {
     if ($st->fetchColumn()) out(200, ['ok' => true, 'mensaje' => c('boletin.gracias')]);
 }
 
-db()->prepare('INSERT INTO registros (tipo, nombre, empresa, puesto, correo, telefono, pais, producto, motivo, mensaje, ip_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-    ->execute([$tipo, $f['nombre'], $f['empresa'], $f['puesto'], $f['correo'], $f['telefono'], $f['pais'], $f['producto'], $f['motivo'], $f['mensaje'], ip_hash()]);
+db()->prepare('INSERT INTO registros (tipo, nombre, empresa, puesto, correo, telefono, pais, producto, motivo, mensaje, web, propietario, adjunto, ip_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    ->execute([$tipo, $f['nombre'], $f['empresa'], $f['puesto'], $f['correo'], $f['telefono'], $f['pais'], $f['producto'], $f['motivo'], $f['mensaje'], $f['web'], $f['propietario'], $adjunto, ip_hash()]);
+if ($adjunto !== '') $f['imagen'] = 'adjunta (ver en el panel)';
 
 // optional e-mail notice (works where the hosting has mail() configured)
 $to = c('site.correo_aviso');

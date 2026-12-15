@@ -9,6 +9,8 @@ const UPLOAD_DIR = APP_ROOT . '/uploads';
 const UPLOAD_URL = 'uploads';
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
+// product photos sent with the promotion form: kept inside data/, which the web server never serves
+define('ATTACH_DIR', DATA_DIR . '/adjuntos');
 
 require_once __DIR__ . '/schema.php';
 
@@ -63,7 +65,49 @@ function migrate(PDO $pdo): void
             $ins->execute([$it['type'], $it['title'] ?? '', $it['subtitle'] ?? '', $it['body'] ?? '', $it['date'] ?? '', $it['place'] ?? '', $it['url'] ?? '', $it['image'] ?? '', $i]);
         }
         $pdo->prepare("INSERT OR REPLACE INTO content (key, value) VALUES ('_seeded', '1')")->execute();
+        $pdo->prepare("INSERT OR REPLACE INTO content (key, value) VALUES ('_v2', '1')")->execute();
     }
+    // columns added after the first version
+    $cols = fn(string $t) => array_column($pdo->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+    $have = $cols('registros');
+    foreach (['web', 'propietario', 'adjunto', 'extra'] as $col) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE registros ADD COLUMN $col TEXT NOT NULL DEFAULT ''");
+    if (!in_array('status', $cols('items'), true)) $pdo->exec("ALTER TABLE items ADD COLUMN status TEXT NOT NULL DEFAULT ''");
+    if (!$pdo->query("SELECT value FROM content WHERE key = '_v2'")->fetchColumn()) upgrade_v2($pdo);
+}
+
+/** Dec 2026 changes for sites installed before them: new services, and new default texts where the old ones were never edited. */
+function upgrade_v2(PDO $pdo): void
+{
+    $old = [
+        'calc.titulo' => '¿Cuánto cuesta poner tu mercancía en España?',
+        'calc.nota' => 'Estimación orientativa: el arancel y el IVA se calculan sobre el valor en aduana (mercancía + flete + seguro). No incluye impuestos especiales ni otros cargos. Consulta el arancel exacto de tu producto antes de decidir; nosotros te ayudamos a confirmarlo.',
+        'promesa.titulo' => 'Presencia formal en México y España para llevar tu producto a Europa',
+        'promesa.chips' => "México\nEspaña\nAduanas\nLogística\nEuropa",
+        'promesa.cita' => '“Nos comprometemos a ofrecer un servicio excepcional y a construir relaciones sólidas y duraderas con cada uno de nuestros clientes.”',
+        'planes.c2_texto' => 'Análisis de mercado, asesoría en regulación aduanera y estrategias de importación y exportación, con especial énfasis en el mercado español.',
+        'contacto.puntos' => "Consultoría de importación y exportación\nAnálisis de mercados internacionales\nLogística y aduanas",
+        'contacto.opciones' => "Quiero exportar a España / Europa\nQuiero importar desde México\nAnálisis de mercado\nTrámites aduaneros y logística\nOtra cosa",
+        'contacto.intro' => 'Llena el formulario y te contactamos para conocer tu proyecto:',
+        'contacto.titulo' => 'Comunícate con nosotros: tenemos la estrategia acorde a tus necesidades',
+    ];
+    $del = $pdo->prepare('DELETE FROM content WHERE key = ? AND replace(value, char(13), \'\') = ?');
+    foreach ($old as $k => $v) $del->execute([$k, $v]);
+    $sort = (int)$pdo->query("SELECT COALESCE(MAX(sort), -1) + 1 FROM items WHERE type = 'soluciones'")->fetchColumn();
+    $has = $pdo->prepare("SELECT 1 FROM items WHERE type = 'soluciones' AND title = ?");
+    $ins = $pdo->prepare("INSERT INTO items (type, title, subtitle, body, sort) VALUES ('soluciones', ?, ?, ?, ?)");
+    foreach (seed_items() as $it) {
+        if ($it['type'] !== 'soluciones' || !in_array($it['subtitle'], ['Revisión en origen', 'Pallet mixto'], true)) continue;
+        $has->execute([$it['title']]);
+        if (!$has->fetchColumn()) $ins->execute([$it['title'], $it['subtitle'], $it['body'], $sort++]);
+    }
+    foreach (seed_items() as $it) {
+        if ($it['type'] === 'faq' && $it['title'] === '¿Qué hace Tradius Hispana?') {
+            $pdo->prepare("UPDATE items SET body = ? WHERE type = 'faq' AND title = ? AND body LIKE '%estrategias de exportación.'")->execute([$it['body'], $it['title']]);
+        }
+    }
+    $pdo->prepare("UPDATE content SET value = value || ? WHERE key = 'aviso.texto' AND value NOT LIKE '%Google Translate%'")->execute([' Si eliges ver el sitio en inglés o italiano, la traducción automática la hace Google Translate, que puede usar sus propias cookies.']);
+    $pdo->exec("UPDATE items SET title = '¿La calculadora da el coste exacto?' WHERE type = 'faq' AND title = '¿La calculadora da el costo exacto?'");
+    $pdo->prepare("INSERT OR REPLACE INTO content (key, value) VALUES ('_v2', '1')")->execute();
 }
 
 // ---- content -----------------------------------------------------------------
@@ -138,7 +182,7 @@ function rate_ok(string $kind, int $max, int $seconds): bool
 function clip(string $s, int $max): string { return mb_substr(trim($s), 0, $max); }
 
 /** Saves an uploaded image (jpg/png/webp/gif), downsized to 1600 px. Returns the stored file name. */
-function save_upload(array $file): string
+function save_upload(array $file, string $dir = UPLOAD_DIR): string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
     if ($file['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('No se pudo subir la imagen.');
@@ -146,9 +190,9 @@ function save_upload(array $file): string
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
     $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$mime] ?? null;
     if (!$ext) throw new RuntimeException('Formato no permitido. Usa JPG, PNG, WEBP o GIF.');
-    if (!is_dir(UPLOAD_DIR)) mkdir(UPLOAD_DIR, 0775, true);
+    if (!is_dir($dir)) mkdir($dir, 0775, true);
     $name = date('Ymd') . '-' . bin2hex(random_bytes(8)) . '.' . $ext;
-    $dest = UPLOAD_DIR . '/' . $name;
+    $dest = $dir . '/' . $name;
     if (!resize_image($file['tmp_name'], $dest, $mime, 1600) && !move_uploaded_file($file['tmp_name'], $dest)) {
         throw new RuntimeException('No se pudo guardar la imagen.');
     }

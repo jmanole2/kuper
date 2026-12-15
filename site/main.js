@@ -10,8 +10,34 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const CSRF = $('meta[name="csrf"]')?.content || '';
 
+  /* ---------- language: Google Translate, loaded only when the visitor picks EN or IT ---------- */
+  const trLang = (document.cookie.match(/(?:^|;\s*)googtrans=\/es\/(en|it)/) || [])[1] || 'es';
+  const translating = trLang !== 'es';
+  $$('.lang-switch').forEach(sw => $$('button', sw).forEach(b => {
+    b.classList.toggle('is-on', b.dataset.lang === trLang);
+    b.setAttribute('aria-pressed', b.dataset.lang === trLang);
+    b.addEventListener('click', () => {
+      const l = b.dataset.lang;
+      if (l === trLang) return;
+      const host = location.hostname, parts = host.split('.');
+      const doms = ['', host, '.' + host];
+      if (parts.length > 2) doms.push('.' + parts.slice(-2).join('.'));
+      doms.forEach(d => { document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : ''); });
+      if (l !== 'es') document.cookie = 'googtrans=/es/' + l + '; path=/';
+      location.reload();
+    });
+  }));
+  if (translating && $('#google_translate_element')) {
+    window.gtInit = () => { try { new google.translate.TranslateElement({ pageLanguage: 'es', includedLanguages: 'en,it', autoDisplay: false }, 'google_translate_element'); } catch (_) {} };
+    const sc = document.createElement('script');
+    sc.src = 'https://translate.google.com/translate_a/element.js?cb=gtInit'; sc.async = true;
+    document.head.append(sc);
+    document.documentElement.classList.add('is-translated');
+  }
+
   /* ---------- split text into chars (words stay unbroken) ---------- */
   function splitChars(el) {
+    if (translating) return [];   // Google would translate letter by letter
     const walk = node => {
       [...node.childNodes].forEach(n => {
         if (n.nodeType === 3) {
@@ -157,20 +183,73 @@
     const run = now => { const k = clamp((now - t0) / 500), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(lerp(from, to, e)); if (k < 1 && shown[id] === to) requestAnimationFrame(run); };
     requestAnimationFrame(run);
   }
-  // landed cost: customs value (CIF) -> duty -> import VAT on (CIF + duty) -> + clearance fees
-  function calc() {
-    if (!f('cValor')) return;
-    const num = id => Math.max(0, parseFloat(f(id).value) || 0);
-    const valor = num('cValor'), cif = valor + num('cFlete') + num('cSeguro');
-    const arancel = cif * Math.min(100, num('cArancel')) / 100;
-    const iva = (cif + arancel) * (+f('cIva').value) / 100;
-    const gastos = num('cGastos');
-    const total = cif + arancel + iva + gastos;
-    tween('rCif', cif); tween('rArancel', arancel); tween('rIva', iva); tween('rGastos', gastos); tween('rTotal', total);
-    tween('rPct', valor > 0 ? (total - valor) / valor * 100 : 0);
+  // the answers go to api/calculo.php, which keeps freight, fees and duty to itself and returns only the totals
+  async function postJSON(url, data) {
+    data.append('csrf', CSRF);
+    const res = await fetch(url, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const j = await res.json().catch(() => ({}));
+    return { ok: res.ok && j.ok, j };
   }
-  $('#calcForm')?.addEventListener('input', calc);
-  $('#calcForm')?.addEventListener('change', calc);
+  const markBad = (form, names) => names.forEach(n => {
+    const el = form.elements[n];
+    const one = el && !el.tagName && el.length ? el[0] : el;   // radio groups come back as a list
+    one?.closest('.field, .check')?.classList.add('invalid');
+  });
+  const calcForm = $('#calcForm');
+  if (calcForm) {
+    const desc = calcForm.elements.descripcion, count = $('.desc-count', calcForm);
+    const minC = +desc.dataset.min || 0, minW = +desc.dataset.words || 0;
+    const words = t => t.split(/\s+/).filter(Boolean).length;
+    const descOk = () => { const t = desc.value.trim(); return t.length >= minC && words(t) >= minW; };
+    const showCount = () => {
+      const t = desc.value.trim();
+      count.textContent = descOk() ? '✓ Descripción suficiente' : `${t.length}/${minC} caracteres · ${words(t)}/${minW} palabras: indica qué es, material o composición y uso`;
+      count.classList.toggle('ok', descOk());
+      desc.setCustomValidity(descOk() ? '' : 'Describe tu producto con más detalle.');
+    };
+    desc.addEventListener('input', showCount); showCount();
+    const msg = $('.form-msg', calcForm), btn = $('button[type=submit]', calcForm), mail = $('#calcMail');
+    calcForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      msg.className = 'form-msg'; msg.textContent = '';
+      $$('.invalid', calcForm).forEach(el => el.classList.remove('invalid'));
+      if (!calcForm.checkValidity()) {
+        $$(':invalid', calcForm).forEach(el => el.closest('.field, .check')?.classList.add('invalid'));
+        msg.classList.add('err');
+        msg.textContent = descOk() ? 'Completa los campos marcados.' : 'Completa los campos marcados y describe tu producto con más detalle.';
+        return;
+      }
+      btn.disabled = true; msg.textContent = 'Calculando…';
+      try {
+        const { ok, j } = await postJSON('api/calculo.php', new FormData(calcForm));
+        if (!ok) { markBad(calcForm, j.campos || []); throw new Error(j.error || 'No se pudo calcular.'); }
+        msg.textContent = '';
+        tween('rTotal', j.total); tween('rPct', j.pct); tween('rValor', j.valor); tween('rIva', j.iva); tween('rOtros', j.otros);
+        f('rEu').hidden = !j.eu; f('rWait').hidden = true;
+        f('calcResult').classList.add('has-result');
+        if (mail) { mail.hidden = false; mail.classList.remove('done'); $('.form-msg', mail).textContent = ''; }
+        if (innerWidth < 900) f('calcResult').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      } catch (err) { msg.classList.add('err'); msg.textContent = err.message; }
+      finally { btn.disabled = false; }
+    });
+    if (mail) mail.addEventListener('submit', async e => {
+      e.preventDefault();
+      const m = $('.form-msg', mail), b = $('button[type=submit]', mail);
+      m.className = 'form-msg'; $$('.invalid', mail).forEach(el => el.classList.remove('invalid'));
+      if (!mail.checkValidity()) {
+        $$(':invalid', mail).forEach(el => el.closest('.field, .check')?.classList.add('invalid'));
+        m.classList.add('err'); m.textContent = 'Revisa los campos marcados con *.'; return;
+      }
+      const data = new FormData(mail); data.append('accion', 'correo');
+      b.disabled = true; m.textContent = 'Enviando…';
+      try {
+        const { ok, j } = await postJSON('api/calculo.php', data);
+        if (!ok) { markBad(mail, j.campos || []); throw new Error(j.error || 'No se pudo enviar.'); }
+        mail.reset(); mail.classList.add('done'); m.textContent = j.mensaje || '¡Gracias!';
+      } catch (err) { m.classList.add('err'); m.textContent = err.message; }
+      finally { b.disabled = false; }
+    });
+  }
 
   /* ---------- solutions carousel ---------- */
   const track = $('#platTrack'), slides = track ? $$('.slide', track) : [], tabs = $$('#platTabs .tab');
@@ -215,6 +294,11 @@
       e.preventDefault();
       msg.className = 'form-msg';
       $$('.invalid', form).forEach(el => el.classList.remove('invalid'));
+      const pic = form.elements.imagen?.files?.[0];
+      if (pic && pic.size > 4 * 1024 * 1024) {
+        form.elements.imagen.closest('.field')?.classList.add('invalid');
+        msg.classList.add('err'); msg.textContent = 'La imagen pesa más de 4 MB.'; return;
+      }
       if (!form.checkValidity()) {
         $$(':invalid', form).forEach(el => el.closest('.field, .check')?.classList.add('invalid'));
         msg.classList.add('err'); msg.textContent = 'Revisa los campos marcados con *.';
@@ -279,5 +363,5 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { header.classList.remove('menu-open'); closeMenus(); } });
 
   /* ---------- boot ---------- */
-  onScroll(); calc(); go(0);
+  onScroll(); go(0);
 })();
