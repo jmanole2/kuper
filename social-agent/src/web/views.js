@@ -667,6 +667,7 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
   const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
+  const red = { instagram: ['Instagram', 'Sale desde la cuenta de Instagram de la marca.'], facebook: ['Messenger', 'Sale desde la página de Facebook de la marca.'] }[lead.origen];
   const body = html`<style>${raw(CHAT_CSS)}${raw(FICHA_CSS)}</style>
   ${hero({ kicker: `Conversación · ${lead.origen}`, title: lead.nombre || lead.usuario || lead.telefono || 'Lead', letra: lead.nombre || 'L',
     sub: [lead.telefono, lead.usuario, lead.cita_inicio ? `cita ${fmtDate(lead.cita_inicio)}` : ''].filter(Boolean).join(' · '),
@@ -703,7 +704,7 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
     <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… (al enviar, el agente se pausa en esta conversación)">${borrador}</textarea>
     ${esCorreoLead ? '' : html`<label class="small muted" style="display:flex;gap:8px;align-items:center;margin:6px 0">📎 Adjuntar PDF, imagen o documento (máx. 16 MB)
       <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx" style="max-width:260px"></label>`}
-    <p class="row"><button class="btn-accent">${esCorreoLead ? 'Enviar por correo' : 'Enviar por WhatsApp'}</button><span class="muted small">${lead.origen === 'correo' ? 'Sale desde el correo de tu marca, en el mismo hilo.' : 'Sale desde el número del agente.'} ${humano ? 'Cuando termines, toca "Devolver al agente".' : ''}</span></p></form>
+    <p class="row"><button class="btn-accent">${esCorreoLead ? 'Enviar por correo' : red ? `Enviar por ${red[0]}` : 'Enviar por WhatsApp'}</button><span class="muted small">${lead.origen === 'correo' ? 'Sale desde el correo de tu marca, en el mismo hilo.' : red ? red[1] : 'Sale desde el número del agente.'} ${humano ? 'Cuando termines, toca "Devolver al agente".' : ''}</span></p></form>
   <details style="max-width:760px;margin:6px 0 10px"><summary class="muted small" style="cursor:pointer">⚡ ${rapidas.length ? `Editar respuestas rápidas (${rapidas.length})` : 'Crear respuestas rápidas (mensajes predeterminados)'}</summary>
     <form method="post" action="${base}/rapidas" class="card" style="margin-top:8px">
       <p class="small muted" style="margin:0 0 6px">Una respuesta por bloque, separadas por una línea con <b>---</b>. La primera línea es el nombre que ves en la lista; lo de abajo es el mensaje. Escribe <b>{nombre}</b> y se cambia por el nombre del cliente. Las comparte todo tu equipo.</p>
