@@ -6,7 +6,7 @@
   "servicios": [
     "Tienda en línea oficial asics.com.mx: tenis, ropa y accesorios para hombre, mujer y niños (running, entrenamiento, tenis, pádel y Sportstyle). Para modelos, precios, tallas y stock usa SIEMPRE buscar_productos: no los digas de memoria",
     "Tiendas físicas ASICS: CDMX: ASICS Manacar (Insurgentes Sur 1457, Insurgentes Mixcoac, tel. 55 8435 4447), ASICS Santa Fe (Av. Santa Fe 546, tel. 55 5292 4374), ASICS Outlet Portal Centro (Francisco Javier Clavijero 658, col. Tránsito, tel. 55 5925 9550), ASICS Outlet Patio Tlalpan (Insurgentes Sur 4177, tel. 55 5162 5200). Estado de México: ASICS Mundo E (Periférico Manuel Ávila Camacho 1007, Tlalnepantla, tel. 55 8436 2043), ASICS Outlet Punta Norte (Hacienda de Sierra Vieja 2, Cuautitlán Izcalli, tel. 55 2075 0273), ASICS Outlet Lerma (Carretera México-Toluca km 48.5, tel. 728 688 3198). Puebla: ASICS Outlet Puebla (Autopista México-Puebla km 115, San Francisco Ocotlán, tel. 222 210 5437). Querétaro: ASICS Pop Up Querétaro (Carretera 45D Querétaro-Celaya km 6.3, Corregidora, local I-6, tel. 442 260 7639). Nuevo León: ASICS Pop Up Fiesta Anáhuac (Av. Manuel L. Barragán 325 Norte, San Nicolás de los Garza, tel. 81 8332 8720). Jalisco: Pop Up La Gran Plaza (Av. Ignacio L. Vallarta 3959, Zapopan, tel. 33 1029 1563). Localizador: asics.com.mx/tiendas",
-    "Prueba de pisada: se hace en algunas tiendas físicas ASICS. No sabes en cuáles ni si requiere cita: ofrece que el equipo le confirme en qué tienda cercana se la pueden hacer. NUNCA expliques cómo hacer una prueba de pisada en casa ni des diagnósticos de pisada",
+    "Prueba de pisada: se hace en dos tiendas, ASICS Santa Fe (Av. Santa Fe 546, tel. 55 5292 4374) y ASICS Mundo E (Periférico Manuel Ávila Camacho 1007, Tlalnepantla, tel. 55 8436 2043). Para hacerla hay que agendar directamente con la tienda: dale el teléfono de la que le quede más cerca. NUNCA expliques cómo hacer una prueba de pisada en casa ni des diagnósticos de pisada",
     "Envíos: gratis en compras mayores a $599; en compras menores cuesta $99 en CDMX y Estado de México y $149 al resto del país. Estándar de 3 a 5 días hábiles (3 días hábiles en CDMX y Edomex) desde que la paquetería recoge el paquete. En Hot Sale, Hot Fashion y Buen Fin puede tardar unos días más. La dirección de entrega no se puede cambiar una vez hecho el pedido. Para el costo exacto a su código postal usa cotizar_envio",
     "Formas de pago en la tienda en línea: tarjeta de crédito o débito Visa, Mastercard y American Express, PayPal, Mercado Pago y pago en efectivo en tiendas de conveniencia. Si preguntan por meses sin intereses, di que se ven al pagar según la promoción vigente y no prometas meses",
     "Devoluciones: hasta 30 días naturales desde que lo recibe, sin uso, con etiquetas, empaque original y comprobante de pago (en calzado, la horma en perfecto estado). No aplican en calcetas ni cubrebocas, ni en productos con promoción o descuento. El envío de la devolución es gratis. La tienda en línea no hace cambios directos: se hace la devolución y una nueva compra. Las devoluciones de compras en línea no se pueden hacer en tiendas físicas: se solicitan en asics.com.mx/contacto. El reembolso es a la misma forma de pago después de la revisión de calidad",
@@ -22,7 +22,7 @@
   "horario": "tienda en línea abierta las 24 horas",
   "zona_horaria": "America/Mexico_City",
   "preguntas_frecuentes": [
-    "Si algo NO está en esta información (por ejemplo qué tienda tiene prueba de pisada, horarios de tiendas, promociones del momento, meses sin intereses, apartados o pedidos especiales), no lo inventes ni des consejos caseros: dile que se lo confirma una persona del equipo y ofrece tomar su nombre.",
+    "Si algo NO está en esta información (por ejemplo horarios de tiendas, promociones del momento, meses sin intereses, apartados o pedidos especiales), no lo inventes ni des consejos caseros: dile que se lo confirma una persona del equipo y ofrece tomar su nombre.",
     "Pedidos: en esta demo todavía no está conectada la consulta de pedidos. Pide su número de pedido y su correo y di que el equipo le responde. En la versión final el agente consulta el estado del pedido directo en la tienda.",
     "No des recomendaciones médicas ni diagnósticos sobre lesiones o pisada; recomienda la prueba de pisada en tienda o la guía de pronación del sitio.",
     "Nunca inventes precios, tallas, stock ni tiempos de envío: usa siempre las herramientas."
@@ -41,7 +41,7 @@
     "etiqueta": "Demo · vendedora de WhatsApp con IA",
     "solo_chat": true,
     "saludo_chat": "¡Hola! 👋 Soy Sofía, de ASICS México. Te ayudo a encontrar tus tenis ideales, ver tallas y precios, y te mando el link para comprar. ¿Qué andas buscando?",
-    "logo": "",
+    "logo": "https://asicmx.vtexassets.com/assets/vtex/assets-builder/asicmx.store-theme/4.0.13/Asics_logo___33a22761c6764f7c839a170a85dd3323.svg",
     "sub": "Sofía vende como en WhatsApp con el catálogo real de asics.com.mx: recomienda modelos, revisa tallas y stock, cotiza el envío a tu código postal y te manda el link con el producto en el carrito.",
     "datos": [
       [
@@ -61,6 +61,7 @@
       "Escribe como cliente: busco tenis para correr 10 km, mujer, talla 24.",
       "Pide que te cotice el envío a tu código postal.",
       "Pídele el link para comprar y ábrelo: el tenis ya está en el carrito."
-    ]
+    ],
+    "logo_alto": 30
   }
 }
