@@ -67,13 +67,25 @@ export function limpiarMensajes(mensajes) {
  * Siguiente respuesta de la asistente.
  * disponibilidad: async (args) => texto, si la demo consulta disponibilidad en su panel.
  */
-export async function responder({ cfg, mensajes, infoPanel = '', disponibilidad = null, variables = {}, env = process.env }) {
+// herramientas: { definiciones: [{ name, description, input_schema }], fns: { nombre: async (args) => texto } } (p. ej. tienda VTEX).
+function juntarHerramientas(disponibilidad, herramientas) {
+  const defs = [...(disponibilidad ? [herramientaDisponibilidad] : []), ...(herramientas?.definiciones || [])];
+  const fns = { ...(herramientas?.fns || {}), ...(disponibilidad ? { consultar_disponibilidad: disponibilidad } : {}) };
+  const ejecutar = async (nombre, args) => {
+    try { return String(await fns[nombre](args || {})); }
+    catch { return nombre === 'consultar_disponibilidad' ? 'No pude revisar la disponibilidad. No digas que hay o que no hay lugar: ofrece que un asesor lo confirme.' : 'No pude consultarlo en este momento. No inventes el dato: ofrece que una persona del equipo lo confirme.'; }
+  };
+  return { defs, ejecutar, hay: defs.length > 0 };
+}
+
+export async function responder({ cfg, mensajes, infoPanel = '', disponibilidad = null, herramientas = null, variables = {}, env = process.env }) {
   const msgs = limpiarMensajes(mensajes);
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw new Error('sin_mensaje');
   const system = promptChat(cfg, { infoPanel, variables });
-  if (!env.ANTHROPIC_API_KEY && env.LLM_API_KEY) return responderOpenRouter({ system, msgs, disponibilidad, env });
-  const tools = disponibilidad ? [herramientaDisponibilidad] : undefined;
-  for (let ronda = 0; ronda < 4; ronda++) {
+  const H = juntarHerramientas(disponibilidad, herramientas);
+  if (!env.ANTHROPIC_API_KEY && env.LLM_API_KEY) return responderOpenRouter({ system, msgs, H, env });
+  const tools = H.hay ? H.defs : undefined;
+  for (let ronda = 0; ronda < 6; ronda++) {
     const r = await hooks.fetch(`${String(env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/messages`, {
       method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -83,16 +95,14 @@ export async function responder({ cfg, mensajes, infoPanel = '', disponibilidad 
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`anthropic ${r.status}: ${d?.error?.message || ''}`.trim());
     const usos = (d.content || []).filter((b) => b.type === 'tool_use');
-    if (d.stop_reason !== 'tool_use' || !usos.length || !disponibilidad) {
+    if (d.stop_reason !== 'tool_use' || !usos.length || !H.hay) {
       const texto = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
       return texto || 'Perdón, ¿me lo repites?';
     }
     msgs.push({ role: 'assistant', content: d.content });
     const resultados = [];
     for (const u of usos) {
-      let res;
-      try { res = await disponibilidad(u.input || {}); } catch { res = 'No pude revisar la disponibilidad. No digas que hay o que no hay lugar: ofrece que un asesor lo confirme.'; }
-      resultados.push({ type: 'tool_result', tool_use_id: u.id, content: String(res) });
+      resultados.push({ type: 'tool_result', tool_use_id: u.id, content: await H.ejecutar(u.name, u.input) });
     }
     msgs.push({ role: 'user', content: resultados });
   }
@@ -100,11 +110,11 @@ export async function responder({ cfg, mensajes, infoPanel = '', disponibilidad 
 }
 
 // OpenRouter (formato OpenAI). Modelo: CHAT_MODEL o LLM_MODEL (p. ej. anthropic/claude-haiku-5.5).
-async function responderOpenRouter({ system, msgs, disponibilidad, env }) {
+async function responderOpenRouter({ system, msgs, H, env }) {
   const base = String(env.LLM_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
   const messages = [{ role: 'system', content: system }, ...msgs];
-  const tools = disponibilidad ? [{ type: 'function', function: { name: herramientaDisponibilidad.name, description: herramientaDisponibilidad.description, parameters: herramientaDisponibilidad.input_schema } }] : undefined;
-  for (let ronda = 0; ronda < 4; ronda++) {
+  const tools = H.hay ? H.defs.map((h) => ({ type: 'function', function: { name: h.name, description: h.description, parameters: h.input_schema } })) : undefined;
+  for (let ronda = 0; ronda < 6; ronda++) {
     const r = await hooks.fetch(`${base}/chat/completions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.LLM_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Kuper demos' },
@@ -115,13 +125,11 @@ async function responderOpenRouter({ system, msgs, disponibilidad, env }) {
     if (!r.ok || d.error) throw new Error(`openrouter ${r.status}: ${d?.error?.message || ''}`.trim());
     const m = d.choices?.[0]?.message || {};
     const llamadas = m.tool_calls || [];
-    if (!llamadas.length || !disponibilidad) return String(m.content || '').trim() || 'Perdón, ¿me lo repites?';
+    if (!llamadas.length || !H.hay) return String(m.content || '').trim() || 'Perdón, ¿me lo repites?';
     messages.push({ role: 'assistant', content: m.content || '', tool_calls: llamadas });
     for (const c of llamadas) {
       let args = {}; try { args = JSON.parse(c.function?.arguments || '{}'); } catch { /* sin argumentos */ }
-      let res;
-      try { res = await disponibilidad(args); } catch { res = 'No pude revisar la disponibilidad. No digas que hay o que no hay lugar: ofrece que un asesor lo confirme.'; }
-      messages.push({ role: 'tool', tool_call_id: c.id, content: String(res) });
+      messages.push({ role: 'tool', tool_call_id: c.id, content: await H.ejecutar(c.function?.name, args) });
     }
   }
   return 'Déjame confirmarlo con un asesor. ¿Me compartes tu nombre y tu WhatsApp para que te escriba?';

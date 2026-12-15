@@ -15,6 +15,7 @@ import * as marcador from './marcador.mjs';
 import { agentePorNombre as buscarEnRetell } from './agentes.mjs';
 import { numeroTransferencia, respuestaEntrante } from './entrante.mjs';
 import * as chat from './chat.mjs';
+import * as vtex from './vtex.mjs';
 import * as envios from './envios.mjs';
 import * as inst from './instantanea.mjs';
 
@@ -250,7 +251,7 @@ const server = createServer(async (req, res) => {
     if (demo) {
       return json(res, 200, { negocio: demo.negocio, asistente: demo.asistente, tipo_de_cita: demo.tipo_de_cita, link_reservas: demo.link_reservas || '',
         sub: demo.pagina?.sub || '', datos: demo.pagina?.datos || null, pasos: demo.pagina?.pasos || null, logo: demo.pagina?.logo || '', logo_alto: Number(demo.pagina?.logo_alto) || 0, logo_oscuro: demo.pagina?.logo_oscuro === true, chat: chat.chatConfigurado(), etiqueta: demo.pagina?.etiqueta || '',
-        link_extra: demo.pagina?.link_extra || null,
+        link_extra: demo.pagina?.link_extra || null, solo_chat: demo.pagina?.solo_chat === true, saludo_chat: demo.pagina?.saludo_chat || '',
         aplicante: (() => { const a = aplicanteDe(demo, new URL(req.url, 'http://x')); return a ? { nombre: a.nombre, negocio: a.negocio, pais: envios.paisDe(a.pais), mensaje: envios.mensaje(demo, a) } : null; })() });
     }
     if (esPruebaVentas(new URL(req.url, 'http://x'))) {
@@ -365,7 +366,8 @@ async function mensajeChat(req, res) {
     const a = aplicanteDe(demo, url);
     const texto = await chat.responder({ cfg: cfgChat, mensajes: cuerpo.mensajes, variables: a ? envios.variables(demo, a) : {},
       infoPanel: demo ? await infoDelPanel(demo) : '',
-      disponibilidad: demo?.panel_slug && demo.disponibilidad_panel !== false && llaveDe(demo.panel_slug) ? (args) => disponibilidadDe(demo, args) : null });
+      disponibilidad: demo?.panel_slug && demo.disponibilidad_panel !== false && llaveDe(demo.panel_slug) ? (args) => disponibilidadDe(demo, args) : null,
+      herramientas: demo?.vtex ? { definiciones: vtex.definiciones, fns: vtex.herramientas(demo.vtex) } : null });
     json(res, 200, { texto });
   } catch (e) {
     if (e.message === 'sin_mensaje') return json(res, 400, { error: 'Escribe un mensaje.' });

@@ -80,6 +80,7 @@
   .barra { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .modos { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
   .modos[hidden] { display: none; }
+  .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
   .modos button { border: 0; background: transparent; color: #cfc9bf; font: 600 13px/1 inherit; padding: 8px 14px; border-radius: 99px; cursor: pointer; }
   .modos button.activo { background: var(--lima); color: #1d1b18; }
   .barra .vivo { margin-left: auto; }
@@ -290,11 +291,15 @@
     const burbuja = (rol, texto) => {
       const d = document.createElement('div');
       d.className = `msg ${rol === 'assistant' ? 'agent' : 'user'}`;
-      d.textContent = texto;
+      // Links clicables (sin HTML: nodos de texto y <a>).
+      String(texto).split(/(https?:\/\/[^\s)]+)/g).forEach((parte, i) => {
+        if (i % 2) { const a = document.createElement('a'); a.href = parte; a.target = '_blank'; a.rel = 'noopener'; a.textContent = parte.length > 48 ? parte.replace(/^https?:\/\//, '').slice(0, 45) + '…' : parte; d.append(a); }
+        else d.append(document.createTextNode(parte));
+      });
       mensajes.append(d);
       mensajes.scrollTop = mensajes.scrollHeight;
     };
-    const saludo = c.aplicante?.mensaje || `¡Hola! Soy ${c.asistente}, de ${c.negocio}. ¿En qué te puedo ayudar?`;
+    const saludo = c.aplicante?.mensaje || c.saludo_chat || `¡Hola! Soy ${c.asistente}, de ${c.negocio}. ¿En qué te puedo ayudar?`;
     modos.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-modo]');
       if (!b) return;
@@ -305,6 +310,8 @@
       if (chatOn && !conversacion.length) { conversacion.push({ rol: 'assistant', texto: saludo }); burbuja('assistant', saludo); }
       if (chatOn) entrada.focus();
     });
+    // Demos solo de chat (p. ej. tienda en línea): abre directo en el chat, sin botón de llamar.
+    if (c.solo_chat) { modos.querySelector('button[data-modo="chat"]').click(); modos.hidden = true; }
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const texto = entrada.value.trim();
