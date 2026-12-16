@@ -76,6 +76,8 @@ export function configHubspot(demo = {}) {
     filtros: (Array.isArray(h.filtros) ? h.filtros : []).slice(0, 3), // filtros extra de HubSpot para los nuevos
     telefonos: Array.isArray(h.telefonos) && h.telefonos.length ? h.telefonos : ['phone', 'mobilephone'],
     leer, perfil,
+    // Nunca se llama a quien tenga uno de estos valores (p. ej. clientas): { "lifecyclestage": ["customer"] }
+    excluir: h.excluir && typeof h.excluir === 'object' ? Object.fromEntries(Object.entries(h.excluir).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map(String)])) : {},
     pais: h.pais || 'MX',
     saludo_saliente: h.saludo_saliente || `Hola, ¿hablo con {nombre}? Le habla ${demo.asistente}, asistente virtual de ${demo.negocio}.`,
     motivo_saliente: h.motivo_saliente || `dejó sus datos a ${demo.negocio} y le llamamos para darle seguimiento`,
@@ -171,7 +173,7 @@ export function clienteHubspot(token, { log = console } = {}) {
     return texto ? JSON.parse(texto) : null;
   }
   const props = (cfgH) => [...new Set([...cfgH.leer.map((x) => x.propiedad), ...cfgH.telefonos, ...PROPIEDADES_KUPER.map((p) => p.name),
-    'firstname', 'lastname', 'email', 'hubspot_owner_id', 'createdate', ...cfgH.perfil.filter((x) => x.propiedad).map((x) => x.propiedad)])];
+    'firstname', 'lastname', 'email', 'hubspot_owner_id', 'createdate', ...cfgH.perfil.filter((x) => x.propiedad).map((x) => x.propiedad), ...Object.keys(cfgH.excluir)])];
   return {
     pedir, log, props,
     buscar: (cuerpo) => pedir('POST', '/crm/v3/objects/contacts/search', cuerpo),
@@ -304,6 +306,8 @@ export function crearHubspot({ demo, clave, token, retellKey, agenteId, desde = 
     return texto ? JSON.parse(texto) : null;
   };
   const telefonoDe = (c) => { for (const p of cfgH.telefonos) { const t = normalizarTelefono(c.properties?.[p], cfgH.pais); if (t) return t; } return null; };
+  // Valores de HubSpot de selección múltiple vienen separados por ";".
+  const excluido = (c) => Object.entries(cfgH.excluir).some(([k, vs]) => String(c.properties?.[k] ?? '').split(';').some((v) => vs.includes(v.trim())));
   const tieneTelefono = (c) => cfgH.telefonos.some((p) => limpio(c.properties?.[p]));
 
   // ---------- candidatos
@@ -341,6 +345,7 @@ export function crearHubspot({ demo, clave, token, retellKey, agenteId, desde = 
       const p = c.properties || {};
       if (p.kuper_no_llamar === 'true' || ['no_llamar', 'llamando', 'terminado', 'sin_contacto', 'telefono_invalido'].includes(p.kuper_estado_llamada)) return false;
       if (estado.enCurso[c.id]) return false;
+      if (excluido(c)) return false;
       return tieneTelefono(c);
     });
   }
@@ -358,7 +363,7 @@ export function crearHubspot({ demo, clave, token, retellKey, agenteId, desde = 
       return { omitido: 'telefono_invalido' };
     }
     if (soloNumeros.size && !soloNumeros.has(tel)) return { omitido: 'modo_prueba' };
-    if (!forzar && contacto.properties?.kuper_no_llamar === 'true') return { omitido: 'no_llamar' };
+    if (!forzar && (contacto.properties?.kuper_no_llamar === 'true' || excluido(contacto))) return { omitido: 'no_llamar' };
     // Primero se marca en HubSpot: si algo falla después, nunca queda para llamarle dos veces seguidas.
     await hs.actualizar(contacto.id, { kuper_estado_llamada: 'llamando', kuper_intentos: String(intentos), kuper_ultima_llamada: String(ahora) });
     estado.enCurso[contacto.id] = { desde: ahora };

@@ -172,3 +172,9 @@ test('llamada entrante de alguien nuevo: crea el contacto', async () => {
   assert.equal(c.properties.firstname, 'Laura');
   assert.equal(c.properties.kuper_resultado_llamada, 'interesado');
 });
+
+test('nunca llama a clientas (excluir)', async () => {
+  const contactos = { 101: { id: '101', properties: { firstname: 'Ana', phone: '5512345678', lifecyclestage: 'customer', createdate: String(MEDIODIA - 3600e3) } } };
+  simulado({ contactos });
+  assert.deepEqual(await nuevoModulo().turno(MEDIODIA), { motivo: 'sin_leads' });
+});

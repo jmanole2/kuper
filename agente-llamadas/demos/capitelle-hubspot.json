@@ -37,7 +37,7 @@
   "interrupcion": 0.55,
   "publica": false,
   "hubspot": {
-    "_nota": "Ver hubspot.mjs. marcar=false hasta terminar las pruebas. Las propiedades de Capitelle (perfil[].propiedad, etapas) se llenan después de correr 'revisar'.",
+    "_nota": "Ver hubspot.mjs. marcar=false hasta terminar las pruebas. Etapas (hs_lead_status) y exclusiones pendientes de confirmar con Capitelle.",
     "marcar": false,
     "nuevos": true,
     "listas": [],
@@ -82,7 +82,35 @@
       }
     ],
     "crear_contactos": true,
-    "etapas": {},
+    "etapas": {
+      "no_contesto": {
+        "hs_lead_status": "ATTEMPTED_TO_CONTACT"
+      },
+      "buzon": {
+        "hs_lead_status": "ATTEMPTED_TO_CONTACT"
+      },
+      "interesado": {
+        "hs_lead_status": "CONNECTED"
+      },
+      "cita": {
+        "hs_lead_status": "CONNECTED"
+      },
+      "pidio_humano": {
+        "hs_lead_status": "CONNECTED"
+      },
+      "volver_a_llamar": {
+        "hs_lead_status": "BAD_TIMING"
+      },
+      "no_interesa": {
+        "hs_lead_status": "UNQUALIFIED"
+      },
+      "no_llamar": {
+        "hs_lead_status": "UNQUALIFIED"
+      },
+      "numero_equivocado": {
+        "hs_lead_status": "UNQUALIFIED"
+      }
+    },
     "tarea": {
       "resultados": [
         "interesado",
@@ -91,7 +119,8 @@
         "volver_a_llamar",
         "revisar"
       ],
-      "horas": 2
+      "horas": 2,
+      "propietario": "655361863"
     },
     "reglas": {
       "zona": "America/Mexico_City",
@@ -115,6 +144,83 @@
       "simultaneas": 1,
       "antiguedad_max_dias": 7,
       "esperar_minutos_nuevo": 3
+    },
+    "leer": [
+      {
+        "propiedad": "firstname",
+        "etiqueta": "Nombre"
+      },
+      {
+        "propiedad": "origen",
+        "etiqueta": "Origen"
+      },
+      {
+        "propiedad": "recent_conversion_event_name",
+        "etiqueta": "Último formulario que llenó"
+      },
+      {
+        "propiedad": "programas_de_interes",
+        "etiqueta": "Programas de interés"
+      },
+      {
+        "propiedad": "resultado_principal",
+        "etiqueta": "Programa recomendado por su Diagnóstico"
+      },
+      {
+        "propiedad": "ya_tomaste_alguno_de_nuestros_programas",
+        "etiqueta": "Programas que ya tomó"
+      },
+      {
+        "propiedad": "productos_comprados",
+        "etiqueta": "Productos comprados"
+      },
+      {
+        "propiedad": "masterclasses_asistidas",
+        "etiqueta": "Masterclasses a las que asistió"
+      },
+      {
+        "propiedad": "cual_de_estas_opciones_describe_mejor_tu_situacion_financiera_actual",
+        "etiqueta": "Su situación financiera"
+      },
+      {
+        "propiedad": "en_que_etapa_de_vida_financiera_te_encuentras_actualmente_",
+        "etiqueta": "Etapa financiera"
+      },
+      {
+        "propiedad": "que_es_lo_que_mas_te_detiene_para_dar_el_siguiente_paso_con_tus_finanzas",
+        "etiqueta": "Lo que la detiene"
+      },
+      {
+        "propiedad": "por_que_buscas_educacion_financiera_en_este_momento",
+        "etiqueta": "Por qué busca educación financiera"
+      },
+      {
+        "propiedad": "que_objetivos_financieros_tienes_a_corto_y_mediano_plazo_",
+        "etiqueta": "Objetivos financieros"
+      },
+      {
+        "propiedad": "para_quien_buscas_el_servicio",
+        "etiqueta": "Para quién busca el servicio"
+      },
+      {
+        "propiedad": "tiene_negocio",
+        "etiqueta": "Tiene negocio"
+      },
+      {
+        "propiedad": "en_que_podemos_ayudarte",
+        "etiqueta": "En qué podemos ayudarte (lo que escribió)"
+      },
+      {
+        "propiedad": "hs_lead_status",
+        "etiqueta": "Estado del lead"
+      }
+    ],
+    "excluir": {
+      "lifecyclestage": [
+        "customer",
+        "evangelist",
+        "206356920"
+      ]
     }
   }
 }
