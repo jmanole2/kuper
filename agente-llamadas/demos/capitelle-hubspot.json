@@ -159,6 +159,10 @@
         "etiqueta": "Último formulario que llenó"
       },
       {
+        "propiedad": "producto",
+        "etiqueta": "Producto que le interesa"
+      },
+      {
         "propiedad": "programas_de_interes",
         "etiqueta": "Programas de interés"
       },
