@@ -340,6 +340,36 @@ async function consultarDisponibilidad(req, res) {
 // Chat de la página: la misma asistente escribiendo. Límite propio por IP y por día.
 const CHAT_POR_IP = Number(process.env.CHAT_POR_IP_DIA || 40), CHAT_POR_DIA = Number(process.env.CHAT_DIA_TOTAL || 1500);
 let chatDia = '', chatTotal = 0; const chatPorIp = new Map();
+// Llamada por teléfono que entra: Retell pregunta antes de contestar si atiende la asistente o la pasa al equipo.
+// URL (la pone "retell.mjs conectar-numero"): /retell/entrante?demo=<demo>&t=<token>
+async function turnoDelPanel(demo) {
+  const key = llaveDe(demo.panel_slug), base = String(process.env.PANEL_URL || '').replace(/\/+$/, '');
+  if (!demo.panel_slug || !key || !base) return null;
+  try {
+    const r = await fetch(`${base}/api/${encodeURIComponent(demo.panel_slug)}/llamadas/turno`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+async function llamadaEntrante(req, res) {
+  const url = new URL(req.url, 'http://x');
+  if (!KEY || url.searchParams.get('t') !== tokenFunciones(KEY)) return json(res, 401, { error: 'no autorizado' });
+  const clave = String(url.searchParams.get('demo') || '');
+  const demo = demos.get(clave);
+  let cuerpo = {};
+  try { cuerpo = JSON.parse(await leerCuerpo(req) || '{}'); } catch { /* sin cuerpo: se contesta igual */ }
+  if (!demo) return json(res, 200, { call_inbound: {} }); // agente principal: contesta normal
+  // Si algo falla aquí, Retell igual debe contestar: nunca se pierde una llamada.
+  let r;
+  try {
+    const [turno, infoPanel] = await Promise.all([turnoDelPanel(demo), infoDelPanel(demo)]);
+    r = respuestaEntrante({ demo, clave, turno, infoPanel, transferencia: numeroTransferencia(demo, clave) });
+  } catch (e) {
+    console.error(`[entrante ${clave}] ${e.message}`);
+    r = respuestaEntrante({ demo, clave, turno: null, infoPanel: null, transferencia: '' });
+  }
+  console.log(`${new Date().toISOString()} llamada entrante ${clave} de ${String(cuerpo.call_inbound?.from_number || '?').slice(0, 6)}…: ${r.call_inbound.metadata.atiende} (${r.call_inbound.metadata.motivo})`);
+  json(res, 200, r);
+}
 function permitirChat(ip) {
   const hoy = new Date().toISOString().slice(0, 10);
   if (hoy !== chatDia) { chatDia = hoy; chatTotal = 0; chatPorIp.clear(); }
