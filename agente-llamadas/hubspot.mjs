@@ -464,7 +464,7 @@ export function crearHubspot({ demo, clave, token, retellKey, agenteId, desde = 
     const ms = call.start_timestamp || ahora;
 
     if (!estado.notas[call.call_id]) {
-      const n = await hs.nota(contacto.id, cuerpoNota({ call, resultado, demo, cfgH }), ms, owner);
+      const n = await hs.nota(contacto.id, cuerpoNota({ call, resultado, demo, cfgH }), ms); // sin dueña: así se ve "via Agente Kuper" y no como escrita por la asesora
       estado.notas[call.call_id] = n?.id || 'ok'; guardar();
     }
 
