@@ -177,3 +177,18 @@ una sola vez (`datos/enviadas-transferencias.json`).
 Con `"evaluar_llamadas": true` (rúbrica de recepción/ventas por defecto, ver `evaluacion.mjs`) o `"rubrica": ["Saludó…", …]`
 en el JSON, Retell agrega al análisis `calificacion` (1 a 10) y `evaluacion` (qué cumplió, qué faltó y un consejo).
 Llegan al panel al final del resumen de cada llamada. Se aplica al correr `retell.mjs crear` (update.sh).
+
+## Agente conectado a HubSpot (Capitelle)
+
+`demos/capitelle-hubspot.json` (bloque `"hubspot"`, `"publica": false` = sin página web). Código: `hubspot.mjs`.
+
+1. Token de la app privada de HubSpot en el `.env`, sin mostrarlo:
+   `read -rsp "Token HubSpot: " T && echo "HUBSPOT_TOKEN_CAPITELLE_HUBSPOT=$T" | sudo tee -a /opt/agente-llamadas/agente-llamadas/.env >/dev/null; unset T`
+2. `RETELL_FROM_CAPITELLE_HUBSPOT=+52...` (número de Retell) y, mientras se prueba, `HUBSPOT_PRUEBA_CAPITELLE_HUBSPOT=+52...` (solo llama a esos números).
+3. `node --env-file=.env hubspot.mjs revisar capitelle-hubspot` → permisos, propiedades, asesoras, listas.
+4. `node --env-file=.env hubspot.mjs preparar capitelle-hubspot` → crea las propiedades `kuper_*`.
+5. `node --env-file=.env retell.mjs crear --config demos/capitelle-hubspot.json` y `conectar-numero`.
+6. Prueba: `hubspot.mjs simular capitelle-hubspot <ID>` y `hubspot.mjs llamar capitelle-hubspot <ID>`.
+7. Encender el marcador: `"marcar": true` en la demo y `update.sh`.
+
+El equipo puede forzar una llamada poniendo "Agente · estado de llamada" = Pendiente, y detenerla con "Agente · no llamar".

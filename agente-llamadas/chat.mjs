@@ -27,7 +27,8 @@ export function promptChat(cfg, { infoPanel = '', ahora = Date.now(), variables 
     .replaceAll('{{nombre_cliente}}', variables.nombre_cliente || 'desconocido')
     .replaceAll('{{motivo_llamada}}', variables.motivo_llamada || 'ninguno')
     .replaceAll('{{modo_llamada}}', 'atender')
-    .replaceAll('{{info_panel}}', infoPanel || 'Sin cambios recientes.');
+    .replaceAll('{{info_panel}}', infoPanel || 'Sin cambios recientes.')
+    .replaceAll('{{perfil_lead}}', variables.perfil_lead || 'Sin datos previos.');
   return `${base}
 
 ## Este canal es un chat escrito (va antes que todo lo de arriba sobre llamadas)

@@ -18,6 +18,7 @@ import * as chat from './chat.mjs';
 import * as vtex from './vtex.mjs';
 import * as envios from './envios.mjs';
 import * as inst from './instantanea.mjs';
+import * as hubspot from './hubspot.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(readFileSync(resolve(process.env.NEGOCIO_CONFIG || join(aqui, 'negocio.json')), 'utf8'));
@@ -35,7 +36,9 @@ if (existsSync(dirDemos)) for (const f of readdirSync(dirDemos).filter((x) => /^
 // Grupos (grupos.json): llamadas.kuper.media/<grupo> junta el chat de varias demos en una página tipo WhatsApp, sin llamadas.
 const grupos = (() => { try { return JSON.parse(readFileSync(join(aqui, 'grupos.json'), 'utf8')); } catch { return {}; } })();
 const grupoDe = (g) => (Object.hasOwn(grupos, g) && !demos.has(g) ? grupos[g] : null);
-const demoDe = (url) => demos.get(String(url.searchParams.get('demo') || '')) || null;
+// "publica": false = agente de producción de un cliente (p. ej. el de HubSpot): sin página, sin llamadas ni chat desde la web.
+const demoPublica = (clave) => { const d = demos.get(clave); return d && d.publica !== false ? d : null; };
+const demoDe = (url) => demoPublica(String(url.searchParams.get('demo') || ''));
 // "Haz tu demo gratis" (kuper.media/demo): cada demo vive 7 días en datos/instantaneas.
 const instantaneas = inst.almacen(join(process.env.LLAMADAS_DATOS || join(aqui, 'datos'), 'instantaneas'));
 const instDe = (url) => (instCfg && url.searchParams.get('instantanea') ? instantaneas.leer(url.searchParams.get('instantanea')) : null);
@@ -281,7 +284,7 @@ const server = createServer(async (req, res) => {
   const fn = /^\/funciones\/([a-z_]+)$/.exec(ruta);
   if (fn && req.method === 'POST') return atenderFuncion(req, res, fn[1]);
   const conEnvios = /^\/([a-z0-9-]+)\/envios\/?$/.exec(ruta);
-  const archivo = archivos[ruta] || (demos.has(ruta.slice(1)) ? archivos['/'] : null)
+  const archivo = archivos[ruta] || (demoPublica(ruta.slice(1)) ? archivos['/'] : null)
     || (grupoDe(ruta.replace(/^\/+|\/+$/g, '')) ? ['public/grupo.html', 'text/html; charset=utf-8'] : null)
     || (conEnvios && demos.get(conEnvios[1])?.aplicantes ? ['public/envios.html', 'text/html; charset=utf-8'] : null);
   if (archivo && req.method === 'GET') {
@@ -361,8 +364,9 @@ async function llamadaEntrante(req, res) {
   // Si algo falla aquí, Retell igual debe contestar: nunca se pierde una llamada.
   let r;
   try {
-    const [turno, infoPanel] = await Promise.all([turnoDelPanel(demo), infoDelPanel(demo)]);
+    const [turno, infoPanel, deHubspot] = await Promise.all([turnoDelPanel(demo), infoDelPanel(demo), conHubspot.get(clave)?.variablesEntrantes(cuerpo.call_inbound?.from_number) ?? null]);
     r = respuestaEntrante({ demo, clave, turno, infoPanel, transferencia: numeroTransferencia(demo, clave) });
+    if (deHubspot) Object.assign(r.call_inbound.dynamic_variables, deHubspot); // lo que ya sabemos de quien llama
   } catch (e) {
     console.error(`[entrante ${clave}] ${e.message}`);
     r = respuestaEntrante({ demo, clave, turno: null, infoPanel: null, transferencia: '' });
@@ -424,5 +428,7 @@ const sincro = panel.iniciar({ key: KEY, agenteId: buscarAgente, ventasId: busca
   principal: cfg.whatsapp_si_no_contestan ? { ...cfg.whatsapp_si_no_contestan, negocio: cfg.negocio } : null });
 // Agente de ventas: marca a la siguiente empresa de la lista del panel (necesita RETELL_FROM_NUMBER).
 const marcando = sincro && buscarVentas ? marcador.iniciar({ key: KEY, ventasId: buscarVentas }) : null;
+// Agentes conectados al HubSpot del cliente (p. ej. Capitelle): llama a sus leads y deja notas, tareas y resultados.
+const conHubspot = KEY ? hubspot.iniciar({ demos, retellKey: KEY, agenteDe: (d) => agentePorNombre(d.nombre_agente), dirDatos: process.env.LLAMADAS_DATOS || join(aqui, 'datos') }) : new Map();
 
 server.listen(PORT, HOST, () => console.log(`Agente de llamadas: http://${HOST}:${PORT}`));

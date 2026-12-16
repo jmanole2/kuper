@@ -14,6 +14,7 @@ import { configFunciones, definiciones, tokenFunciones } from './funciones.mjs';
 import { agentePorNombre } from './agentes.mjs';
 import { numeroTransferencia, variableTransferencia } from './entrante.mjs';
 import { camposAnalisis } from './evaluacion.mjs';
+import { camposAnalisisHubspot } from './hubspot.mjs';
 import { construirPrompt } from './prompt.mjs';
 
 const API = 'https://api.retellai.com';
@@ -121,7 +122,7 @@ async function crear() {
     begin_message: '{{saludo}}',
     start_speaker: 'agent',
     model_config: { type: 'cascading', primary: { model: cfg.modelo }, temperature: 0.2 },
-    default_dynamic_variables: { saludo: saludoEntrante, nombre_cliente: 'desconocido', motivo_llamada: 'ninguno', modo_llamada: 'atender', ...(cfg.panel_slug ? { info_panel: 'Sin cambios recientes.' } : {}), ...(cfg.variables_defecto || {}) },
+    default_dynamic_variables: { saludo: saludoEntrante, nombre_cliente: 'desconocido', motivo_llamada: 'ninguno', modo_llamada: 'atender', ...(cfg.panel_slug ? { info_panel: 'Sin cambios recientes.' } : {}), ...(cfg.hubspot ? { perfil_lead: 'Sin datos previos.' } : {}), ...(cfg.variables_defecto || {}) },
   };
   const agente = {
     agent_name: cfg.nombre_agente,
@@ -141,6 +142,7 @@ async function crear() {
       { type: 'string', name: 'correo_cliente', description: 'Correo del cliente, si lo dio.' },
       { type: 'string', name: 'telefono_cliente', description: 'Número de teléfono o WhatsApp que dio el cliente, solo dígitos con lada (por ejemplo 5512345678). Vacío si no lo dio.' },
       ...camposAnalisis(cfg), // rúbrica: calificación 1-10 y evaluación (si la demo la pide)
+      ...camposAnalisisHubspot(cfg), // resultado, interés y perfil del lead (demos conectadas a HubSpot)
     ],
   };
 
