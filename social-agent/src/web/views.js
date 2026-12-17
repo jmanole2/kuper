@@ -706,7 +706,7 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
       document.querySelectorAll('#pl-vars input').forEach((i)=>{const on=+i.dataset.i<=n;i.style.display=on?'':'none';i.disabled=!on;i.required=on;});};s.addEventListener('change',f);f();})();</script>`)}`}
   </div>` : ''}
   ${base ? html`<div id="ia-caja" class="card" style="display:none;max-width:760px;margin:10px 0;font-size:14px"></div>` : ''}
-  ${puedeResponder && base ? html`<form class="resp" method="post" action="${base}/responder" enctype="multipart/form-data">
+  ${puedeResponder && base ? html`<form class="resp" id="responder" method="post" action="${base}/responder" enctype="multipart/form-data" style="scroll-margin-top:120px">
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${[['sugerir', '✨ Sugerir respuesta'], ['resumir', 'Resumir conversación'], ['traducir', 'Traducir']].map(([k, t]) => html`<button type="button" class="btn-warn" data-ia="${k}" style="padding:6px 12px;font-size:13px">${t}</button>`)}</div>
     ${rapidas.length ? html`<select id="rapidas" style="width:auto;max-width:100%;margin-bottom:6px"><option value="">⚡ Respuestas rápidas…</option>${rapidas.map((r, i) => html`<option value="${i}">${r.titulo}</option>`)}</select>` : ''}
     <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… (al enviar, el agente se pausa en esta conversación)">${borrador}</textarea>
@@ -734,7 +734,7 @@ Te paso los datos para tu pago: …">${rapidas.map((r) => `${r.titulo}\n${r.text
     catch(e){caja.style.display='block';caja.textContent=e.message;}finally{b.disabled=false;b.textContent=txt;}}));})();</script>`)}`
     : html`<p class="muted small" style="max-width:760px">Para responder desde aquí, Kuper tiene que conectar este panel con tu agente (URL del agente en Configuración).</p>`}
   </div>${raw(String(ficha || ''))}</div>
-  ${raw(`<script>(()=>{const c=document.getElementById('chat');c.scrollTop=c.scrollHeight;const u=${JSON.stringify(base ? `${base}/chat.json` : '')};if(!u)return;let last=c.innerHTML;
+  ${raw(`<script>(()=>{const c=document.getElementById('chat');c.scrollTop=c.scrollHeight;if(location.hash==='#responder'){const f=document.getElementById('responder');if(f){f.scrollIntoView({block:'center'});const t=document.getElementById('resp-texto');if(t)t.focus({preventScroll:true});}history.replaceState(null,'',location.pathname+location.search);}const u=${JSON.stringify(base ? `${base}/chat.json` : '')};if(!u)return;let last=c.innerHTML;
   setInterval(async()=>{try{const r=await fetch(u,{headers:{accept:'application/json'}});if(!r.ok)return;const j=await r.json();if(j.html!==last){const abajo=c.scrollHeight-c.scrollTop-c.clientHeight<60;c.innerHTML=j.html;last=j.html;if(abajo)c.scrollTop=c.scrollHeight;}}catch{}},8000);})();</script>`)}`;
   return page({ title: `Chat · ${lead.nombre || lead.telefono || ''}`, body, side: sideBar || side('clientes') });
 }

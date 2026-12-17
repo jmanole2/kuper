@@ -1399,21 +1399,21 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
           if (r.archivo !== true) throw new Error('Tu agente todavía no sabe mandar archivos (se mandó solo el texto). Pide a Kuper que lo actualice.');
           db.upsertLead(req.client.id, { ...agente.identidad(lead), control: 'humano' });
           db.logEvent({ clientId: req.client.id, tipo: 'archivo_enviado', detalle: `${autor} → ${lead.nombre || lead.telefono || lead.usuario}: ${nombre}` });
-          return res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+          return res.redirect(`${base(req)}/leads/${lead.id}/chat#responder`);
         } catch (e) { return ver(req, res, { error: e.message, borrador: texto }); }
       }
-      if (!texto) return res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+      if (!texto) return res.redirect(`${base(req)}/leads/${lead.id}/chat#responder`);
       const autor = req.sesion?.user?.nombre || 'Equipo Kuper';
       try {
         if (correo.esCorreo(lead)) { // llegó por correo: se contesta por correo, en el mismo hilo
           await correo.responderLead(req.client, lead, texto, autor);
           db.upsertLead(req.client.id, { email: lead.email, control: 'humano' });
-          return res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+          return res.redirect(`${base(req)}/leads/${lead.id}/chat#responder`);
         }
         await agente.llamarAgente(req.client, 'POST', '/enviar', { ...agente.identidad(lead), texto, autor });
         db.upsertLead(req.client.id, { ...agente.identidad(lead), control: 'humano' });
         db.logEvent({ clientId: req.client.id, tipo: 'respuesta_manual', detalle: `${autor} → ${lead.nombre || lead.telefono || lead.usuario}` });
-        res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+        res.redirect(`${base(req)}/leads/${lead.id}/chat#responder`);
       } catch (e) { await ver(req, res, { error: e.message, borrador: texto }); }
     });
     // Plantilla aprobada a este lead (cuando ya pasaron 24 h y WhatsApp no deja escribir texto libre). Tiene costo de Meta.
@@ -1433,7 +1433,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
         await difusion.enviarPlantilla(req.client, { telefono: tel.length === 10 ? `52${tel}` : tel, plantilla, idioma, vals: usados, texto: difusion.render(p.cuerpo, usados), leadId: lead.id, autor });
         db.upsertLead(req.client.id, { ...agente.identidad(lead), control: 'humano' });
         db.logEvent({ clientId: req.client.id, tipo: 'plantilla_chat', detalle: `${autor} → ${lead.nombre || tel}: ${plantilla}` });
-        res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+        res.redirect(`${base(req)}/leads/${lead.id}/chat#responder`);
       } catch (e) { await ver(req, res, { error: e.message }); }
     });
     // Ayuda de IA para quien contesta: sugerir, resumir, traducir (solo propone texto).
