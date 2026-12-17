@@ -60,13 +60,18 @@ const CSS = `
 .cc-gold::before{content:"";position:absolute;inset:-40% -60%;background:linear-gradient(100deg,transparent 40%,rgba(255,225,150,.22) 50%,transparent 60%);animation:ccsweep 6s ease-in-out infinite}
 @keyframes ccsweep{0%{transform:translateX(-40%)}60%,100%{transform:translateX(40%)}}
 .cc-up{color:#d7ff3f;font-size:11px}
+.cc-feed-alto{grid-column:3;grid-row:1 / span 2}.cc-buscar{grid-column:1 / span 2;grid-row:2;padding:14px 16px;display:grid;gap:10px}.cc-buscar .fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cc-buscar input,.cc-buscar select{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);color:#f4f0e8;border-radius:99px;padding:9px 14px;font-size:13.5px}
+.cc-buscar input[type=search]{flex:1 1 140px;min-width:120px;width:auto}html[data-tema=claro] .cc-buscar input,html[data-tema=claro] .cc-buscar select{background:rgba(0,0,0,.28);color:#f4f0e8;border-color:rgba(255,255,255,.12)}html[data-tema=claro] .cc-buscar label{color:#a29c92}.cc-buscar select{width:auto;flex:0 0 auto}.cc-buscar button{padding:9px 18px;border-radius:99px;font-size:13.5px}
+.cc-buscar details summary{cursor:pointer;font-size:12.5px;color:#cfc9bf;list-style:none}.cc-buscar details summary::-webkit-details-marker{display:none}
+.cc-buscar details .fila{margin-top:8px}.cc-buscar details label{font-size:12px;color:#a29c92;display:flex;gap:6px;align-items:center;margin:0}
 .cc-feed{padding:16px 14px}.cc-feed ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .cc-feed li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);animation:ccin .5s ease both}
 .cc-feed li i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.08);color:#e9e4db}.cc-feed li.err i{color:#fca5a5;background:rgba(248,113,113,.12)}
 .cc-feed li b{font-size:12.5px;font-weight:500;display:block}.cc-feed li span{font-size:11px;color:#a29c92;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}.cc-feed li time{font-size:10px;color:#8b867d;font-family:${MONO}}
 @keyframes ccin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-@media (max-width:1100px){.cc{grid-template-columns:1fr}.cc-row{grid-template-columns:1fr 1fr}.cc-feed{grid-column:1/-1}}
-@media (max-width:700px){.cc{border-radius:24px;min-height:0}.cc-light,.cc-dark{padding:20px 16px}.cc-h{font-size:36px}.cc-stage{grid-template-columns:1fr}.cc-row{grid-template-columns:1fr}.cc-tabs{justify-content:flex-start}.cc-feed li span{max-width:180px}}
+@media (max-width:1100px){.cc{grid-template-columns:1fr}.cc-row{grid-template-columns:1fr 1fr}.cc-feed{grid-column:1/-1!important;grid-row:auto!important}.cc-buscar{grid-column:1/-1;grid-row:auto}}
+@media (max-width:700px){.cc-buscar{grid-column:auto}.cc{border-radius:24px;min-height:0}.cc-light,.cc-dark{padding:20px 16px}.cc-h{font-size:36px}.cc-stage{grid-template-columns:1fr}.cc-row{grid-template-columns:1fr}.cc-tabs{justify-content:flex-start}.cc-feed li span{max-width:180px}}
 @media (prefers-reduced-motion:reduce){.cc-orbwrap .halo,.cc-orbwrap .pulse,.cc-gold::before,.cc-livedot::after{animation:none}}
 `;
 
@@ -139,7 +144,7 @@ const feedItem = (f) => `<li class="${f.error ? 'err' : ''}"><i>${svgI(f.icono, 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // opts.cliente: vista de un cliente (links a /app, sin Competencia, su nombre arriba).
-export function controlCenter(p, clients, { cliente = null } = {}) {
+export function controlCenter(p, clients, { cliente = null, buscar = '' } = {}) {
   const c0 = clients.find((c) => c.activo) || clients[0];
   const tab = (t) => (cliente ? `/app/${t === 'competencia' ? '' : t}` : c0 ? `/admin/clientes/${c0.id}?tab=${t}` : '/admin/clientes/nuevo');
   const inicio = cliente ? '/app' : '/admin';
@@ -211,7 +216,8 @@ export function controlCenter(p, clients, { cliente = null } = {}) {
         <div class="cc-up">▲ ${p.leads.hoy} hoy · ${p.leads.porEstado.cita || 0} con cita</div>
         ${raw(chispas(p.serie.map((s) => s.mensajes + s.leads)))}
       </a>
-      <div class="cc-feed cc-glass"><span class="mono" style="color:#cfc9bf">Actividad</span>
+      ${buscar ? raw(String(buscar)) : ''}
+      <div class="cc-feed cc-glass${buscar ? ' cc-feed-alto' : ''}"><span class="mono" style="color:#cfc9bf">Actividad</span>
         <ul id="cc-feed">${raw(p.feed.map(feedItem).join('') || '<li><i>' + svgI('spark', 15) + '</i><div><b>Sin actividad todavía</b><span>Aquí aparece cada cosa que hacen tus agentes.</span></div><time></time></li>')}</ul>
       </div>
     </div>

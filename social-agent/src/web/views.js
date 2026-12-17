@@ -819,14 +819,15 @@ export function usersPage(users, clients, { error = '', creado = null, filtro = 
 export function appHomePage(client, pulso, billing = null) {
   const aviso = modoCobro(client) === 'stripe' && billing?.estado === 'pago_fallido' ? html`<a class="err" href="/app/pagos" style="display:block;text-decoration:none">Tu banco rechazó el último cobro. Toca aquí para actualizar tu tarjeta y no pausar tus servicios.</a>`
  : modoCobro(client) === 'stripe' && planDe(client).conceptos.length && billing?.estado === 'sin_tarjeta' ? html`<a class="warn" href="/app/pagos" style="display:block;text-decoration:none">Domicilia tu tarjeta para activar el cobro mensual de tu plan →</a>` : '';
-  const filtro = tiene(client, 'chat') ? html`<form method="get" action="/app/embudo" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:0 0 16px;padding:12px 14px">
-    <span class="mono" style="width:100%">Buscar contactos</span>
-    <label class="small muted" style="margin:0;flex:1;min-width:200px">Nombre, teléfono, empresa o etiqueta<input type="search" name="q" placeholder="Buscar…"></label>
-    <label class="small muted" style="margin:0">Mostrar<select name="mensajes" style="width:auto"><option value="">Todos</option><option value="esperando">No contestados</option><option value="respondidos">Respondidos</option></select></label>
-    <label class="small muted" style="margin:0">Llegó desde<input type="date" name="desde" style="width:auto"></label><label class="small muted" style="margin:0">Hasta<input type="date" name="hasta" style="width:auto"></label>
-    <label class="small muted" style="margin:0;min-width:180px">En conversaciones<input name="t" placeholder="Palabra exacta"></label>
-    <button class="btn-accent">Buscar</button></form>` : '';
-  return page({ title: `${client.nombre} · Panel`, side: sideApp('inicio', client), body: html`${aviso}${filtro}${controlCenter(pulso, [client], { cliente: client })}` });
+  const filtro = tiene(client, 'chat') ? html`<form method="get" action="/app/embudo" class="cc-buscar cc-glass">
+    <span class="mono" style="color:#cfc9bf">Buscar contactos</span>
+    <div class="fila"><input type="search" name="q" placeholder="Nombre, teléfono, empresa o etiqueta" aria-label="Buscar contactos">
+      <select name="mensajes" aria-label="Mostrar"><option value="">Todos</option><option value="esperando">No contestados</option><option value="respondidos">Respondidos</option></select>
+      <button class="btn-accent">Buscar</button></div>
+    <details><summary>+ Más filtros (fechas y palabras en la conversación)</summary>
+      <div class="fila"><label>Llegó desde<input type="date" name="desde"></label><label>Hasta<input type="date" name="hasta"></label>
+      <input name="t" placeholder="Palabra exacta en conversaciones" aria-label="En conversaciones" style="flex:1;min-width:180px"></div></details></form>` : '';
+  return page({ title: `${client.nombre} · Panel`, side: sideApp('inicio', client), body: html`${aviso}${controlCenter(pulso, [client], { cliente: client, buscar: filtro })}` });
 }
 const appHero = (client, t, posts = [], leadsN = 0, extra = {}) => hero({
   kicker: 'Tu panel', title: client.nombre, letra: client.nombre,
@@ -1235,19 +1236,8 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
       <input type="hidden" name="pausado" value="${p ? '0' : '1'}">
       <div><span class="mono">Llamadas</span>
         <p style="margin:6px 0 0;font-size:17px"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:${p ? '#fbbf24' : '#4ade80'}"></span>${p ? 'En pausa: todas las llamadas pasan a tu equipo' : fuera ? 'Activas fuera de horario: en el horario del equipo la llamada pasa a un asesor' : 'Activas: la asistente contesta todas las llamadas'}</p>
-        <p class="muted small" style="margin:4px 0 0">${p ? 'La asistente solo saluda y transfiere al número de tu equipo.' : `${hl.modo === 'igual' ? 'Sigue el "Horario de la IA" de abajo.' : 'Sigue su propio horario de llamadas (abajo).'} Ahora mismo: ${turnoLlamadas(client).atiende === 'ia' ? 'contesta la asistente' : 'pasa a tu equipo'}. Si la pausas, desde la siguiente llamada todas pasan a tu equipo.`}</p></div>
-      <button class="${p ? 'btn-accent' : 'btn-warn'}" onclick="return confirm('${p ? '¿Reanudar las llamadas?' : '¿Pausar las llamadas? Todas pasarán a tu equipo.'}')">${p ? 'Reanudar llamadas' : 'Pausar llamadas'}</button></form>
-    ${(() => { const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']]; const hora = (n) => `${n}:00`;
-      return html`<form class="card" method="post" action="${base}/agente/horario-llamadas" id="horario-llamadas" style="margin:-6px 0 18px"><span class="mono">Horario de llamadas</span>
-      <p class="muted small" style="margin:6px 0 10px">Puedes darle a las llamadas un horario distinto al de WhatsApp. En el horario del equipo, la asistente saluda y pasa la llamada a tu número; fuera de ese horario contesta ella. Así está ahora: <b>${MODOS_LLAMADAS[hl.modo]}</b>.</p>
-      <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end">
-        <div><label>La asistente contesta</label><select name="modo">${Object.entries(MODOS_LLAMADAS).map(([k, t]) => html`<option value="${k}" ${raw(k === hl.modo ? 'selected' : '')}>${t}</option>`)}</select></div>
-        <div><label>Entra el equipo (llamadas)</label><select name="de">${Array.from({ length: 24 }, (_, i) => html`<option value="${i}" ${raw(i === hl.de ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
-        <div><label>Sale el equipo (llamadas)</label><select name="a">${Array.from({ length: 24 }, (_, i) => i + 1).map((i) => html`<option value="${i}" ${raw(i === hl.a ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
-      </div>
-      <label>Días del equipo (llamadas)</label><div class="row" style="gap:12px;flex-wrap:wrap">${DIAS.map(([d, t]) => html`<label style="font-weight:400;margin:0"><input type="checkbox" name="dias" value="${d}" style="width:auto" ${raw(hl.dias.map(Number).includes(d) ? 'checked' : '')}> ${t}</label>`)}</div>
-      <p class="muted small" style="margin:8px 0 0">Los días y horas solo cuentan con "Solo fuera del horario de llamadas del equipo".</p>
-      <p><button class="btn-accent">Guardar horario de llamadas</button></p></form>`; })()}`; })() : ''}
+        <p class="muted small" style="margin:4px 0 0">${p ? 'La asistente solo saluda y transfiere al número de tu equipo.' : `${hl.modo === 'igual' ? 'Sigue el horario de WhatsApp (en Horarios, abajo).' : 'Sigue su propio horario de llamadas (en Horarios, abajo).'} Ahora mismo: ${turnoLlamadas(client).atiende === 'ia' ? 'contesta la asistente' : 'pasa a tu equipo'}. Si la pausas, desde la siguiente llamada todas pasan a tu equipo.`}</p></div>
+      <button class="${p ? 'btn-accent' : 'btn-warn'}" onclick="return confirm('${p ? '¿Reanudar las llamadas?' : '¿Pausar las llamadas? Todas pasarán a tu equipo.'}')">${p ? 'Reanudar llamadas' : 'Pausar llamadas'}</button></form>`; })() : ''}
   <form method="post" action="${base}/agente" style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);align-items:start" class="kn">
     <style>@media (max-width:900px){.kn{grid-template-columns:1fr!important}}</style>
     <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span class="mono">Información para tu agente</span><a class="btn btn-warn" style="padding:6px 12px;font-size:13px" href="${base}/agente/probar">Probar agente</a></div>
@@ -1297,15 +1287,37 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
       <button class="btn-accent">Agregar</button></form></div>`; })()}
   ${(() => { const h = horarioIA(client); const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
     const hora = (n) => `${n}:00`;
-    return html`<form class="card" method="post" action="${base}/agente/horario" style="margin-top:18px"><span class="mono">Horario de la IA</span>
-    <p class="muted small" style="margin:6px 0 10px">Si eliges "solo fuera del horario del equipo", en ese horario la IA no contesta: los mensajes te llegan aquí al panel para que tu equipo responda. Si nadie contesta, la IA retoma al terminar el horario. Así está ahora: <b>${MODOS_IA[h.modo]}</b>.</p>
-    <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end">
-      <div><label>La IA contesta</label><select name="ia_modo">${Object.entries(MODOS_IA).map(([k, t]) => html`<option value="${k}" ${raw(k === h.modo ? 'selected' : '')}>${t}</option>`)}</select></div>
-      <div><label>Entra el equipo</label><select name="de">${Array.from({ length: 24 }, (_, i) => html`<option value="${i}" ${raw(i === h.de ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
-      <div><label>Sale el equipo</label><select name="a">${Array.from({ length: 24 }, (_, i) => i + 1).map((i) => html`<option value="${i}" ${raw(i === h.a ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
-    </div>
-    <label>Días del equipo</label><div class="row" style="gap:12px;flex-wrap:wrap">${DIAS.map(([d, t]) => html`<label style="font-weight:400;margin:0"><input type="checkbox" name="dias" value="${d}" style="width:auto" ${raw(h.dias.includes(d) ? 'checked' : '')}> ${t}</label>`)}</div>
-    <p><button class="btn-accent">Guardar horario</button></p></form>`; })()}
+    const horas = (nDe, nA, vDe, vA) => html`<div><label>${nDe}</label><select name="de">${Array.from({ length: 24 }, (_, i) => html`<option value="${i}" ${raw(i === vDe ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
+      <div><label>${nA}</label><select name="a">${Array.from({ length: 24 }, (_, i) => i + 1).map((i) => html`<option value="${i}" ${raw(i === vA ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>`;
+    const dias = (sel) => html`<div class="row" style="gap:12px;flex-wrap:wrap">${DIAS.map(([d, t]) => html`<label style="font-weight:400;margin:0"><input type="checkbox" name="dias" value="${d}" style="width:auto" ${raw(sel.map(Number).includes(d) ? 'checked' : '')}> ${t}</label>`)}</div>`;
+    const fila = 'padding:16px 0';
+    const titulo = (ico, t, sub) => html`<div><div style="font-size:17px;font-weight:600">${ico} ${t}</div><div class="muted small" style="margin-top:4px">${sub}</div></div>`;
+    const hl = tiene(client, 'llamadas') ? horarioLlamadas(client) : null;
+    return html`<div class="card" style="margin-top:18px" id="horarios"><style>.hfila{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start}@media (max-width:700px){.hfila{grid-template-columns:1fr;gap:8px}}</style><span class="mono">Horarios</span>
+    <p class="muted small" style="margin:6px 0 0">Cuándo contesta la IA y cuándo atiende tu equipo. WhatsApp y llamadas se configuran por separado.</p>
+    <form method="post" action="${base}/agente/horario" class="hfila" style="${fila};border-bottom:${hl ? '1px solid var(--line)' : '0'}">
+      ${titulo('💬', 'WhatsApp', html`Ahora: <b>${MODOS_IA[h.modo]}</b>`)}
+      <div>
+        <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end">
+          <div><label>La IA contesta</label><select name="ia_modo">${Object.entries(MODOS_IA).map(([k, t]) => html`<option value="${k}" ${raw(k === h.modo ? 'selected' : '')}>${t}</option>`)}</select></div>
+          ${horas('Entra el equipo', 'Sale el equipo', h.de, h.a)}
+        </div>
+        <label>Días del equipo</label>${dias(h.dias)}
+        <p class="muted small" style="margin:8px 0 0">En el horario del equipo la IA no contesta: los mensajes llegan al panel. Si nadie contesta, la IA retoma.</p>
+        <p style="margin-bottom:0"><button class="btn-accent">Guardar horario de WhatsApp</button></p>
+      </div></form>
+    ${hl ? html`<form method="post" action="${base}/agente/horario-llamadas" id="horario-llamadas" class="hfila" style="${fila}">
+      ${titulo('📞', 'Llamadas', html`Ahora: <b>${MODOS_LLAMADAS[hl.modo]}</b>`)}
+      <div>
+        <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end">
+          <div><label>La asistente contesta</label><select name="modo">${Object.entries(MODOS_LLAMADAS).map(([k, t]) => html`<option value="${k}" ${raw(k === hl.modo ? 'selected' : '')}>${t}</option>`)}</select></div>
+          ${horas('Entra el equipo', 'Sale el equipo', hl.de, hl.a)}
+        </div>
+        <label>Días del equipo</label>${dias(hl.dias)}
+        <p class="muted small" style="margin:8px 0 0">En el horario del equipo la asistente saluda y pasa la llamada a tu número. Los días y horas solo cuentan con "Solo fuera del horario de llamadas del equipo". Con cualquier opción, si la persona pide un asesor, se la pasa.</p>
+        <p style="margin-bottom:0"><button class="btn-accent">Guardar horario de llamadas</button></p>
+      </div></form>` : ''}
+    </div>`; })()}
   ${(() => { const on = AT.configurado(client), st = on ? AT.estado(client) : null; let a = {}; try { a = clientCredentials(client)?.airtable || {}; } catch { /* sin credenciales */ }
     const fmt = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { timeZone: config.timezone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
     return html`<div class="card" style="margin-top:18px"><span class="mono">Disponibilidad desde Airtable</span>
