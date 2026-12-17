@@ -7,13 +7,13 @@ import * as db from './db.js';
 // ------------------------------------------------------------ cabeceras
 export function cabeceras(req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN'); // el chat de un lead se abre en ventana emergente dentro del propio panel
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: https:",
-    "media-src 'self' https: blob:", "font-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'",
+    "media-src 'self' https: blob:", "font-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'self'",
     "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
   ].join('; '));
   if (config.publicBaseUrl.startsWith('https')) res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');

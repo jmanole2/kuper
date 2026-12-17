@@ -22,9 +22,9 @@ const ck = (r) => (r.headers.getSetCookie?.() || [r.headers.get('set-cookie')]).
 
 test('cabeceras de seguridad', async () => {
   const r = await fetch(`${base}/entrar`);
-  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   assert.equal(r.headers.get('x-powered-by'), null);
 });
 
