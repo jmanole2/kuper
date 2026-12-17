@@ -9,7 +9,7 @@ import { config } from '../config.js';
 import { FONTS } from '../animator/render.js';
 import { controlCenter, hero, heroCss, orbTag } from './control.js';
 import { embudoSection, analiticaSection, FICHA_CSS } from './embudo.js';
-import { horarioIA, MODOS_IA, embudos as embudosDe, embudoDe, etapaDe, colorTipo, CIERRE_TEXTO } from '../embudo.js';
+import { horarioIA, MODOS_IA, horarioLlamadas, MODOS_LLAMADAS, turnoLlamadas, embudos as embudosDe, embudoDe, etapaDe, colorTipo, CIERRE_TEXTO } from '../embudo.js';
 import * as AT from '../airtable.js';
 import * as CONOC from '../conocimiento.js';
 import { ESTADOS as PROS_ESTADOS, REGLAS as PROS_REGLAS } from '../prospeccion.js';
@@ -1230,13 +1230,24 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
         <p style="margin:6px 0 0;font-size:17px"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:${p ? '#fbbf24' : '#4ade80'}"></span>${p ? 'En pausa: no contesta ni manda seguimientos' : 'Activo: contesta solo'}</p>
         <p class="muted small" style="margin:4px 0 0">${p ? 'Los mensajes siguen llegando a Leads para que tu equipo conteste. Al reanudar no responde lo que llegó en la pausa.' : 'Si lo pausas, deja de contestar al momento; los mensajes siguen llegando aquí y te avisamos por correo.'}</p></div>
       <button class="${p ? 'btn-accent' : 'btn-warn'}" onclick="return confirm('${p ? '¿Reanudar el agente?' : '¿Pausar el agente? Dejará de contestar a todos.'}')">${p ? 'Reanudar agente' : 'Pausar agente'}</button></form>`; })()}
-  ${tiene(client, 'llamadas') ? (() => { const p = client.config?.llamadas_pausado === true; const fuera = horarioIA(client).modo === 'fuera_de_horario';
+  ${tiene(client, 'llamadas') ? (() => { const p = client.config?.llamadas_pausado === true; const hl = horarioLlamadas(client); const fuera = hl.modo === 'fuera_de_horario' || (hl.modo === 'igual' && horarioIA(client).modo === 'fuera_de_horario');
     return html`<form class="card" method="post" action="${base}/agente/pausa-llamadas" style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px;${p ? 'border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.06)' : ''}">
       <input type="hidden" name="pausado" value="${p ? '0' : '1'}">
       <div><span class="mono">Llamadas</span>
         <p style="margin:6px 0 0;font-size:17px"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:${p ? '#fbbf24' : '#4ade80'}"></span>${p ? 'En pausa: todas las llamadas pasan a tu equipo' : fuera ? 'Activas fuera de horario: en el horario del equipo la llamada pasa a un asesor' : 'Activas: la asistente contesta todas las llamadas'}</p>
-        <p class="muted small" style="margin:4px 0 0">${p ? 'La asistente solo saluda y transfiere al número de tu equipo.' : 'Sigue el "Horario de la IA" de abajo. Si la pausas, desde la siguiente llamada todas pasan a tu equipo.'}</p></div>
-      <button class="${p ? 'btn-accent' : 'btn-warn'}" onclick="return confirm('${p ? '¿Reanudar las llamadas?' : '¿Pausar las llamadas? Todas pasarán a tu equipo.'}')">${p ? 'Reanudar llamadas' : 'Pausar llamadas'}</button></form>`; })() : ''}
+        <p class="muted small" style="margin:4px 0 0">${p ? 'La asistente solo saluda y transfiere al número de tu equipo.' : `${hl.modo === 'igual' ? 'Sigue el "Horario de la IA" de abajo.' : 'Sigue su propio horario de llamadas (abajo).'} Ahora mismo: ${turnoLlamadas(client).atiende === 'ia' ? 'contesta la asistente' : 'pasa a tu equipo'}. Si la pausas, desde la siguiente llamada todas pasan a tu equipo.`}</p></div>
+      <button class="${p ? 'btn-accent' : 'btn-warn'}" onclick="return confirm('${p ? '¿Reanudar las llamadas?' : '¿Pausar las llamadas? Todas pasarán a tu equipo.'}')">${p ? 'Reanudar llamadas' : 'Pausar llamadas'}</button></form>
+    ${(() => { const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']]; const hora = (n) => `${n}:00`;
+      return html`<form class="card" method="post" action="${base}/agente/horario-llamadas" id="horario-llamadas" style="margin:-6px 0 18px"><span class="mono">Horario de llamadas</span>
+      <p class="muted small" style="margin:6px 0 10px">Puedes darle a las llamadas un horario distinto al de WhatsApp. En el horario del equipo, la asistente saluda y pasa la llamada a tu número; fuera de ese horario contesta ella. Así está ahora: <b>${MODOS_LLAMADAS[hl.modo]}</b>.</p>
+      <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end">
+        <div><label>La asistente contesta</label><select name="modo">${Object.entries(MODOS_LLAMADAS).map(([k, t]) => html`<option value="${k}" ${raw(k === hl.modo ? 'selected' : '')}>${t}</option>`)}</select></div>
+        <div><label>Entra el equipo (llamadas)</label><select name="de">${Array.from({ length: 24 }, (_, i) => html`<option value="${i}" ${raw(i === hl.de ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
+        <div><label>Sale el equipo (llamadas)</label><select name="a">${Array.from({ length: 24 }, (_, i) => i + 1).map((i) => html`<option value="${i}" ${raw(i === hl.a ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
+      </div>
+      <label>Días del equipo (llamadas)</label><div class="row" style="gap:12px;flex-wrap:wrap">${DIAS.map(([d, t]) => html`<label style="font-weight:400;margin:0"><input type="checkbox" name="dias" value="${d}" style="width:auto" ${raw(hl.dias.map(Number).includes(d) ? 'checked' : '')}> ${t}</label>`)}</div>
+      <p class="muted small" style="margin:8px 0 0">Los días y horas solo cuentan con "Solo fuera del horario de llamadas del equipo".</p>
+      <p><button class="btn-accent">Guardar horario de llamadas</button></p></form>`; })()}`; })() : ''}
   <form method="post" action="${base}/agente" style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);align-items:start" class="kn">
     <style>@media (max-width:900px){.kn{grid-template-columns:1fr!important}}</style>
     <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span class="mono">Información para tu agente</span><a class="btn btn-warn" style="padding:6px 12px;font-size:13px" href="${base}/agente/probar">Probar agente</a></div>

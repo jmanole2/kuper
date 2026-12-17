@@ -349,8 +349,26 @@ export const horarioEquipo = (client) => ({ dias: [1, 2, 3, 4, 5], de: 8, a: 18,
 export const MODOS_IA = { siempre: 'Siempre (las 24 horas)', fuera_de_horario: 'Solo fuera del horario del equipo' };
 export const horarioIA = (client) => ({ modo: MODOS_IA[client?.config?.ia_modo] ? client.config.ia_modo : 'siempre', ...horarioEquipo(client), tz: config.timezone });
 /** ¿Está el equipo en su horario en este momento? (hora del panel). */
-export function enHorarioEquipo(client, t = Date.now()) {
-  const h = horarioEquipo(client);
+export function enHorarioEquipo(client, t = Date.now()) { return enHorario(horarioEquipo(client), t); }
+/** Horario propio de las llamadas: 'igual' (sigue el de WhatsApp), 'siempre' o 'fuera_de_horario' (con sus días y horas). */
+export const MODOS_LLAMADAS = { igual: 'Igual que WhatsApp (Horario de la IA)', siempre: 'Siempre (las 24 horas)', fuera_de_horario: 'Solo fuera del horario de llamadas del equipo' };
+export function horarioLlamadas(client) {
+  const c = client?.config?.llamadas_horario || {}, e = horarioEquipo(client);
+  return { modo: MODOS_LLAMADAS[c.modo] ? c.modo : 'igual', dias: Array.isArray(c.dias) ? c.dias : e.dias, de: Number.isFinite(c.de) ? c.de : e.de, a: Number.isFinite(c.a) ? c.a : e.a };
+}
+export function guardarHorarioLlamadas(client, body = {}) {
+  const modo = MODOS_LLAMADAS[body.modo] ? body.modo : 'igual';
+  const dias = [].concat(body.dias || []).map(Number).filter((d) => d >= 0 && d <= 6);
+  const de = Number(body.de), a = Number(body.a);
+  if (modo === 'fuera_de_horario') {
+    if (!dias.length) throw new Error('Elige al menos un día en el horario de llamadas.');
+    if (!(de >= 0 && de <= 23 && a >= 1 && a <= 24 && a > de)) throw new Error('En llamadas, la hora de salida debe ser después de la de entrada.');
+  }
+  const prev = horarioLlamadas(client);
+  db.updateClient(client.id, { config: { ...client.config, llamadas_horario: modo === 'fuera_de_horario' ? { modo, dias: [...new Set(dias)].sort(), de, a } : { modo, dias: prev.dias, de: prev.de, a: prev.a } } });
+  return db.getClient(client.id);
+}
+function enHorario(h, t = Date.now()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: config.timezone, hourCycle: 'h23', weekday: 'short', hour: '2-digit' }).formatToParts(t).map((x) => [x.type, x.value]));
   const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
   return h.dias.map(Number).includes(dia) && Number(p.hour) >= h.de && Number(p.hour) < h.a;
@@ -361,6 +379,9 @@ export function enHorarioEquipo(client, t = Date.now()) {
  */
 export function turnoLlamadas(client, t = Date.now()) {
   if (client?.config?.llamadas_pausado === true) return { atiende: 'equipo', motivo: 'pausa' };
+  const hl = horarioLlamadas(client);
+  if (hl.modo === 'siempre') return { atiende: 'ia', motivo: 'siempre' };
+  if (hl.modo === 'fuera_de_horario') return enHorario(hl, t) ? { atiende: 'equipo', motivo: 'horario_llamadas' } : { atiende: 'ia', motivo: 'fuera_de_horario' };
   if (horarioIA(client).modo === 'fuera_de_horario' && enHorarioEquipo(client, t)) return { atiende: 'equipo', motivo: 'horario_equipo' };
   return { atiende: 'ia', motivo: horarioIA(client).modo === 'fuera_de_horario' ? 'fuera_de_horario' : 'siempre' };
 }

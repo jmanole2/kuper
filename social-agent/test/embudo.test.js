@@ -169,6 +169,25 @@ test('turno de llamadas: pausa y horario del equipo pasan la llamada al equipo',
   assert.deepEqual(E.turnoLlamadas(db.getClient(x.id), martesNoche), { atiende: 'equipo', motivo: 'pausa' });
 });
 
+test('turno de llamadas: horario propio de llamadas, distinto al de WhatsApp', () => {
+  const martesMediodia = Date.parse('2026-11-10T18:00:00Z'); // martes 12:00 en CDMX
+  const martes19 = Date.parse('2026-11-11T01:00:00Z'); // martes 19:00 en CDMX
+  const sabado = Date.parse('2026-11-14T17:00:00Z'); // sábado 11:00 en CDMX
+  let x = db.createClient({ slug: 'turno2', nombre: 'Turno2', perfil, config: {}, credentials: {} });
+  x = E.guardarHorario(x, { ia_modo: 'fuera_de_horario', de: '9', a: '18', dias: ['1', '2', '3', '4', '5'] });
+  assert.equal(E.horarioLlamadas(x).modo, 'igual');
+  x = E.guardarHorarioLlamadas(x, { modo: 'siempre' });
+  assert.deepEqual(E.turnoLlamadas(x, martesMediodia), { atiende: 'ia', motivo: 'siempre' }, 'WhatsApp con equipo, llamadas siempre con la IA');
+  x = E.guardarHorarioLlamadas(x, { modo: 'fuera_de_horario', de: '10', a: '20', dias: ['1', '2', '3', '4', '5', '6'] });
+  assert.equal(E.turnoLlamadas(x, martes19).atiende, 'equipo');
+  assert.equal(E.turnoLlamadas(x, sabado).atiende, 'equipo');
+  assert.equal(E.turnoLlamadas(x, Date.parse('2026-11-11T03:00:00Z')).atiende, 'ia');
+  assert.throws(() => E.guardarHorarioLlamadas(x, { modo: 'fuera_de_horario', de: '10', a: '9', dias: ['1'] }), /después/);
+  x = E.guardarHorarioLlamadas(x, { modo: 'igual' });
+  assert.equal(E.turnoLlamadas(x, martesMediodia).atiende, 'equipo', 'vuelve a seguir el horario de WhatsApp');
+  assert.equal(E.horarioLlamadas(x).de, 10, 'conserva las horas que tenía');
+});
+
 test('etapas "solo equipo": al entrar la IA deja de contestar y al salir regresa', async () => {
   const E = await import('../src/embudo.js');
   const dbm = await import('../src/db.js');

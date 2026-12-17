@@ -2114,6 +2114,13 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       db.kvSet(`airtable:${req.client.id}`, 'null');
       res.redirect(`${base(req)}/agente?aviso=${encodeURIComponent('Airtable desconectado.')}`);
     });
+    router.post(`${prefix}/agente/horario-llamadas`, (req, res) => {
+      try {
+        const c = embudo.guardarHorarioLlamadas(req.client, req.body || {}), h = embudo.horarioLlamadas(c);
+        db.logEvent({ clientId: c.id, tipo: 'horario_llamadas', detalle: `${embudo.MODOS_LLAMADAS[h.modo]}${h.modo === 'fuera_de_horario' ? ` · equipo ${h.de}-${h.a}` : ''}` });
+        res.redirect(`${base(req)}/agente?aviso=${encodeURIComponent('Horario de llamadas guardado.')}`);
+      } catch (e) { vista(req, res, { error: e.message }); }
+    });
     router.post(`${prefix}/agente/horario`, (req, res) => {
       try {
         const c = embudo.guardarHorario(req.client, req.body || {});
