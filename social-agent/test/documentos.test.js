@@ -73,7 +73,7 @@ test('documento por WhatsApp: se guarda, se sube a Drive, se palomea y mueve de 
   assert.equal(db.getLead(c.id, lead.id).etapa, 'ok');
 });
 
-test('rechaza tipos raros, sin llave o sin la función activa', async () => {
+test('rechaza tipos raros o sin llave', async () => {
   const mal = await fetch(`${base}/api/nv/documentos`, { method: 'POST', headers: { Authorization: 'Bearer llave-nv', 'Content-Type': 'application/x-msdownload', 'X-Telefono': '573001112233', 'X-Nombre': 'virus.exe' }, body: Buffer.from('MZ') });
   assert.equal(mal.status, 400);
   assert.equal((await fetch(`${base}/api/nv/documentos`, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: Buffer.from('x') })).status, 401);
@@ -98,4 +98,22 @@ test('el asesor ve y descarga el documento desde la ficha', async () => {
   assert.equal(r.status, 200);
   assert.equal(await r.text(), '%PDF-1.4 prueba');
   assert.equal((await fetch(`${base}/app/leads/${lead.id}/documentos/${d.id}`, { redirect: 'manual' })).status, 302); // sin sesión, a entrar
+});
+
+test('notas de voz y archivos se guardan aunque la lista de documentos esté apagada, se escuchan y se descargan en el chat', async () => {
+  db.updateClient(c.id, { config: { ...cl().config, documentos: { ...cl().config.documentos, activo: false } } });
+  const r = await fetch(`${base}/api/nv/documentos`, { method: 'POST', headers: { Authorization: 'Bearer llave-nv', 'Content-Type': 'audio/ogg', 'X-Telefono': '573001112233', 'X-Nombre': 'nota-de-voz.ogg' }, body: Buffer.from('OggS') });
+  assert.equal(r.status, 200, await r.clone().text());
+  await new Promise((ok) => setTimeout(ok, 30));
+  const login = await fetch(`${base}/entrar`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base }, body: new URLSearchParams({ email: 'cata@nv.mx', password: 'ClaveCata2030' }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const lead = db.listLeads(c.id)[0];
+  const a = docs.listar(c.id, lead.id).find((x) => x.mime === 'audio/ogg');
+  const html = await (await fetch(`${base}/app/leads/${lead.id}/chat`, { headers: { Cookie: cookie } })).text();
+  assert.match(html, new RegExp(`<audio controls preload="none" src="/app/leads/${lead.id}/documentos/${a.id}"`));
+  const d = await fetch(`${base}/app/leads/${lead.id}/documentos/${a.id}`, { headers: { Cookie: cookie } });
+  assert.match(d.headers.get('content-disposition'), /^inline/);
+  assert.match(html, /⬇ Descargar/);
+  assert.match((await fetch(`${base}/app/leads/${lead.id}/documentos/${a.id}?descargar=1`, { headers: { Cookie: cookie } })).headers.get('content-disposition'), /^attachment/);
+  assert.equal(d.headers.get('content-type'), 'audio/ogg');
 });

@@ -18,7 +18,7 @@ import { googleToken } from './agenda/index.js';
 
 export const hooks = { fetch: (...a) => fetch(...a), token: () => googleToken('https://www.googleapis.com/auth/drive') }; // pruebas
 export const MAX_BYTES = 25 * 1024 * 1024;
-const TIPOS_OK = /^(application\/pdf|image\/(jpeg|png|webp|heic)|video\/(mp4|3gpp|quicktime)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/plain)$/;
+const TIPOS_OK = /^(application\/pdf|image\/(jpeg|png|webp|heic)|video\/(mp4|3gpp|quicktime)|audio\/(ogg|opus|mpeg|mp4|aac|amr|webm|x-m4a)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/plain)$/;
 
 export const ajustes = (client) => ({ activo: false, requeridos: [], drive_carpeta: '', etapa_completos: '', ...(client?.config?.documentos || {}) });
 
@@ -35,7 +35,7 @@ const d = () => {
   return db.getDb();
 };
 const limpio = (s, n = 80) => String(s || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const ext = (mime, nombre) => path.extname(nombre || '') || ({ 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'video/mp4': '.mp4' }[mime] || '');
+const ext = (mime, nombre) => path.extname(nombre || '') || ({ 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'video/mp4': '.mp4', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/aac': '.aac', 'audio/amr': '.amr' }[mime] || '');
 
 export const listar = (clientId, leadId) => d().prepare('SELECT * FROM lead_documentos WHERE client_id = ? AND lead_id = ? ORDER BY id').all(clientId, leadId);
 export const obtener = (clientId, id) => d().prepare('SELECT * FROM lead_documentos WHERE client_id = ? AND id = ?').get(clientId, Number(id));
@@ -47,7 +47,7 @@ export function faltantes(client, leadId) {
 
 /** Guarda un archivo que llegó por WhatsApp. buf: Buffer. */
 export async function guardar(client, { telefono, nombre, mime, buf, caption = '' }) {
-  if (!ajustes(client).activo) throw new Error('Esta marca no tiene activados los documentos.');
+  // Siempre se guardan para verlos (y escuchar las notas de voz) en el chat; "activo" solo prende la lista de documentos que se piden. Con carpeta de Drive, también se copian ahí.
   if (!buf?.length) throw new Error('Archivo vacío.');
   if (buf.length > MAX_BYTES) throw new Error('El archivo pesa más de 25 MB.');
   const m = String(mime || '').split(';')[0].toLowerCase();

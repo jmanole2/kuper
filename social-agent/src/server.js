@@ -1368,7 +1368,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       if (!x || x.lead_id !== Number(req.params.leadId) || !fs.existsSync(x.ruta)) return res.status(404).send('Documento no encontrado');
       seg.auditar(req, 'documento_descargado', `${req.client.nombre}: ${x.nombre}`);
       res.set('Content-Type', x.mime || 'application/octet-stream');
-      res.set('Content-Disposition', `${/^(application\/pdf|image\/)/.test(x.mime || '') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.nombre)}`);
+      res.set('Content-Disposition', `${!req.query.descargar && /^(application\/pdf|image\/|audio\/|video\/)/.test(x.mime || '') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.nombre)}`);
       res.set('X-Content-Type-Options', 'nosniff');
       res.sendFile(x.ruta);
     });

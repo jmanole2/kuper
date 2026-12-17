@@ -649,8 +649,11 @@ const CHAT_CSS = `.chat{display:flex;flex-direction:column;gap:8px;max-width:760
 // Fotos y archivos que mandó el contacto (comprobantes, INE…): se ven dentro del chat, en el lugar de su mensaje "📎 nombre".
 const burbujaDoc = (x, base, pie = '') => {
   const url = `${base}/documentos/${x.id}`;
-  return html`<div class="burb lead">${/^image\//.test(x.mime || '') ? html`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${x.nombre}" loading="lazy" style="display:block;max-width:240px;max-height:320px;border-radius:12px"></a>`
-    : html`<a href="${url}" target="_blank" rel="noopener" style="font-weight:600">📎 ${x.nombre}</a>`}${pie ? html`<div style="margin-top:6px">${pie}</div>` : ''}<time>Lead · ${fmtChat(x.created_at)} · <a href="${url}" download>Descargar</a></time></div>`;
+  const mime = x.mime || '';
+  return html`<div class="burb lead">${/^image\//.test(mime) ? html`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${x.nombre}" loading="lazy" style="display:block;max-width:240px;max-height:320px;border-radius:12px"></a>`
+    : /^audio\//.test(mime) ? html`<div style="font-size:13px;margin-bottom:4px">🎤 Nota de voz</div><audio controls preload="none" src="${url}" style="max-width:260px;display:block"></audio>`
+    : /^video\//.test(mime) ? html`<video controls preload="metadata" src="${url}" style="display:block;max-width:260px;max-height:320px;border-radius:12px"></video>`
+    : html`<a href="${url}" target="_blank" rel="noopener" style="font-weight:600">📎 ${x.nombre}</a>`}${pie ? html`<div style="margin-top:6px">${pie}</div>` : ''}<div style="margin-top:6px"><a href="${url}?descargar=1" download="${x.nombre}" class="btn-warn" style="display:inline-block;padding:4px 10px;font-size:12px;border-radius:999px;text-decoration:none">⬇ Descargar</a></div><time>Lead · ${fmtChat(x.created_at)}</time></div>`;
 };
 export const chatBurbujas = (mensajes, { docs = [], base = '' } = {}) => {
   const libres = base ? [...docs] : [];
@@ -709,7 +712,7 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
   ${puedeResponder && base ? html`<form class="resp" id="responder" method="post" action="${base}/responder" enctype="multipart/form-data" style="scroll-margin-top:120px">
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${[['sugerir', '✨ Sugerir respuesta'], ['resumir', 'Resumir conversación'], ['traducir', 'Traducir']].map(([k, t]) => html`<button type="button" class="btn-warn" data-ia="${k}" style="padding:6px 12px;font-size:13px">${t}</button>`)}</div>
     ${rapidas.length ? html`<select id="rapidas" style="width:auto;max-width:100%;margin-bottom:6px"><option value="">⚡ Respuestas rápidas…</option>${rapidas.map((r, i) => html`<option value="${i}">${r.titulo}</option>`)}</select>` : ''}
-    <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… (al enviar, el agente se pausa en esta conversación)">${borrador}</textarea>
+    <textarea name="texto" id="resp-texto" maxlength="4000" placeholder="Escribe tu respuesta… Enter envía · Shift+Enter hace un salto de línea (al enviar, el agente se pausa en esta conversación)">${borrador}</textarea>
     ${esCorreoLead ? '' : html`<label class="small muted" style="display:flex;gap:8px;align-items:center;margin:6px 0">📎 Adjuntar PDF, imagen o documento (máx. 16 MB)
       <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx" style="max-width:260px"></label>`}
     <p class="row"><button class="btn-accent">${esCorreoLead ? 'Enviar por correo' : red ? `Enviar por ${red[0]}` : 'Enviar por WhatsApp'}</button><span class="muted small">${lead.origen === 'correo' ? 'Sale desde el correo de tu marca, en el mismo hilo.' : red ? red[1] : 'Sale desde el número del agente.'} ${humano ? 'Cuando termines, toca "Devolver al agente".' : ''}</span></p></form>
@@ -722,6 +725,9 @@ Hola {nombre}, gracias por escribir a INHOUSE 🏡 ¿En qué te ayudo?
 Datos para transferencia
 Te paso los datos para tu pago: …">${rapidas.map((r) => `${r.titulo}\n${r.texto}`).join('\n---\n')}</textarea>
       <p><button class="btn-warn">Guardar respuestas rápidas</button></p></form></details>
+  ${raw(`<script>(()=>{const f=document.getElementById('responder'),t=document.getElementById('resp-texto');if(!f||!t)return;let ya=false;
+  t.addEventListener('keydown',(e)=>{if(e.key!=='Enter'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.keyCode===229)return;if(matchMedia('(pointer:coarse)').matches)return;e.preventDefault();const a=f.querySelector('input[type=file]');if(!t.value.trim()&&!(a&&a.files.length))return;f.requestSubmit();});
+  f.addEventListener('submit',(e)=>{if(ya){e.preventDefault();return;}ya=true;const b=f.querySelector('button.btn-accent');if(b){b.disabled=true;b.textContent='Enviando…';}});})();</script>`)}
   ${raw(`<script>(()=>{const s=document.getElementById('rapidas');if(!s)return;const R=${JSON.stringify(rapidas.map((r) => r.texto)).replace(/</g, '\\u003c')},N=${JSON.stringify(primerNombre || '').replace(/</g, '\\u003c')},ta=document.getElementById('resp-texto');
   s.addEventListener('change',()=>{const t=R[+s.value];if(t==null||s.value==='')return;ta.value=t.replace(/\\{nombre\\}/g,N||'').replace(/ ,/g,',');ta.focus();s.value='';});})();</script>`)}
   ${raw(`<script>(()=>{const B=${JSON.stringify(base)},caja=document.getElementById('ia-caja'),ta=document.getElementById('resp-texto');
