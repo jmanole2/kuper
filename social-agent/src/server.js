@@ -665,7 +665,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   rutasAjenas(appR, '', () => '/app/leads');
   appR.get('/leads', (req, res) => {
     const q = (k, n = 80) => String(req.query[k] || '').slice(0, n);
-    const filtros = { estado: q('ver', 20), est: q('est', 20), desde: q('desde', 10), hasta: q('hasta', 10), etapa: q('etapa', 120), t: q('t') };
+    const filtros = { estado: q('ver', 20), est: q('est', 20), desde: q('desde', 10), hasta: q('hasta', 10), etapa: q('etapa', 120), t: q('t'), yo: req.sesion?.user?.id || null };
     res.send(V.appLeadsPage(req.client, db.listLeads(req.client.id, { ajenas: req.query.ajenas === '1' }), db.leadMessageCounts(req.client.id), appPosts(req.client), String(req.query.campana || ''),
       { verAjenas: req.query.ajenas === '1', aviso: String(req.query.aviso || '').slice(0, 200), filtros, ultimos: db.ultimosMensajes(req.client.id), enChats: filtros.t ? db.buscarEnChats(req.client.id, filtros.t) : null }));
   });
@@ -1471,6 +1471,16 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       db.updateClient(req.client.id, { config: { ...req.client.config, respuestas_rapidas: lista } });
       db.logEvent({ clientId: req.client.id, tipo: 'respuestas_rapidas', detalle: `${req.sesion?.user?.nombre || 'Kuper'}: ${lista.length} respuestas` });
       res.redirect(`${base(req)}/leads/${lead.id}/chat`);
+    });
+    // "Marcar como contestado": la conversación ya terminó; deja de salir como no contestada hasta que el contacto vuelva a escribir.
+    router.post(`${prefix}/leads/:leadId/contestado`, (req, res) => {
+      const lead = leadDe(req, res); if (!lead) return;
+      db.marcarContestado(req.client.id, lead.id);
+      db.logEvent({ clientId: req.client.id, tipo: 'lead_contestado', detalle: `${req.sesion?.user?.nombre || 'Kuper'}: ${lead.nombre || lead.telefono || lead.usuario || lead.id}` });
+      // De la lista se regresa a la misma vista (con sus filtros); del chat, al chat.
+      let atras = null;
+      try { const u = new URL(String(req.get('referer') || ''), 'http://x'); if (/\/leads$/.test(u.pathname)) atras = u.pathname + u.search; } catch { /* sin referer */ }
+      res.redirect(req.body?.volver === 'lista' ? (atras || `${base(req)}/leads`) : `${base(req)}/leads/${lead.id}/chat`);
     });
     router.post(`${prefix}/leads/:leadId/control`, async (req, res) => {
       const lead = leadDe(req, res); if (!lead) return;

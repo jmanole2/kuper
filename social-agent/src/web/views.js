@@ -179,7 +179,7 @@ const sideApp = (on, client) => (client?._caja ? [
   { href: '/salir', icon: 'out', label: 'Salir', bottom: true },
 ]);
 const kpis = (items) => html`<div class="kpis">${items.map(([n, label, color, hot, href, on]) => (href
-  ? html`<a class="kpi${hot ? ' hot' : ''}" href="${href}" style="text-decoration:none;color:inherit;${on ? 'outline:2px solid var(--accent);' : ''}" title="${on ? 'Quitar filtro' : `Ver solo: ${label}`}"><b>${n}</b><small><i style="background:${color}"></i>${label}</small></a>`
+  ? html`<a class="kpi${hot ? ' hot' : ''}" href="${href}" style="text-decoration:none;color:#1d1b18;${on ? 'outline:2px solid var(--accent);' : ''}" title="${on ? 'Quitar filtro' : `Ver solo: ${label}`}"><b>${n}</b><small><i style="background:${color}"></i>${label}</small></a>`
   : html`<div class="kpi${hot ? ' hot' : ''}"><b>${n}</b><small><i style="background:${color}"></i>${label}</small></div>`))}</div>`;
 const PCOL = { instagram: '#e1306c', facebook: '#4f7cff', linkedin: '#3d8bd9', tiktok: '#f2f4f8' };
 
@@ -308,6 +308,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   const noContestado = (l) => ultimos[l.id]?.rol === 'lead';
   if (filtros) {
     if (fl.estado === 'no_contestados') leads = leads.filter(noContestado);
+    if (fl.estado === 'mios') leads = leads.filter((l) => fl.yo && l.asignado_id === fl.yo);
     if (/^\d{4}-\d\d-\d\d$/.test(fl.desde || '')) leads = leads.filter((l) => dia(l.created_at) >= fl.desde);
     if (/^\d{4}-\d\d-\d\d$/.test(fl.hasta || '')) leads = leads.filter((l) => dia(l.created_at) <= fl.hasta);
     if (fl.etapa) leads = leads.filter((l) => `${embudoDe(client, l).id}/${etapaDe(client, l).id}` === fl.etapa);
@@ -315,13 +316,16 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   }
   const filtrosUI = filtros ? html`<form method="get" action="${urlLeads}" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;padding:12px 14px">
     ${campanaSel ? html`<input type="hidden" name="campana" value="${campanaSel}">` : ''}${LEAD_ESTADOS[fl.est] ? html`<input type="hidden" name="est" value="${fl.est}">` : ''}
-    <label class="small muted" style="margin:0">Mostrar<select name="ver" style="width:auto"><option value="">Todos</option><option value="no_contestados" ${raw(fl.estado === 'no_contestados' ? 'selected' : '')}>No contestados</option></select></label>
+    <div class="pills" style="width:100%;margin:0">${[['', 'Todos'], ...(fl.yo ? [['mios', 'Míos']] : []), ['no_contestados', 'No leídos']].map(([v, t]) => {
+      const q = new URLSearchParams(Object.entries({ ...fl, yo: '', estado: '', ver: v, campana: campanaSel }).filter(([k, x]) => x && k !== 'yo' && k !== 'estado'));
+      return html`<a class="${(fl.estado || '') === v ? 'on' : ''}" href="${urlLeads}${q.toString() ? `?${q}` : ''}">${t}</a>`; })}</div>
+    <input type="hidden" name="ver" value="${fl.estado || ''}">
     <label class="small muted" style="margin:0">Llegó desde<input type="date" name="desde" value="${fl.desde || ''}" style="width:auto"></label>
     <label class="small muted" style="margin:0">Hasta<input type="date" name="hasta" value="${fl.hasta || ''}" style="width:auto"></label>
     <label class="small muted" style="margin:0">Etapa<select name="etapa" style="width:auto"><option value="">Todas</option>${embudosDe(client).map((emb) => html`<optgroup label="${emb.nombre}">${emb.etapas.map((x) => html`<option value="${emb.id}/${x.id}" ${raw(fl.etapa === `${emb.id}/${x.id}` ? 'selected' : '')}>${x.nombre}</option>`)}</optgroup>`)}</select></label>
     <label class="small muted" style="margin:0;flex:1;min-width:200px">Buscar en conversaciones (palabra exacta)<input name="t" value="${fl.t || ''}" placeholder="ej. factura, Polanco, cotización"></label>
-    <button class="btn-accent">Filtrar</button>${Object.values(fl).some(Boolean) ? html`<a class="btn btn-ghost" href="${urlLeads}">Limpiar</a>` : ''}
-    <span class="muted small" style="width:100%">${leads.length.toLocaleString('es-MX')} contactos${fl.estado === 'no_contestados' ? ' sin contestar' : ''}</span></form>` : '';
+    <button class="btn-accent">Filtrar</button>${Object.entries(fl).some(([k, v]) => k !== 'yo' && v) ? html`<a class="btn btn-ghost" href="${urlLeads}">Limpiar</a>` : ''}
+    <span class="muted small" style="width:100%">${leads.length.toLocaleString('es-MX')} contactos${fl.estado === 'no_contestados' ? ' sin contestar' : fl.estado === 'mios' ? ' asignados a ti' : ''}</span></form>` : '';
   // Campañas de Meta de las que llegaron los leads (con cuántos cada una), para filtrar y descargar.
   const conteo = {};
   for (const l of leads) { const c = etiquetaCampana(l); conteo[c] = (conteo[c] || 0) + 1; }
@@ -346,7 +350,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
       <td><span class="badge" style="color:${ORIGEN_COL[l.origen] || '#93b4ff'}">${ORIGEN_TXT[l.origen] || l.origen}</span></td>
       <td class="small">${etiquetaCampana(l) === 'Orgánico' ? html`<span class="muted">Orgánico</span>` : html`<b>${etiquetaCampana(l)}</b>${l.campana && l.anuncio ? html`<div class="muted">${l.conjunto ? `${l.conjunto} · ` : ''}${l.anuncio}</div>` : ''}`}</td>
       <td class="small">${l.nota || ''}</td><td class="small">${l.cita_inicio ? fmtDate(l.cita_inicio) : '—'}</td><td class="small muted">${fmtDate(l.updated_at.replace(' ', 'T') + 'Z')}</td>
-      <td>${filtros ? (() => { const e = etapaDe(client, l); return html`<span class="badge" style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${noContestado(l) ? html`<div class="small" style="color:#f87171;margin-top:4px">No contestado</div>` : ''}`; })() : html`<form method="post" action="${base}/leads/${l.id}"><select name="estado" onchange="this.form.submit()" style="padding:6px 10px;width:auto">${Object.entries(LEAD_ESTADOS).map(([k, lab]) => html`<option value="${k}" ${raw(k === l.estado ? 'selected' : '')}>${lab}</option>`)}</select></form>`}</td></tr>`)}
+      <td>${filtros ? (() => { const e = etapaDe(client, l); return html`<span class="badge" style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${noContestado(l) ? html`<div class="small" style="color:#f87171;margin-top:4px">No contestado</div><form method="post" action="${base}/leads/${l.id}/contestado" style="margin-top:4px"><input type="hidden" name="volver" value="lista"><button class="btn-ghost" style="padding:3px 9px;font-size:12px" title="La conversación ya terminó: deja de salir como no contestada hasta que vuelva a escribir">✓ Contestado</button></form>` : ''}`; })() : html`<form method="post" action="${base}/leads/${l.id}"><select name="estado" onchange="this.form.submit()" style="padding:6px 10px;width:auto">${Object.entries(LEAD_ESTADOS).map(([k, lab]) => html`<option value="${k}" ${raw(k === l.estado ? 'selected' : '')}>${lab}</option>`)}</select></form>`}</td></tr>`)}
   </table></div>` : html`<div class="card muted">Todavía no hay leads. Llegan solos cuando alguien comenta la palabra clave en Instagram, le escribe al agente de WhatsApp o habla con el agente de llamadas.</div>`}`;
 }
 
@@ -680,6 +684,10 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
     <span class="badge" style="color:${humano ? '#93b4ff' : '#c9f53a'}">${humano ? 'Tú tienes el control' : 'Responde el agente'}</span>
     ${estado && estado.ventana_abierta === false ? html`<span class="badge" style="color:#fbbf24">Ventana de 24 h cerrada</span>` : ''}
     <form method="post" action="${base}/control" class="inline"><input type="hidden" name="humano" value="${humano ? '0' : '1'}"><button class="${humano ? 'btn-accent' : 'btn-warn'}">${humano ? 'Devolver al agente' : 'Tomar control'}</button></form>
+  </div>` : ''}
+  ${base && mensajes.length && mensajes.at(-1).rol === 'lead' && !(lead.contestado_msg_id && mensajes.at(-1).id <= lead.contestado_msg_id) ? html`<div class="ctl">
+    <span class="badge" style="color:#f87171">No contestado</span>
+    <form method="post" action="${base}/contestado" class="inline"><button class="btn-ghost" title="La conversación ya terminó: deja de salir como no contestada hasta que el contacto vuelva a escribir">✓ Marcar como contestado</button></form>
   </div>` : ''}
   <div class="card chat" id="chat">${raw(chatBurbujas(mensajes, { docs, base: base || '' }))}</div>
   ${puedeResponder && base && tel && estado && estado.ventana_abierta === false ? html`<div class="card" id="ventana-cerrada" style="max-width:760px;margin:10px 0;border-color:#fbbf24">

@@ -212,6 +212,7 @@ export function openDb(file = path.join(config.dataDir, 'agente.db')) {
   // Celulares de México: WhatsApp los manda como 521 + 10 dígitos; se guardan como +52 + 10 para no duplicar leads.
   db.exec("UPDATE leads SET telefono = '+52' || substr(telefono, 5) WHERE telefono LIKE '+521%' AND length(telefono) = 14");
   ensure('users', 'permiso', 'TEXT'); // 'caja': solo canjea cupones
+  ensure('leads', 'contestado_msg_id', 'INTEGER'); // "Marcar como contestado": mensajes hasta este id ya no cuentan como sin contestar
   ensure('leads', 'ajena', 'INTEGER NOT NULL DEFAULT 0'); // llegó de una campaña que no es de la marca: fuera de listas y reportes
   ensure('leads', 'control', "TEXT NOT NULL DEFAULT 'bot'"); // 'bot' | 'humano' (alguien tomó la conversación)
   ensure('lead_mensajes', 'autor', 'TEXT'); // quién respondió a mano desde el panel
@@ -503,8 +504,18 @@ export function addLeadMessage(clientId, ident, { rol, texto, autor = null }) {
 export const leadMessages = (leadId, limit = 400) => getDb()
   .prepare('SELECT * FROM (SELECT * FROM lead_mensajes WHERE lead_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id').all(leadId, limit);
 /** Último mensaje de cada lead del cliente: { lead_id: { rol, texto, created_at } } (para el embudo). */
-export const ultimosMensajes = (clientId) => Object.fromEntries(getDb().prepare(`SELECT m.lead_id, m.rol, substr(m.texto, 1, 160) texto, m.created_at FROM lead_mensajes m
-  JOIN (SELECT lead_id, MAX(m2.id) mid FROM lead_mensajes m2 JOIN leads l ON l.id = m2.lead_id WHERE l.client_id = ? GROUP BY lead_id) u ON u.mid = m.id`).all(clientId).map((r) => [r.lead_id, r]));
+// Si el equipo marcó la conversación como contestada, su último mensaje cuenta como atendido (rol 'contestado').
+export const ultimosMensajes = (clientId) => Object.fromEntries(getDb().prepare(`SELECT m.id, m.lead_id, m.rol, substr(m.texto, 1, 160) texto, m.created_at, l.contestado_msg_id FROM lead_mensajes m
+  JOIN leads l ON l.id = m.lead_id
+  JOIN (SELECT lead_id, MAX(m2.id) mid FROM lead_mensajes m2 JOIN leads l ON l.id = m2.lead_id WHERE l.client_id = ? GROUP BY lead_id) u ON u.mid = m.id`).all(clientId)
+  .map(({ contestado_msg_id: c, ...r }) => [r.lead_id, r.rol === 'lead' && c && r.id <= c ? { ...r, rol: 'contestado' } : r]));
+/** "Marcar como contestado": la conversación deja de salir como sin contestar hasta que el contacto vuelva a escribir. */
+export function marcarContestado(clientId, leadId) {
+  const d = getDb();
+  const r = d.prepare(`UPDATE leads SET contestado_msg_id = (SELECT MAX(id) FROM lead_mensajes WHERE lead_id = leads.id),
+    nota = CASE WHEN nota LIKE '⚠%' THEN '' ELSE nota END WHERE id = ? AND client_id = ?`).run(leadId, clientId);
+  return r.changes > 0;
+}
 /** Leads cuya conversación contiene la palabra o frase exacta (sin importar mayúsculas). Devuelve un Set de ids. */
 export function buscarEnChats(clientId, frase) {
   const f = String(frase || '').trim().replace(/^"(.*)"$/, '$1').trim();

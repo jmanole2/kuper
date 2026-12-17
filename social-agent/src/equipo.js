@@ -96,7 +96,7 @@ export function rendimiento(client, { dias = 30, ahora = hooks.ahora() } = {}) {
 export function esperandoAhora(client, ahora = hooks.ahora()) {
   const sla = ajustes(client).sla_min;
   return d().prepare(`SELECT l.*, m.created_at AS espera_desde FROM leads l JOIN lead_mensajes m ON m.id = (SELECT MAX(id) FROM lead_mensajes WHERE lead_id = l.id)
-    WHERE l.client_id = ? AND l.control = 'humano' AND m.rol = 'lead' AND datetime(m.created_at) <= datetime(?) AND datetime(m.created_at) >= datetime(?)`)
+    WHERE l.client_id = ? AND l.control = 'humano' AND m.rol = 'lead' AND m.id > COALESCE(l.contestado_msg_id, 0) AND datetime(m.created_at) <= datetime(?) AND datetime(m.created_at) >= datetime(?)`)
     .all(client.id, iso(ahora.getTime() - sla * 60000), iso(ahora.getTime() - 3 * 86400000));
 }
 /** Avisa por correo (al asesor y al correo de avisos) de cada conversación que pasó el tiempo meta, una vez por espera. */
