@@ -37,3 +37,13 @@ test('los botones salen en la conversación', () => {
   const h = V.leadChatPage(db.getClient(c.id), l, db.leadMessages(l.id), { base: '/app/leads/1', puedeResponder: true });
   assert.match(h, /Sugerir respuesta/); assert.match(h, /Resumir conversación/); assert.match(h, /Enviar por WhatsApp/);
 });
+test('si la IA no contesta, se corta a tiempo y pide poco razonamiento', async () => {
+  const antes = P.hooks.ia, lim = P.hooks.limiteMs;
+  let pedido; P.hooks.ia = (o) => { pedido = o; return new Promise(() => {}); }; P.hooks.limiteMs = 30;
+  try { await assert.rejects(P.ayudar(db.getClient(c.id), l, 'sugerir'), /tardó demasiado/); assert.equal(pedido.effort, 'low'); }
+  finally { P.hooks.ia = antes; P.hooks.limiteMs = lim; }
+});
+test('emojis para la respuesta', () => {
+  const h = V.leadChatPage(db.getClient(c.id), l, db.leadMessages(l.id), { base: '/app/leads/1', puedeResponder: true });
+  assert.match(h, /id="emo-btn"/); assert.match(h, /class="emo"[^>]*>👍</);
+});
