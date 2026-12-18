@@ -98,6 +98,23 @@ export async function seguimientoTransferencia({ call, destino, panelUrl, seguim
   return { whatsapp };
 }
 
+const MAX_GRABACION = 80 * 1024 * 1024;
+/** Baja la grabación de Retell (recording_url) y la sube al panel: POST /api/:slug/llamadas/:call_id/grabacion. */
+export async function subirGrabacion({ call, destino, panelUrl }) {
+  const url = String(call.recording_url || '');
+  if (!/^https:\/\//.test(url)) return false;
+  const a = await hooks.fetch(url, { signal: AbortSignal.timeout(120000) });
+  if (!a.ok) throw new Error(`descarga ${a.status}`);
+  const buf = Buffer.from(await a.arrayBuffer());
+  if (!buf.length || buf.length > MAX_GRABACION) throw new Error(`tamaño ${buf.length}`);
+  const tipo = (String(a.headers.get('content-type') || '').split(';')[0].trim().toLowerCase().match(/^audio\/[\w.+-]+$/) || [])[0]
+    || (/\.mp3(\?|$)/i.test(url) ? 'audio/mpeg' : 'audio/wav');
+  const r = await hooks.fetch(`${panelUrl}/api/${encodeURIComponent(destino.slug)}/llamadas/${encodeURIComponent(call.call_id)}/grabacion`, {
+    method: 'POST', headers: { Authorization: `Bearer ${destino.key}`, 'Content-Type': tipo }, body: buf });
+  if (!r.ok) throw new Error(`panel ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return true;
+}
+
 const conEtiqueta = (datos, etiqueta) => (etiqueta ? { ...datos, nombre: datos.nombre ? `${datos.nombre} (demo ${etiqueta})` : `Demo ${etiqueta}`, resumen: `[Demo ${etiqueta}] ${datos.resumen || ''}`.trim() } : datos);
 
 export function crearSincronizador({ key, agenteId, ventasId = null, demosIds = null, panel, archivo, log = console, principal = null }) {
@@ -155,6 +172,11 @@ export function crearSincronizador({ key, agenteId, ventasId = null, demosIds = 
         if (r.status === 404 && prospecto) { log.error(`[panel] prospecto ${prospecto} ya no existe`); enviadas.add(resumen.call_id); guardar(); continue; }
         if (!r.ok) throw new Error(`panel ${r.status}: ${(await r.text()).slice(0, 200)}`);
         enviadas.add(resumen.call_id); enviadasAhora += 1; guardar();
+        // Grabación: se baja de Retell y se sube al panel para escucharla ahí (si falla, la llamada ya quedó registrada).
+        if (!prospecto && call.recording_url) {
+          try { await subirGrabacion({ call, destino, panelUrl: panel.url }); }
+          catch (e) { log.error(`[panel] grabación ${call.call_id}: ${e.message}`); }
+        }
         // Pidió hablar con alguien y nadie tomó la transferencia: aviso al equipo (y WhatsApp si la demo lo pide).
         if (!prospecto && !avisadas.has(call.call_id) && transferenciaFallida(call)) {
           const seg = segDe.get(call.agent_id || resumen.agent_id) || null;

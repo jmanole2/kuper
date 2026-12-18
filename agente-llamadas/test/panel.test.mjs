@@ -80,3 +80,36 @@ test('las llamadas de una demo de prospecto llegan al panel marcadas', async () 
   assert.equal(cuerpo.nombre, 'Laura (demo Inhouse Work)');
   assert.match(cuerpo.resumen, /^\[Demo Inhouse Work\] Quiere un agente/);
 });
+
+test('sube la grabación al panel después de registrar la llamada', async () => {
+  const pedidos = [];
+  const conGrab = { ...web, call_id: 'g1', recording_url: 'https://dxc.cloudfront.net/g1/recording.wav' };
+  hooks.fetch = async (url, opt = {}) => {
+    pedidos.push({ url, opt });
+    const j = (x) => ({ ok: true, status: 200, json: async () => x, text: async () => '' });
+    if (url.endsWith('/v3/list-calls')) return j({ items: [conGrab], has_more: false });
+    if (url.includes('/v2/get-call/')) return j(conGrab);
+    if (url === conGrab.recording_url) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'audio/wav' }), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    return j({ ok: true });
+  };
+  const archivo = join(mkdtempSync(join(tmpdir(), 'll-')), 'datos', 'enviadas.json');
+  const errores = [];
+  const s = crearSincronizador({ key: 'rk', agenteId: async () => 'ag1', panel: { url: 'https://p.mx', slug: 'kuper', key: 'pk' }, archivo, log: { error: (m) => errores.push(m) } });
+  assert.deepEqual(await s.sincronizar(ahora), { enviadas: 1 });
+  const sube = pedidos.find((p) => p.url === 'https://p.mx/api/kuper/llamadas/g1/grabacion');
+  assert.ok(sube, 'sube la grabación');
+  assert.equal(sube.opt.headers['Content-Type'], 'audio/wav');
+  assert.equal(sube.opt.headers.Authorization, 'Bearer pk');
+  assert.equal(sube.opt.body.length, 3);
+  assert.ok(pedidos.findIndex((p) => p.url.endsWith('/api/kuper/llamadas')) < pedidos.indexOf(sube), 'primero la llamada, luego el audio');
+  // Si la descarga falla, la llamada igual queda enviada y solo se anota el error.
+  hooks.fetch = async (url) => {
+    const j = (x) => ({ ok: true, status: 200, json: async () => x, text: async () => '' });
+    if (url.endsWith('/v3/list-calls')) return j({ items: [{ ...conGrab, call_id: 'g2' }], has_more: false });
+    if (url.includes('/v2/get-call/')) return j({ ...conGrab, call_id: 'g2' });
+    if (url === conGrab.recording_url) return { ok: false, status: 403 };
+    return j({ ok: true });
+  };
+  assert.deepEqual(await s.sincronizar(ahora), { enviadas: 1 });
+  assert.match(errores.join(' '), /grabación g2: descarga 403/);
+});
