@@ -84,6 +84,7 @@ function simulado({ contactos = {}, llamadas = [], fallarRetell = false } = {}) 
     }
     const c = /^\/crm\/v3\/objects\/contacts\/(\w+)$/.exec(u.pathname);
     if (c && op.method === 'PATCH') { Object.assign(contactos[c[1]].properties, cuerpo.properties); return ok(contactos[c[1]]); }
+    if (c && op.method === 'DELETE') { delete contactos[c[1]]; return ok(null, 204); }
     if (c) return contactos[c[1]] ? ok(contactos[c[1]]) : ok({ message: 'no' }, 404);
     if (u.pathname === '/crm/v3/objects/contacts' && op.method === 'POST') { const id = String(900 + Object.keys(contactos).length); contactos[id] = { id, properties: { ...cuerpo.properties } }; return ok(contactos[id], 201); }
     if (u.pathname === '/crm/v3/objects/notes') return ok({ id: 'nota_1' }, 201);
@@ -177,4 +178,50 @@ test('nunca llama a clientas (excluir)', async () => {
   const contactos = { 101: { id: '101', properties: { firstname: 'Ana', phone: '5512345678', lifecyclestage: 'customer', createdate: String(MEDIODIA - 3600e3) } } };
   simulado({ contactos });
   assert.deepEqual(await nuevoModulo().turno(MEDIODIA), { motivo: 'sin_leads' });
+});
+
+test('Capitelle: Ana Sofi, de tú, sin aviso de grabación y con el motivo del seguimiento', () => {
+  const v = variablesSalientes({ properties: { firstname: 'Laura' } }, cfgH);
+  assert.equal(v.saludo, 'Hola, ¿hablo con Laura? Soy Ana Sofi, asistente virtual de Capitelle Finance.');
+  assert.doesNotMatch(v.saludo, /grabada/);
+  assert.match(v.motivo_llamada, /objetivos financieros para el próximo año/);
+  assert.ok(camposAnalisisHubspot(demo).some((c) => c.name === 'objetivos_proximo_anio'));
+  assert.ok(camposAnalisisHubspot(demo).find((c) => c.name === 'resultado').choices.includes('basura'));
+});
+
+const llamadaBasura = (id) => ({ call_id: id, call_status: 'ended', direction: 'outbound', disconnection_reason: 'agent_hangup', start_timestamp: MEDIODIA - 600e3,
+  metadata: { origen: 'hubspot', hubspot_id: '201', intento: '1' }, transcript_object: [{ role: 'user', content: 'Yo nunca me registré, esto es una broma' }],
+  call_analysis: { call_summary: 'Dice que nunca se registró.', custom_analysis_data: { resultado: 'basura', nivel_interes: 'bajo' } } });
+
+test('lead basura: se etiqueta, pasa a no calificado y no crea tarea', async () => {
+  const contactos = { 201: { id: '201', properties: { firstname: 'X', phone: '5511112222', kuper_estado_llamada: 'llamando', kuper_intentos: '1' } } };
+  const pedidos = simulado({ contactos, llamadas: [llamadaBasura('call_b1')] });
+  await nuevoModulo().sincronizar(MEDIODIA);
+  const p = contactos[201].properties;
+  assert.equal(p.kuper_resultado_llamada, 'basura');
+  assert.equal(p.kuper_lead_basura, 'true');
+  assert.equal(p.kuper_estado_llamada, 'terminado');
+  assert.equal(p.hs_lead_status, 'UNQUALIFIED');
+  assert.ok(pedidos.some((x) => x.url.endsWith('/notes')), 'deja la nota');
+  assert.ok(!pedidos.some((x) => x.url.endsWith('/tasks')), 'sin tarea para la asesora');
+  assert.ok(!pedidos.some((x) => x.metodo === 'DELETE'), 'por defecto no borra');
+});
+
+test('lead basura con "borrar": se archiva el contacto', async () => {
+  const contactos = { 201: { id: '201', properties: { phone: '5511112222', kuper_estado_llamada: 'llamando', kuper_intentos: '1' } } };
+  const pedidos = simulado({ contactos, llamadas: [llamadaBasura('call_b2')] });
+  await nuevoModulo({ basura: { accion: 'borrar' } }).sincronizar(MEDIODIA);
+  assert.ok(pedidos.some((x) => x.metodo === 'DELETE' && x.url.endsWith('/crm/v3/objects/contacts/201')));
+  assert.equal(contactos[201], undefined);
+});
+
+test('lo que averigua la asistente va a sus propias propiedades (columnas en HubSpot)', async () => {
+  const contactos = { 101: { id: '101', properties: { firstname: 'Ana', phone: '5512345678', kuper_estado_llamada: 'llamando', kuper_intentos: '1' } } };
+  const llamada = { call_id: 'call_o', call_status: 'ended', direction: 'outbound', disconnection_reason: 'agent_hangup', start_timestamp: MEDIODIA - 600e3,
+    metadata: { origen: 'hubspot', hubspot_id: '101', intento: '1' }, transcript_object: [{ role: 'user', content: 'Quiero ahorrar' }],
+    call_analysis: { call_summary: 'Quiere ahorrar.', custom_analysis_data: { resultado: 'interesado', objetivos_proximo_anio: 'Juntar un fondo de emergencia', obstaculo: 'Miedo' } } };
+  simulado({ contactos, llamadas: [llamada] });
+  await nuevoModulo().sincronizar(MEDIODIA);
+  assert.equal(contactos[101].properties.kuper_objetivos_proximo_anio, 'Juntar un fondo de emergencia');
+  assert.equal(contactos[101].properties.kuper_obstaculo, 'Miedo');
 });

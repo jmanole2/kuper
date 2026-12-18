@@ -37,9 +37,9 @@ export const variableDesde = (clave) => `RETELL_FROM_${mayus(clave)}`;
 export const variablePrueba = (clave) => `HUBSPOT_PRUEBA_${mayus(clave)}`;
 
 // ------------------------------------------------------------------ resultados y propiedades
-export const RESULTADOS = ['interesado', 'cita', 'volver_a_llamar', 'no_interesa', 'no_llamar', 'pidio_humano', 'numero_equivocado', 'no_contesto', 'buzon', 'revisar'];
+export const RESULTADOS = ['interesado', 'cita', 'volver_a_llamar', 'no_interesa', 'no_llamar', 'pidio_humano', 'numero_equivocado', 'basura', 'no_contesto', 'buzon', 'revisar'];
 const ETIQUETA_RESULTADO = { interesado: 'Interesada', cita: 'Agendó', volver_a_llamar: 'Pidió que le llamen después', no_interesa: 'No le interesa', no_llamar: 'Pidió no ser contactada',
-  pidio_humano: 'Pidió hablar con una persona', numero_equivocado: 'Número equivocado', no_contesto: 'No contestó', buzon: 'Buzón de voz', revisar: 'Revisar (sin clasificar)' };
+  pidio_humano: 'Pidió hablar con una persona', numero_equivocado: 'Número equivocado', basura: 'Lead basura', no_contesto: 'No contestó', buzon: 'Buzón de voz', revisar: 'Revisar (sin clasificar)' };
 export const ESTADOS = ['pendiente', 'llamando', 'reintentar', 'terminado', 'sin_contacto', 'no_llamar', 'telefono_invalido'];
 
 const opciones = (xs, etiquetas = {}) => xs.map((v, i) => ({ label: etiquetas[v] || v, value: v, displayOrder: i }));
@@ -53,6 +53,7 @@ export const PROPIEDADES_KUPER = [
   { name: 'kuper_resultado_llamada', label: 'Agente · resultado', type: 'enumeration', fieldType: 'select', options: opciones(RESULTADOS, ETIQUETA_RESULTADO) },
   { name: 'kuper_resumen_llamada', label: 'Agente · resumen de la última llamada', type: 'string', fieldType: 'textarea' },
   { name: 'kuper_nivel_interes', label: 'Agente · nivel de interés', type: 'enumeration', fieldType: 'select', options: opciones(['alto', 'medio', 'bajo'], { alto: 'Alto', medio: 'Medio', bajo: 'Bajo' }) },
+  { name: 'kuper_lead_basura', label: 'Agente · lead basura', type: 'bool', fieldType: 'booleancheckbox', options: [{ label: 'Sí', value: 'true', displayOrder: 0 }, { label: 'No', value: 'false', displayOrder: 1 }] },
   { name: 'kuper_no_llamar', label: 'Agente · no llamar', type: 'bool', fieldType: 'booleancheckbox', options: [{ label: 'Sí', value: 'true', displayOrder: 0 }, { label: 'No', value: 'false', displayOrder: 1 }] },
 ];
 const GRUPO = { name: 'kuper_agente', label: 'Agente de llamadas (Kuper)' };
@@ -83,6 +84,10 @@ export function configHubspot(demo = {}) {
     saludo_saliente: [h.saludo_saliente || `Hola, ¿hablo con {nombre}? Le habla ${demo.asistente}, asistente virtual de ${demo.negocio}.`, avisoGrabacion(demo)].filter(Boolean).join(' '),
     motivo_saliente: h.motivo_saliente || `dejó sus datos a ${demo.negocio} y le llamamos para darle seguimiento`,
     crear_contactos: h.crear_contactos !== false,
+    // Leads basura (datos falsos, broma, spam, vendedores…): "etiquetar" (Agente · lead basura = Sí) o "borrar"
+    // (se archiva el contacto en HubSpot; se puede restaurar 90 días). Por defecto solo se etiquetan.
+    basura: { accion: h.basura?.accion === 'borrar' ? 'borrar' : 'etiquetar',
+      resultados: Array.isArray(h.basura?.resultados) && h.basura.resultados.length ? h.basura.resultados.filter((x) => RESULTADOS.includes(x)) : ['basura'] },
     etapas: h.etapas && typeof h.etapas === 'object' ? h.etapas : {},
     tarea: { resultados: Array.isArray(h.tarea?.resultados) ? h.tarea.resultados : ['interesado', 'cita', 'pidio_humano', 'volver_a_llamar', 'revisar'],
       propietario: h.tarea?.propietario ? String(h.tarea.propietario) : '', horas: Number(h.tarea?.horas) > 0 ? Number(h.tarea.horas) : 2,
@@ -181,6 +186,7 @@ export function clienteHubspot(token, { log = console } = {}) {
     contacto: (id, propiedades) => pedir('GET', `/crm/v3/objects/contacts/${encodeURIComponent(id)}?properties=${encodeURIComponent(propiedades.join(','))}`),
     actualizar: (id, properties) => pedir('PATCH', `/crm/v3/objects/contacts/${encodeURIComponent(id)}`, { properties }),
     crearContacto: (properties) => pedir('POST', '/crm/v3/objects/contacts', { properties }),
+    archivar: (id) => pedir('DELETE', `/crm/v3/objects/contacts/${encodeURIComponent(id)}`),
     nota: (contactoId, cuerpoHtml, ms, owner) => pedir('POST', '/crm/v3/objects/notes', {
       properties: { hs_timestamp: new Date(ms).toISOString(), hs_note_body: cuerpoHtml.slice(0, 60000), ...(owner ? { hubspot_owner_id: owner } : {}) },
       associations: [{ to: { id: String(contactoId) }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 202 }] }] }),
@@ -220,7 +226,7 @@ export function camposAnalisisHubspot(demo) {
   if (!cfgH) return [];
   return [
     { type: 'enum', name: 'resultado', choices: RESULTADOS.filter((x) => !['no_contesto', 'buzon', 'revisar'].includes(x)),
-      description: 'Resultado de la llamada: interesado (quiere avanzar o recibir información), cita (agendó o aceptó un siguiente paso con fecha), volver_a_llamar (pidió que le llamen en otro momento), no_interesa, no_llamar (pidió no volver a ser contactada), pidio_humano (quiere hablar con una persona del equipo), numero_equivocado (no es la persona o no la conoce).' },
+      description: 'Resultado de la llamada: interesado (quiere avanzar o recibir información), cita (agendó o aceptó un siguiente paso con fecha), volver_a_llamar (pidió que le llamen en otro momento), no_interesa, no_llamar (pidió no volver a ser contactada), pidio_humano (quiere hablar con una persona del equipo), numero_equivocado (no es la persona o no la conoce), basura (lead basura: datos falsos o inventados, broma, nunca dejó sus datos ni conoce la marca, spam, alguien vendiendo algo, o claramente no es el público de la marca).' },
     { type: 'enum', name: 'nivel_interes', choices: ['alto', 'medio', 'bajo'], description: 'Qué tan interesada se mostró la persona: alto, medio o bajo.' },
     { type: 'boolean', name: 'pidio_no_llamar', description: '¿La persona pidió que no la vuelvan a llamar o contactar?' },
     { type: 'string', name: 'volver_a_llamar_cuando', description: 'Si pidió que le llamen en otro momento, cuándo, tal como lo dijo (por ejemplo "el jueves después de las 5"). Vacío si no.' },
@@ -245,6 +251,7 @@ export function siguienteEstado({ resultado, intentos, ahora, cfgH }) {
   const r = cfgH.reglas;
   if (resultado === 'no_llamar') return { kuper_estado_llamada: 'no_llamar', kuper_no_llamar: 'true', kuper_proximo_intento: '' };
   if (resultado === 'numero_equivocado') return { kuper_estado_llamada: 'telefono_invalido', kuper_proximo_intento: '' };
+  if (resultado === 'basura') return { kuper_estado_llamada: 'terminado', kuper_lead_basura: 'true', kuper_proximo_intento: '' };
   if (resultado === 'no_contesto' || resultado === 'buzon') {
     if (intentos >= r.max_intentos) return { kuper_estado_llamada: 'sin_contacto', kuper_proximo_intento: '' };
     const horas = r.espera_horas[Math.min(Math.max(intentos - 1, 0), r.espera_horas.length - 1)];
@@ -487,7 +494,15 @@ export function crearHubspot({ demo, clave, token, retellKey, agenteId, desde = 
       // Una propiedad del cliente mal escrita o un correo repetido no debe trabar todo: se reintenta solo con lo nuestro.
       if (e.status !== 400 && e.status !== 409) throw e;
       log.error(`[hubspot ${clave}] contacto ${contacto.id}: ${e.message}`);
-      await hs.actualizar(contacto.id, Object.fromEntries(Object.entries(nuevas).filter(([k]) => k.startsWith('kuper_'))));
+      const nuestras = Object.fromEntries(Object.entries(nuevas).filter(([k]) => k.startsWith('kuper_')));
+      // Si aún no se corre "preparar" (p. ej. falta la opción "Lead basura" o una propiedad del perfil), se guarda lo básico.
+      try { await hs.actualizar(contacto.id, nuestras); }
+      catch (e2) {
+        if (e2.status !== 400) throw e2;
+        log.error(`[hubspot ${clave}] contacto ${contacto.id} (corre "preparar"): ${e2.message}`);
+        const base = new Set(PROPIEDADES_KUPER.map((x) => x.name));
+        await hs.actualizar(contacto.id, Object.fromEntries(Object.entries(nuestras).filter(([k]) => base.has(k) && !(k === 'kuper_resultado_llamada' && nuestras[k] === 'basura') && k !== 'kuper_lead_basura')));
+      }
     }
 
     // Etapa (p. ej. hs_lead_status o lifecyclestage): aparte, porque HubSpot no deja regresar algunas etapas.
@@ -495,6 +510,16 @@ export function crearHubspot({ demo, clave, token, retellKey, agenteId, desde = 
     if (etapa && typeof etapa === 'object' && Object.keys(etapa).length) {
       try { await hs.actualizar(contacto.id, Object.fromEntries(Object.entries(etapa).map(([k, v]) => [k, String(v)]))); }
       catch (e) { log.error(`[hubspot ${clave}] etapa de ${contacto.id}: ${e.message}`); }
+    }
+
+    // Lead basura: se etiqueta (y, si la demo lo pide, se archiva el contacto). Sin tarea para la asesora.
+    if (cfgH.basura.resultados.includes(resultado)) {
+      if (nuevas.kuper_lead_basura !== 'true') await hs.actualizar(contacto.id, { kuper_lead_basura: 'true' }).catch((e) => log.error(`[hubspot ${clave}] basura ${contacto.id}: ${e.message}`));
+      if (cfgH.basura.accion === 'borrar') {
+        try { await hs.archivar(contacto.id); log.error(`[hubspot ${clave}] lead basura ${contacto.id} archivado`); return { contacto: contacto.id, resultado, borrado: true }; }
+        catch (e) { log.error(`[hubspot ${clave}] no pude archivar ${contacto.id}: ${e.message}`); }
+      }
+      return { contacto: contacto.id, resultado, estado: nuevas.kuper_estado_llamada || p.kuper_estado_llamada || '', basura: true };
     }
 
     // Tarea para la asesora.
@@ -618,13 +643,22 @@ async function revisar(clave, demo, token) {
   console.log('\nNotas y tareas: se prueban con "llamar" a un contacto de prueba (HubSpot no deja revisarlas sin escribir).');
 }
 
-async function preparar(token) {
+async function preparar(token, cfgH = null) {
   const hs = clienteHubspot(token);
   try { await hs.pedir('GET', `/crm/v3/properties/contacts/groups/${GRUPO.name}`); console.log(`✔ Grupo "${GRUPO.label}" ya existe`); }
   catch (e) { if (e.status !== 404) throw e; await hs.pedir('POST', '/crm/v3/properties/contacts/groups', { ...GRUPO, displayOrder: -1 }); console.log(`✔ Grupo "${GRUPO.label}" creado`); }
-  for (const p of PROPIEDADES_KUPER) {
-    try { await hs.pedir('GET', `/crm/v3/properties/contacts/${p.name}`); console.log(`· ${p.name} ya existe`); }
-    catch (e) { if (e.status !== 404) throw e; await hs.pedir('POST', '/crm/v3/properties/contacts', { ...p, groupName: GRUPO.name }); console.log(`✔ ${p.name} creada`); }
+  // Lo que la asistente averigua (perfil con "propiedad": "kuper_…"): una propiedad de texto por dato, para verlo en columnas.
+  const delPerfil = (cfgH?.perfil || []).filter((x) => /^kuper_[a-z0-9_]{2,60}$/.test(String(x.propiedad || '')))
+    .map((x) => ({ name: x.propiedad, label: `Agente · ${x.etiqueta || x.nombre}`.slice(0, 100), type: 'string', fieldType: 'textarea' }));
+  for (const p of [...PROPIEDADES_KUPER, ...delPerfil]) {
+    let actual = null;
+    try { actual = await hs.pedir('GET', `/crm/v3/properties/contacts/${p.name}`); }
+    catch (e) { if (e.status !== 404) throw e; }
+    if (!actual) { await hs.pedir('POST', '/crm/v3/properties/contacts', { ...p, groupName: GRUPO.name }); console.log(`✔ ${p.name} creada`); continue; }
+    // Opciones nuevas (p. ej. "Lead basura" en el resultado): se agregan sin quitar las que ya había.
+    const faltan = (p.options || []).filter((o) => !(actual.options || []).some((x) => x.value === o.value));
+    if (faltan.length) { await hs.pedir('PATCH', `/crm/v3/properties/contacts/${p.name}`, { options: [...(actual.options || []), ...faltan] }); console.log(`✔ ${p.name}: opciones agregadas (${faltan.map((o) => o.label).join(', ')})`); }
+    else console.log(`· ${p.name} ya existe`);
   }
 }
 
@@ -639,7 +673,7 @@ async function main() {
   const token = process.env[variableToken(clave)];
   if (!token) { console.error(`Falta ${variableToken(clave)} en el .env.`); process.exit(1); }
   if (comando === 'revisar') return revisar(clave, demo, token);
-  if (comando === 'preparar') return preparar(token);
+  if (comando === 'preparar') return preparar(token, cfgH);
   if (!id) { console.error('Falta el ID del contacto de HubSpot.'); process.exit(1); }
   const { agentePorNombre } = await import('./agentes.mjs');
   const m = crearHubspot({ demo, clave, token, retellKey: process.env.RETELL_API_KEY, desde: process.env[variableDesde(clave)] || '', prueba: process.env[variablePrueba(clave)] || '',

@@ -16,6 +16,7 @@ import { avisoGrabacion, numeroTransferencia, variableTransferencia } from './en
 import { camposAnalisis } from './evaluacion.mjs';
 import { camposAnalisisHubspot } from './hubspot.mjs';
 import { construirPrompt } from './prompt.mjs';
+import { herramientasAgenda } from './agenda-panel.mjs';
 
 const API = 'https://api.retellai.com';
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -189,13 +190,20 @@ function herramientaDisponibilidad() {
 }
 async function sincronizarDisponibilidad(llmId) {
   const t = herramientaDisponibilidad();
-  if (!t) return;
+  // Agenda de Google Calendar vía el panel ("agenda_panel": true): ver_horarios_calendario y agendar_llamada.
+  const agenda = cfg.agenda_panel && cfg.panel_slug
+    ? herramientasAgenda({ base: String(process.env.PUBLIC_URL || 'https://llamadas.kuper.media').replace(/\/+$/, ''), token: tokenFunciones(KEY), demo: demoClave, tipo: cfg.tipo_agenda || 'una llamada con una asesora' })
+    : [];
+  const nuevas = [t, ...agenda].filter(Boolean);
+  const AGENDA = ['ver_horarios_calendario', 'agendar_llamada'];
   try {
     const llm = await api('GET', `/get-retell-llm/${llmId}`);
-    const otras = (llm.general_tools || []).filter((x) => x.name !== t.name);
-    await api('PATCH', `/update-retell-llm/${llmId}`, { general_tools: [...otras, t] });
-    console.log(`Disponibilidad en el momento lista para ${cfg.asistente} (${demoClave}).`);
-  } catch (e) { console.error(`No pude agregar consultar_disponibilidad: ${e.message}`); }
+    const actuales = llm.general_tools || [];
+    if (!nuevas.length && !actuales.some((x) => AGENDA.includes(x.name))) return;
+    const otras = actuales.filter((x) => !nuevas.some((n) => n.name === x.name) && !AGENDA.includes(x.name));
+    await api('PATCH', `/update-retell-llm/${llmId}`, { general_tools: [...otras, ...nuevas] });
+    console.log(`Funciones en el momento listas para ${cfg.asistente} (${demoClave}): ${nuevas.map((x) => x.name).join(', ') || 'ninguna'}.`);
+  } catch (e) { console.error(`No pude agregar las funciones (disponibilidad/agenda): ${e.message}`); }
 }
 
 // Agrega (o actualiza) nuestras funciones de citas sin tocar las demás (p. ej. las de Cal.com del panel).

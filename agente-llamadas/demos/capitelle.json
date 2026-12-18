@@ -2,11 +2,13 @@
   "nombre_agente": "Demo Capitelle - Educación financiera para mujeres",
   "negocio": "Capitelle",
   "asistente": "Renata",
-  "aviso_grabacion": "Esta llamada puede ser grabada para darte un mejor servicio.",
   "giro": "plataforma de educación financiera para mujeres. Acompaña a las mujeres a construir bienestar financiero y convertirse en inversionistas activas, con un camino de cuatro etapas: masterclasses gratuitas, programas, Club Capitelle y, como resultado, ser una inversionista activa. Fundada por Marina Armendares, con más de 15 años de experiencia",
   "habla": "español de México",
   "otros_idiomas": "inglés",
-  "idioma_voz": ["es-419", "en-US"],
+  "idioma_voz": [
+    "es-419",
+    "en-US"
+  ],
   "servicios": [
     "Diagnóstico Capitelle: el primer paso, gratuito, en la página. Son 8 preguntas en 4 minutos que muestran tu relación actual con el dinero, tus prioridades como inversionista y qué programa tiene más sentido para ti",
     "Masterclasses: sesiones en vivo por Zoom, gratuitas, de unos 60 minutos, dirigidas a mujeres. La más reciente fue sobre cómo disfrutar las fiestas sin comprometer la tranquilidad de enero: presupuesto de fin de año y qué hacer con el aguinaldo",
@@ -38,7 +40,24 @@
     "logo": "https://capitellefinance.com/cdn/shop/files/Capitelle_logo.svg?v=1783724544",
     "logo_alto": 40,
     "sub": "Renata atiende a mujeres que quieren tomar el control de su dinero: entiende en qué etapa están, recomienda el Diagnóstico, una masterclass o el programa ideal, y deja los datos para el equipo.",
-    "datos": [["24 h", "Contesta siempre"], ["4", "Programas + Club"], ["Inscripción", "Lista para el equipo"]],
-    "pasos": ["Toca el botón (o Chatear) y da permiso al micrófono.", "Habla como alumna: nunca he invertido y no sé por dónde empezar, ¿qué me recomiendas?", "Deja tus datos y al final toca el botón rojo para colgar."]
+    "datos": [
+      [
+        "24 h",
+        "Contesta siempre"
+      ],
+      [
+        "4",
+        "Programas + Club"
+      ],
+      [
+        "Inscripción",
+        "Lista para el equipo"
+      ]
+    ],
+    "pasos": [
+      "Toca el botón (o Chatear) y da permiso al micrófono.",
+      "Habla como alumna: nunca he invertido y no sé por dónde empezar, ¿qué me recomiendas?",
+      "Deja tus datos y al final toca el botón rojo para colgar."
+    ]
   }
 }

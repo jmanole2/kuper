@@ -10,6 +10,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as panel from './panel.mjs';
+import { crearAgendaPanel } from './agenda-panel.mjs';
 import { configFunciones, crearFunciones, eventoDeLink, tokenFunciones } from './funciones.mjs';
 import * as marcador from './marcador.mjs';
 import { agentePorNombre as buscarEnRetell } from './agentes.mjs';
@@ -278,6 +279,7 @@ const server = createServer(async (req, res) => {
   }
   if (ruta === '/api/llamada' && req.method === 'POST') return crearLlamada(req, res);
   if (ruta === '/funciones/disponibilidad' && req.method === 'POST') return consultarDisponibilidad(req, res);
+  if (ruta === '/funciones/agenda' && req.method === 'POST') return funcionAgenda(req, res);
   if (ruta === '/retell/entrante' && req.method === 'POST') return llamadaEntrante(req, res);
   if (ruta === '/api/chat' && req.method === 'POST') return mensajeChat(req, res);
   if (ruta === '/api/envios') return apiEnvios(req, res);
@@ -338,6 +340,22 @@ async function consultarDisponibilidad(req, res) {
   let args = {};
   try { const b = JSON.parse(await leerCuerpo(req) || '{}'); args = b.args || b; } catch { /* sin argumentos */ }
   return json(res, 200, { resultado: await disponibilidadDe(demo, args) });
+}
+
+// Agenda de Google Calendar del cliente (vía su panel) durante la llamada: "agenda_panel": true en la demo.
+const agendaPanel = crearAgendaPanel({ panelUrl: process.env.PANEL_URL, llaveDe });
+async function funcionAgenda(req, res) {
+  const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!KEY || tok !== tokenFunciones(KEY)) return json(res, 401, { error: 'no autorizado' });
+  const q = new URL(req.url, 'http://x').searchParams;
+  const demo = demos.get(String(q.get('demo') || ''));
+  if (!demo?.agenda_panel) return json(res, 404, { error: 'Esta asistente no tiene agenda.' });
+  let b = {};
+  try { b = JSON.parse(await leerCuerpo(req) || '{}'); } catch { /* sin argumentos */ }
+  const args = b.args || {};
+  const resultado = q.get('accion') === 'agendar' ? await agendaPanel.agendar(demo, args, b.call || {}) : await agendaPanel.ver(demo, args);
+  console.log(`${new Date().toISOString()} agenda ${demo.panel_slug} ${q.get('accion')}: ${resultado.slice(0, 80)}`);
+  return json(res, 200, { resultado });
 }
 
 // Chat de la página: la misma asistente escribiendo. Límite propio por IP y por día.
