@@ -197,9 +197,10 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   });
   api.post('/citas', async (req, res) => {
     const { inicio, nombre, telefono, motivo } = req.body || {};
+    const origen = req.body?.origen === 'llamada' ? 'llamada' : 'whatsapp'; // el agente de llamadas también agenda aquí
     try {
       const cita = await agenda.book(req.client, { inicio, nombre, telefono, motivo });
-      if (telefono) db.upsertLead(req.client.id, { nombre, telefono, origen: 'whatsapp', estado: 'cita', cita_inicio: cita.inicio, cita_evento: cita.id });
+      if (telefono) db.upsertLead(req.client.id, { nombre, telefono, origen, estado: 'cita', cita_inicio: cita.inicio, cita_evento: cita.id });
       db.logEvent({ clientId: req.client.id, tipo: 'cita_agendada', detalle: `${nombre || telefono || ''} ${cita.inicio}` });
       res.json({ ok: true, cita });
     } catch (e) {
