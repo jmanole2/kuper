@@ -28,6 +28,7 @@ import * as blog from './blog.js';
 import * as campanas from './campanas.js';
 import { parsePaletas } from './rotacion.js';
 import * as avisosAgente from './avisos-agente.js';
+import * as confirmacion from './confirmacion.js';
 import * as facturacion from './facturacion.js';
 import * as llamadas from './llamadas.js';
 import * as salas from './salas.js';
@@ -393,6 +394,11 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   api.post('/documentos/tipo', (req, res) => {
     try { res.json({ ok: true, ...docs.registrarTipo(req.client, req.body || {}) }); }
     catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  // Correo de confirmación a quien se registró por teléfono (agente de llamadas con "registro").
+  api.post('/confirmacion', async (req, res) => {
+    try { res.json(await confirmacion.enviar(req.client, req.body || {})); }
+    catch (e) { if (!e.status) console.error('[confirmacion]', e.message); res.status(e.status || 502).json({ error: e.message }); }
   });
   api.post('/avisos', async (req, res) => {
     try { res.json(await avisosAgente.recibir(req.client, req.body || {})); }
