@@ -25,6 +25,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { avisoGrabacion } from './entrante.mjs';
 
 const HS = 'https://api.hubapi.com';
 const RETELL = 'https://api.retellai.com';
@@ -79,7 +80,7 @@ export function configHubspot(demo = {}) {
     // Nunca se llama a quien tenga uno de estos valores (p. ej. clientas): { "lifecyclestage": ["customer"] }
     excluir: h.excluir && typeof h.excluir === 'object' ? Object.fromEntries(Object.entries(h.excluir).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map(String)])) : {},
     pais: h.pais || 'MX',
-    saludo_saliente: h.saludo_saliente || `Hola, ¿hablo con {nombre}? Le habla ${demo.asistente}, asistente virtual de ${demo.negocio}.`,
+    saludo_saliente: [h.saludo_saliente || `Hola, ¿hablo con {nombre}? Le habla ${demo.asistente}, asistente virtual de ${demo.negocio}.`, avisoGrabacion(demo)].filter(Boolean).join(' '),
     motivo_saliente: h.motivo_saliente || `dejó sus datos a ${demo.negocio} y le llamamos para darle seguimiento`,
     crear_contactos: h.crear_contactos !== false,
     etapas: h.etapas && typeof h.etapas === 'object' ? h.etapas : {},

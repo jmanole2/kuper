@@ -12,7 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configFunciones, definiciones, tokenFunciones } from './funciones.mjs';
 import { agentePorNombre } from './agentes.mjs';
-import { numeroTransferencia, variableTransferencia } from './entrante.mjs';
+import { avisoGrabacion, numeroTransferencia, variableTransferencia } from './entrante.mjs';
 import { camposAnalisis } from './evaluacion.mjs';
 import { camposAnalisisHubspot } from './hubspot.mjs';
 import { construirPrompt } from './prompt.mjs';
@@ -50,7 +50,7 @@ async function buscar(nombre) {
 }
 
 const tz = cfg.zona_horaria;
-const saludoEntrante = `Hola, gracias por llamar a ${cfg.negocio}, le atiende ${cfg.asistente}, asistente virtual. ¿En qué le puedo ayudar?`;
+const saludoEntrante = `Hola, gracias por llamar a ${cfg.negocio}, le atiende ${cfg.asistente}, asistente virtual. ${avisoGrabacion(cfg) ? `${avisoGrabacion(cfg)} ` : ''}¿En qué le puedo ayudar?`;
 
 const prompt = () => construirPrompt(cfg, { transferir: TRANSFERIR, conFunciones: Boolean(configFunciones()) });
 
@@ -320,7 +320,7 @@ async function llamar() {
     retell_llm_dynamic_variables: {
       nombre_cliente: nombre,
       motivo_llamada: motivo,
-      saludo: `Hola, buen día. ${quien}Le habla ${cfg.asistente}, asistente virtual de ${cfg.negocio}. Le llamo para ${motivo}. ¿Tiene un minuto?`,
+      saludo: `Hola, buen día. ${quien}Le habla ${cfg.asistente}, asistente virtual de ${cfg.negocio}. ${avisoGrabacion(cfg) ? `${avisoGrabacion(cfg)} ` : ''}Le llamo para ${motivo}. ¿Tiene un minuto?`,
     },
   });
   console.log(`Llamada iniciada: ${r.call_id}`);

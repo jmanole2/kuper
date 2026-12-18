@@ -29,3 +29,14 @@ test('contesta la asistente si le toca, si no hay número del equipo o si el pan
   const sinPanel = respuestaEntrante({ demo, clave: 'inhousework', turno: null, transferencia: '+525511112222' });
   assert.deepEqual(sinPanel.call_inbound.metadata, { origen: 'telefono-inhousework', atiende: 'ia', motivo: 'sin_panel' });
 });
+
+test('aviso de grabación en el saludo si la demo lo pide', async () => {
+  const { avisoGrabacion, AVISO_GRABACION } = await import('../entrante.mjs');
+  assert.equal(avisoGrabacion({}), '');
+  assert.equal(avisoGrabacion({ aviso_grabacion: true }), AVISO_GRABACION);
+  assert.equal(avisoGrabacion({ aviso_grabacion: ' Se graba para darte un mejor servicio. ' }), 'Se graba para darte un mejor servicio.');
+  const r = respuestaEntrante({ demo: { negocio: 'Inhouse Work', aviso_grabacion: true }, clave: 'inhousework', turno: { atiende: 'equipo' }, transferencia: '+525500000000' });
+  assert.equal(r.call_inbound.dynamic_variables.saludo, `Hola, gracias por llamar a Inhouse Work. ${AVISO_GRABACION} En un momento le comunico con un asesor.`);
+  const sin = respuestaEntrante({ demo: { negocio: 'X' }, clave: 'x', turno: { atiende: 'equipo' }, transferencia: '+52' });
+  assert.doesNotMatch(sin.call_inbound.dynamic_variables.saludo, /grabada/);
+});

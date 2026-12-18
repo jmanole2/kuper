@@ -9,13 +9,18 @@
 export const variableTransferencia = (clave) => `TRANSFERIR_${String(clave).toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
 export const numeroTransferencia = (cfg, clave, env = process.env) => String(cfg?.numero_transferencia || env[variableTransferencia(clave)] || '').trim();
 
-export const saludoTransferir = (negocio) => `Hola, gracias por llamar a ${negocio}. En un momento le comunico con un asesor.`;
+// Aviso de que la llamada se graba (ley de datos personales): "aviso_grabacion" en la demo, true (texto de usted) o el texto propio.
+export const AVISO_GRABACION = 'Esta llamada puede ser grabada para darle un mejor servicio.';
+export const avisoGrabacion = (cfg) => (cfg?.aviso_grabacion === true ? AVISO_GRABACION : typeof cfg?.aviso_grabacion === 'string' ? cfg.aviso_grabacion.trim() : '');
+const conAviso = (aviso) => (aviso ? `${aviso} ` : '');
+
+export const saludoTransferir = (negocio, aviso = '') => `Hola, gracias por llamar a ${negocio}. ${conAviso(aviso)}En un momento le comunico con un asesor.`;
 
 /** Respuesta para el webhook "call_inbound" de Retell. turno = lo que contesta el panel ({ atiende, motivo }) o null. */
 export function respuestaEntrante({ demo, clave, turno, infoPanel, transferencia }) {
   const transferir = Boolean(transferencia) && turno?.atiende === 'equipo';
   const variables = { modo_llamada: transferir ? 'transferir' : 'atender' };
-  if (transferir) variables.saludo = saludoTransferir(demo.negocio);
+  if (transferir) variables.saludo = saludoTransferir(demo.negocio, avisoGrabacion(demo));
   if (infoPanel) variables.info_panel = infoPanel;
   return { call_inbound: { dynamic_variables: variables, metadata: { origen: `telefono-${clave}`, atiende: transferir ? 'equipo' : 'ia', motivo: turno?.motivo || 'sin_panel' } } };
 }
