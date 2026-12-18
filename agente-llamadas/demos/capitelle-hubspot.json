@@ -147,7 +147,7 @@
         5
       ],
       "desde": "10:00",
-      "hasta": "19:30",
+      "hasta": "18:00",
       "max_intentos": 3,
       "espera_horas": [
         3,
