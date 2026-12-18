@@ -37,7 +37,7 @@ return [
         'Ulises Jimenez',
         'Eric Rivas',
         'David Cachon Panti',
-        'Rubén Mendoza Bermúdez',
+        'Dafne Elizabeth Martinez',
         'Beatriz Gutierrez',
         'Ignacio Varela Eugenio',
         'Miguel Chanes',
