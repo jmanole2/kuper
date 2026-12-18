@@ -38,7 +38,7 @@
   "interrupcion": 0.55,
   "publica": false,
   "hubspot": {
-    "_nota": "Ver hubspot.mjs. marcar=false hasta terminar las pruebas (solo se llama a HUBSPOT_PRUEBA_CAPITELLE_HUBSPOT o con el comando llamar). Plan: 300 minutos al mes -> por_dia 5 (unos 12 a 13 minutos al día).",
+    "_nota": "Ver hubspot.mjs. marcar=false hasta terminar las pruebas (solo se llama a HUBSPOT_PRUEBA_CAPITELLE_HUBSPOT o con el comando llamar). Plan: 300 minutos al mes -> por_dia 5, de lunes a viernes (unos 12 a 13 minutos al día).",
     "marcar": false,
     "nuevos": true,
     "listas": [],
@@ -144,8 +144,7 @@
         2,
         3,
         4,
-        5,
-        6
+        5
       ],
       "desde": "10:00",
       "hasta": "19:30",
