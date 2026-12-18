@@ -86,3 +86,30 @@ test('sin el servicio contratado no hay sección de llamadas', async () => {
   const ck = await login('sin@x.mx', 'ClaveSin2030xx');
   assert.equal((await get('/app/llamadas', ck)).status, 302);
 });
+
+test('grabación: el agente la sube y solo su marca la escucha', async () => {
+  const sube = (callId, buf, tipo = 'audio/wav', key = 'llave-k', slug = 'kuper') => fetch(`${base}/api/${slug}/llamadas/${callId}/grabacion`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': tipo }, body: buf });
+  const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(200, 1)]);
+  assert.equal((await sube('call_1', wav, 'audio/wav', 'mala')).status, 401);
+  assert.equal((await sube('no_existe', wav)).status, 404);
+  assert.equal((await sube('call_1', wav, 'text/html')).status, 400, 'solo audio');
+  assert.equal((await sube('call_1', wav, 'audio/wav', 'llave-s', 'sin')).status, 404, 'otra marca no la encuentra');
+  const r = await sube('call_1', wav);
+  assert.equal(r.status, 200);
+  const { id } = await r.json();
+  const ck = await login('ana@kuper.mx', 'ClaveAna2030xx');
+  const h = await (await get('/app/llamadas', ck)).text();
+  assert.match(h, new RegExp(`<audio controls preload="none" src="/app/llamadas/${id}/grabacion"`));
+  const a = await get(`/app/llamadas/${id}/grabacion`, ck);
+  assert.equal(a.status, 200);
+  assert.equal(a.headers.get('content-type'), 'audio/wav');
+  assert.match(a.headers.get('content-disposition'), /^inline/);
+  assert.equal(Buffer.from(await a.arrayBuffer()).length, wav.length);
+  assert.match((await get(`/app/llamadas/${id}/grabacion?descargar=1`, ck)).headers.get('content-disposition'), /^attachment/);
+  assert.equal((await get(`/app/llamadas/${id}/grabacion`, '')).status, 302, 'sin sesión no se escucha');
+  const otro = await login('sin@x.mx', 'ClaveSin2030xx');
+  assert.equal((await get(`/app/llamadas/${id}/grabacion`, otro)).status, 404, 'otra marca no la escucha');
+  // Volver a subirla la reemplaza (no se duplica).
+  assert.equal((await sube('call_1', Buffer.alloc(50, 2), 'audio/mpeg')).status, 200);
+  assert.equal(Buffer.from(await (await get(`/app/llamadas/${id}/grabacion`, ck)).arrayBuffer()).length, 50);
+});

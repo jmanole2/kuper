@@ -419,7 +419,7 @@ export function clientFormPage(client, { error, notice, tab = 'posts', filtro = 
 
   ${!isNew && t === 'ventas' ? ventasSection(client, prospectos, { activo: ventasActivo, placesListo }) : ''}
 
-  ${!isNew && t === 'llamadas' ? llamadasSection(llamadas, llamadasMes, { admin: true }) : ''}
+  ${!isNew && t === 'llamadas' ? llamadasSection(llamadas, llamadasMes, { admin: true, base: `/admin/clientes/${client.id}` }) : ''}
   ${!isNew && t === 'blog' && blog ? blogSection(client, blog) : ''}
 
   ${!isNew && t === 'citas' ? citasSection({ citas, citasError, agendaCfg, saEmail, admin: true, todo, url: `/admin/clientes/${client.id}?tab=citas` }) : ''}
@@ -966,9 +966,9 @@ const LL_CSS = `.ll{display:grid;gap:12px}.ll details{background:var(--card,rgba
 .ll summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}.ll summary::-webkit-details-marker{display:none}
 .ll .ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(201,245,58,.12);color:#c9f53a;font-size:18px}
 .ll .q{font-weight:600}.ll .r{margin:10px 0 0;line-height:1.5}.ll .der{text-align:right;white-space:nowrap}
-.ll .chat{margin-top:12px;max-height:46vh}@media(max-width:640px){.ll summary{grid-template-columns:auto 1fr}.ll .der{grid-column:2;text-align:left}}`;
+.ll .chat{margin-top:12px;max-height:46vh}.ll .grab{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.ll .grab audio{flex:1;min-width:220px;max-width:520px;height:40px}@media(max-width:640px){.ll summary{grid-template-columns:auto 1fr}.ll .der{grid-column:2;text-align:left}}`;
 const dur = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`);
-export function llamadasSection(llamadas, mes, { admin = false } = {}) {
+export function llamadasSection(llamadas, mes, { admin = false, base = '/app' } = {}) {
   const m = mes || { llamadas: 0, minutos: 0, citas: 0 };
   return html`<style>${raw(CHAT_CSS + LL_CSS)}</style>
   ${kpis([[m.llamadas, 'Llamadas este mes', '#c9f53a', false], [m.minutos, 'Minutos hablados', '#93b4ff', false], [m.citas, 'Citas agendadas', '#4ade80', m.citas > 0], [llamadas.length, 'Llamadas en total', '#a39d93', false]])}
@@ -980,6 +980,7 @@ export function llamadasSection(llamadas, mes, { admin = false } = {}) {
         <div class="muted small">${[c.telefono, c.email].filter(Boolean).join(' · ')}</div></span>
       <span class="der small muted">${fmtDate(c.inicio)}<br>${dur(c.duracion_s)}</span></summary>
     ${c.resumen ? html`<p class="r">${c.resumen}</p>` : html`<p class="r muted">Sin resumen.</p>`}
+    ${c.grabacion_ruta ? html`<div class="grab"><audio controls preload="none" src="${base}/llamadas/${c.id}/grabacion"></audio><a class="pill" href="${base}/llamadas/${c.id}/grabacion?descargar=1" download>⬇ Descargar</a></div>` : ''}
     ${c.transcripcion.length ? html`<div class="chat">${c.transcripcion.map((t) => html`<div class="burb ${t.rol}">${t.texto}<time>${t.rol === 'lead' ? 'Cliente' : 'Agente'}</time></div>`)}</div>` : ''}
   </details>`)}</div>`
     : html`<div class="card muted">Todavía no hay llamadas. ${admin ? 'Aparecen solas en cuanto el agente de llamadas tenga PANEL_URL, PANEL_SLUG y PANEL_API_KEY en su .env.' : 'Aquí verás cada llamada que atienda tu agente: quién era, de qué hablaron, el resumen y si agendó cita.'}</div>`}`;

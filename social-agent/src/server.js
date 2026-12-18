@@ -284,6 +284,11 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     }
     catch (e) { res.status(400).json({ error: e.message }); }
   });
+  // Grabación de una llamada ya registrada (audio crudo; Content-Type audio/wav, audio/mpeg…).
+  api.post('/llamadas/:callId/grabacion', express.raw({ type: () => true, limit: '81mb' }), (req, res) => {
+    try { res.json({ ok: true, ...llamadas.guardarGrabacion(req.client, req.params.callId, { mime: req.get('content-type'), buf: req.body }) }); }
+    catch (e) { res.status(/no encontrada/.test(e.message) ? 404 : 400).json({ error: e.message }); }
+  });
   // Agente de ventas: siguiente empresa a llamar (respeta horario, intentos y REPEP) y resultado de cada llamada.
   api.get('/prospectos/siguiente', (req, res) => res.set('Cache-Control', 'no-store').json(prospeccion.siguiente(req.client)));
   api.post('/prospectos/:pid/resultado', (req, res) => {
@@ -1371,6 +1376,18 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       res.set('Content-Disposition', `${!req.query.descargar && /^(application\/pdf|image\/|audio\/|video\/)/.test(x.mime || '') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(x.nombre)}`);
       res.set('X-Content-Type-Options', 'nosniff');
       res.sendFile(x.ruta);
+    });
+    // Escuchar la grabación de una llamada del agente de voz (solo de su marca).
+    router.get(`${prefix}/llamadas/:llId/grabacion`, (req, res) => {
+      if (app && !plan.tiene(req.client, 'llamadas')) return res.status(404).send('No encontrada');
+      const x = llamadas.grabacion(req.client.id, req.params.llId);
+      if (!x) return res.status(404).send('Grabación no encontrada');
+      seg.auditar(req, 'grabacion_escuchada', `${req.client.nombre}: llamada ${x.id}`);
+      res.set('Content-Type', x.grabacion_mime || 'audio/wav');
+      res.set('Content-Disposition', `${req.query.descargar ? 'attachment' : 'inline'}; filename="llamada-${x.id}-${String(x.inicio).slice(0, 10)}${path.extname(x.grabacion_ruta)}"`);
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Cache-Control', 'private, no-store');
+      res.sendFile(x.grabacion_ruta);
     });
     router.get(`${prefix}/leads/:leadId/chat.json`, (req, res) => {
       const lead = db.getLead(req.client.id, Number(req.params.leadId));

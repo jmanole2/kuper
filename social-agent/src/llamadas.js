@@ -1,5 +1,7 @@
 // Llamadas del agente de voz (Retell): cada llamada que termina llega aquí desde el agente de llamadas,
 // se guarda con su resumen y su transcripción, y la persona queda como lead (origen "llamada").
+import fs from 'node:fs';
+import path from 'node:path';
 import * as db from './db.js';
 import { localDate } from './schedule.js';
 import { config } from './config.js';
@@ -24,7 +26,7 @@ export function ensureTables() {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (client_id, call_id))`);
   const cols = getDb().prepare('PRAGMA table_info(llamadas)').all().map((c) => c.name);
-  for (const c of ['nombre', 'telefono']) if (!cols.includes(c)) getDb().exec(`ALTER TABLE llamadas ADD COLUMN ${c} TEXT`);
+  for (const c of ['nombre', 'telefono', 'grabacion_ruta', 'grabacion_mime']) if (!cols.includes(c)) getDb().exec(`ALTER TABLE llamadas ADD COLUMN ${c} TEXT`);
 }
 
 const txt = (v, n) => (v == null ? null : String(v).trim().slice(0, n) || null);
@@ -75,6 +77,31 @@ export function listar(clientId, limit = 100) {
   return getDb().prepare(`SELECT ll.*, COALESCE(l.nombre, ll.nombre) AS nombre, COALESCE(l.telefono, ll.telefono) AS telefono, l.email, l.estado AS lead_estado FROM llamadas ll
     LEFT JOIN leads l ON l.id = ll.lead_id WHERE ll.client_id = ? ORDER BY ll.inicio DESC LIMIT ?`).all(clientId, limit)
     .map((x) => ({ ...x, transcripcion: JSON.parse(x.transcripcion_json || '[]') }));
+}
+
+// Grabación de la llamada (el agente de llamadas la baja de Retell y la sube aquí, para escucharla en el panel).
+export const MAX_GRABACION = 80 * 1024 * 1024;
+const MIME_GRAB = { 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/wave': '.wav', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/ogg': '.ogg', 'audio/webm': '.webm' };
+export function guardarGrabacion(client, callId, { mime, buf }) {
+  ensureTables();
+  const ll = getDb().prepare('SELECT * FROM llamadas WHERE client_id = ? AND call_id = ?').get(client.id, txt(callId, 120));
+  if (!ll) throw new Error('Llamada no encontrada.');
+  if (!buf?.length) throw new Error('Grabación vacía.');
+  if (buf.length > MAX_GRABACION) throw new Error('La grabación pesa más de 80 MB.');
+  const m = String(mime || '').split(';')[0].trim().toLowerCase();
+  if (!MIME_GRAB[m]) throw new Error(`Tipo de audio no permitido (${m || 'desconocido'}).`);
+  const dir = path.join(config.dataDir, 'grabaciones', String(client.id));
+  fs.mkdirSync(dir, { recursive: true });
+  const ruta = path.join(dir, `${ll.id}${MIME_GRAB[m]}`);
+  fs.writeFileSync(ruta, buf);
+  if (ll.grabacion_ruta && ll.grabacion_ruta !== ruta) fs.rmSync(ll.grabacion_ruta, { force: true });
+  getDb().prepare('UPDATE llamadas SET grabacion_ruta = ?, grabacion_mime = ? WHERE id = ?').run(ruta, m, ll.id);
+  return { id: ll.id, bytes: buf.length };
+}
+export function grabacion(clientId, id) {
+  ensureTables();
+  const ll = getDb().prepare('SELECT id, grabacion_ruta, grabacion_mime, inicio FROM llamadas WHERE client_id = ? AND id = ?').get(clientId, Number(id));
+  return ll?.grabacion_ruta && fs.existsSync(ll.grabacion_ruta) ? ll : null;
 }
 
 /** Llamadas de un mes ('YYYY-MM', hora de México). */
