@@ -81,6 +81,8 @@ export async function busy(calendarId, fromIso, toIso) {
   if (cal?.errors?.length) throw new Error(`Google Calendar: ${cal.errors.map((e) => e.reason).join(', ')} (¿compartiste el calendario con la cuenta de servicio?)`);
   return (cal?.busy || []).map((b) => [new Date(b.start).getTime(), new Date(b.end).getTime()]);
 }
+/** Crea un evento en un calendario (lo usan las salas de juntas, que tienen un calendario por sede). */
+export const insertEvent = (calendarId, ev) => gcal('POST', `/calendars/${encodeURIComponent(calendarId)}/events`, ev);
 export const upcomingEvents = (calendarId, max = 60) =>
   gcal('GET', `/calendars/${encodeURIComponent(calendarId)}/events?${new URLSearchParams({ timeMin: new Date().toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: String(max) })}`)
     .then((j) => j.items || []);

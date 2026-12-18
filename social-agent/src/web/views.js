@@ -639,6 +639,61 @@ export function bookingDone(client, cita, link = '') {
   return page({ title: `Cita confirmada · ${client.nombre}`, body });
 }
 
+// ------------------------------------------------------------ salas de juntas (página pública / popup)
+const SALAS_CSS = `.salas-sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 14px}
+.salas-sel label{display:block;cursor:pointer}.salas-sel input{position:absolute;opacity:0}.salas-sel .s{display:block;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03)}
+.salas-sel input:checked+.s{border-color:var(--accent,#c9f53a);background:rgba(201,245,58,.1)}.salas-sel b{display:block;font-size:16px}.salas-sel small{color:var(--muted)}
+.salas-f{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.salas-f label{flex:1;min-width:140px}.salas-tot{font-size:18px;margin:12px 0 4px}`;
+export function salasPage(client, { cfg, sel = '', horas = 1, personas = '', fecha = '', disp = null, form = {}, error = '' } = {}) {
+  const e = cfg.espacios.find((x) => x.id === sel);
+  const opcHoras = Array.from({ length: cfg.max_horas - cfg.min_horas + 1 }, (_, i) => cfg.min_horas + i);
+  const precio = (x, h) => (x.precio_hora ? `$${(x.precio_hora * h).toLocaleString('es-MX')}` : '');
+  const body = html`<style>${raw(BOOK_CSS + SALAS_CSS)}</style>
+  <div style="max-width:760px;margin:0 auto">
+  ${hero({ kicker: client.nombre, title: 'Reserva una sala de juntas', letra: client.nombre, sub: `Por hora · mínimo ${cfg.min_horas} ${cfg.min_horas === 1 ? 'hora' : 'horas'} · hora del centro de México`, avatar: client.logo_path ? `<img src="${esc(mediaSrc(client.logo_path))}" alt="">` : null, note: [e ? 'Paso 2 de 2' : 'Paso 1 de 2', e ? 'Elige día y hora' : 'Elige la sede'] })}
+  ${error ? html`<div class="err">${error}</div>` : ''}
+  <form method="get" class="card">
+    <strong>1. Sede, horas y personas</strong>
+    <div class="salas-sel">${cfg.espacios.map((x) => html`<label><input type="radio" name="sala" value="${x.id}" required ${x.id === sel ? 'checked' : ''} onchange="this.form.requestSubmit()"><span class="s"><b>${x.sede}</b><small>${x.capacidad ? `Hasta ${x.capacidad} personas` : ''}${x.precio_hora ? ` · $${x.precio_hora}/hora` : ''}</small></span></label>`)}</div>
+    <div class="salas-f">
+      <label>Horas<select name="horas" onchange="this.form.requestSubmit()">${opcHoras.map((h) => html`<option value="${h}" ${h === horas ? 'selected' : ''}>${h} ${h === 1 ? 'hora' : 'horas'}</option>`)}</select></label>
+      <label>Personas<input name="personas" type="number" min="1" max="${e?.capacidad || 30}" value="${personas}" placeholder="¿Cuántas?"></label>
+      <label>Desde el día<input name="fecha" type="date" value="${fecha}"></label>
+      <button class="btn-ghost" type="submit">Ver horarios</button>
+    </div>
+  </form>
+  ${e && disp ? (disp.dias.length ? html`<form method="post" class="card" style="margin-top:14px">
+    <input type="hidden" name="sala" value="${e.id}"><input type="hidden" name="horas" value="${horas}"><input type="hidden" name="personas" value="${personas}">
+    <strong>2. Elige día y hora · ${e.sede}</strong>
+    <div class="dias">${disp.dias.map((d, i) => html`<details class="dia" name="dia" ${i === 0 || d.horarios.includes(form.inicio) ? 'open' : ''}><summary>${fmtDia(d.horarios[0])}<em>${d.horarios.length} horarios</em></summary><div class="horas">${d.horarios.map((h) => html`<label><input type="radio" name="inicio" value="${h}" required ${form.inicio === h ? 'checked' : ''}><span>${fmtHora(h)}</span></label>`)}</div></details>`)}</div>
+    ${e.precio_hora ? html`<p class="salas-tot">Total: <b>${precio(e, horas)}</b> <span class="muted small">IVA incluido · ${horas} ${horas === 1 ? 'hora' : 'horas'}${cfg.horario.sab ? ' · en sábado aplica recargo' : ''}</span></p>` : ''}
+    <strong>3. Tus datos</strong>
+    <div class="campos">
+      <label>Nombre de quien reserva<input name="nombre" required maxlength="80" value="${form.nombre || ''}" autocomplete="name"></label>
+      <label>WhatsApp<input name="telefono" required maxlength="20" inputmode="tel" value="${form.telefono || ''}" autocomplete="tel" placeholder="55 1234 5678"></label>
+      <label>Correo (opcional)<input name="correo" type="email" maxlength="120" value="${form.correo || ''}" autocomplete="email"></label>
+      <label>Empresa (opcional)<input name="empresa" maxlength="120" value="${form.empresa || ''}" autocomplete="organization"></label>
+      <label class="hp" aria-hidden="true">No llenar<input name="sitio" tabindex="-1" autocomplete="off"></label>
+    </div>
+    <p class="muted small">${cfg.nota_pago}</p>
+    <button class="btn-accent" type="submit">Apartar sala</button>
+  </form>` : html`<div class="card muted" style="margin-top:14px">No hay horarios libres en ${e.sede} para ${horas} ${horas === 1 ? 'hora' : 'horas'} en los próximos días. Prueba con menos horas, otra fecha u otra sede, o escríbenos por WhatsApp.</div>`) : ''}
+  </div>`;
+  return page({ title: `Salas de juntas · ${client.nombre}`, body });
+}
+export function salasDone(client, r, cfg) {
+  const body = html`<div style="max-width:560px;margin:40px auto 0;text-align:center" class="card">
+    <div style="font-size:44px">✓</div><h1 style="margin:6px 0">¡Sala apartada!</h1>
+    <p style="margin:10px 0 2px">Sala de juntas <b>${r.espacio.sede}</b>${r.personas ? ` · ${r.personas} personas` : ''}</p>
+    <p style="font-size:20px;margin:10px 0 4px">${fmtDia(r.inicio)}</p>
+    <p style="font-size:28px;font-weight:700;margin:0 0 6px">${fmtHora(r.inicio)} – ${fmtHora(r.fin)}</p>
+    ${r.total ? html`<p>Total: <b>$${r.total.toLocaleString('es-MX')}</b> IVA incluido</p>` : ''}
+    ${r.espacio.direccion ? html`<p class="muted">${r.espacio.direccion}</p>` : ''}
+    <p class="muted">${cfg.nota_pago}</p>
+    <p class="muted small">${client.nombre}</p></div>`;
+  return page({ title: `Sala apartada · ${client.nombre}`, body });
+}
+
 // ------------------------------------------------------------ conversación de un lead
 const fmtChat = (iso) => new Intl.DateTimeFormat('es-MX', { timeZone: config.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso.replace(' ', 'T') + 'Z'));
 const CHAT_CSS = `.chat{display:flex;flex-direction:column;gap:8px;max-width:760px;max-height:62vh;overflow-y:auto}.burb{max-width:80%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;line-height:1.45;font-size:15px;word-break:break-word}

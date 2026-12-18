@@ -30,6 +30,7 @@ import { parsePaletas } from './rotacion.js';
 import * as avisosAgente from './avisos-agente.js';
 import * as facturacion from './facturacion.js';
 import * as llamadas from './llamadas.js';
+import * as salas from './salas.js';
 import * as prospeccion from './prospeccion.js';
 import { feedHtml } from './web/control.js';
 import { inicioPage, privacidadPage, terminosPage } from './web/publico.js';
@@ -224,7 +225,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     const ia = embudo.horarioIA(req.client); // cuándo contesta la IA (lo elige el cliente en el panel)
     const pausado = req.client.config.agente_pausado === true; // botón "Pausar agente" del panel
     // Disponibilidad leída de su Airtable (si lo conectaron): va al final, con prioridad sobre la lista general.
-    const disp = [airtable.bloque(req.client), conoc.bloqueAvisos(req.client), cupones.bloqueAgente(req.client), embudo.bloqueCierre(req.client)].filter(Boolean).join('\n\n');
+    const disp = [airtable.bloque(req.client), salas.bloqueAgente(req.client), conoc.bloqueAvisos(req.client), cupones.bloqueAgente(req.client), embudo.bloqueCierre(req.client)].filter(Boolean).join('\n\n');
     if (disp && k) k.texto = `${k.texto}\n\n${disp}`;
     if (disp && !k) return res.set('Cache-Control', 'no-store').json({ version: 0, texto: disp, datos: {}, archivos, ia, pausado, campanas_ajenas: campanas.ajenasParaAgente(req.client) });
     const campanas_ajenas = campanas.ajenasParaAgente(req.client); // el agente les contesta que se equivocaron de número
@@ -284,6 +285,33 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       res.json({ ok: true, nueva: r.nueva, lead_id: r.lead?.id ?? r.llamada.lead_id ?? null });
     }
     catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  // Salas de juntas (agentes de WhatsApp y de llamadas): lista, horarios libres y reservar.
+  api.get('/salas', (req, res) => {
+    const c = salas.activas(req.client);
+    res.set('Cache-Control', 'no-store').json({ activo: !!c, salas: (c?.espacios || []).map((e) => ({ id: e.id, sede: e.sede, capacidad: e.capacidad, precio_hora: e.precio_hora })), texto: salas.bloqueAgente(req.client) });
+  });
+  api.get('/salas/disponibilidad', async (req, res) => {
+    if (!salas.activas(req.client)) return res.status(404).json({ error: 'Las salas no están activas.' });
+    try {
+      const d = await salas.disponibilidad(req.client, { espacio: req.query.sala, horas: req.query.horas, desde: String(req.query.fecha || ''), dias: req.query.fecha ? 3 : 7 });
+      const dias = d.dias.slice(0, 3).map((x) => ({ fecha: x.fecha, horarios: x.horarios.slice(0, 6) }));
+      const resultado = dias.length
+        ? `Horarios libres en ${d.espacio.sede} para ${d.horas} ${d.horas === 1 ? 'hora' : 'horas'} (al reservar usa el valor exacto entre paréntesis): ${dias.flatMap((x) => x.horarios).map((h) => `${salas.fmtCuando(h)} (${h})`).join('; ')}.`
+        : `No hay horarios libres en ${d.espacio.sede} para ${d.horas} ${d.horas === 1 ? 'hora' : 'horas'} en esos días. Ofrece otro día u otra sede.`;
+      res.set('Cache-Control', 'no-store').json({ resultado, sala: d.espacio.id, horas: d.horas, dias });
+    } catch (e) { res.status(/no existe/.test(e.message) ? 404 : 500).json({ error: e.message }); }
+  });
+  api.post('/salas/reservar', async (req, res) => {
+    if (!salas.activas(req.client)) return res.status(404).json({ error: 'Las salas no están activas.' });
+    const b = req.body || {};
+    try {
+      const r = await reservarSala(req.client, { ...b, espacio: b.sala || b.espacio, origen: ['whatsapp', 'llamada'].includes(b.origen) ? b.origen : 'whatsapp' });
+      res.json({ ok: true, resultado: `Listo: la sala de ${r.espacio.sede} quedó apartada el ${salas.fmtCuando(r.inicio)} por ${r.horas} ${r.horas === 1 ? 'hora' : 'horas'}${r.total ? `, total ${r.total} pesos IVA incluido` : ''}. ${salas.cfgSalas(req.client).nota_pago}`, reserva: { id: r.id, inicio: r.inicio, fin: r.fin, sala: r.espacio.id, total: r.total } });
+    } catch (e) {
+      if (e instanceof salas.Ocupado) return res.status(409).json({ error: e.message });
+      res.status(/no existe|Falta|no válida/.test(e.message) ? 400 : 500).json({ error: e.message });
+    }
   });
   // Grabación de una llamada ya registrada (audio crudo; Content-Type audio/wav, audio/mpeg…).
   api.post('/llamadas/:callId/grabacion', express.raw({ type: () => true, limit: '81mb' }), (req, res) => {
@@ -1316,6 +1344,72 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       const msg = e instanceof agenda.SlotTaken ? 'Ese horario se acaba de ocupar. Elige otro, por favor.' : 'No pudimos agendar. Intenta de nuevo en unos minutos.';
       if (!(e instanceof agenda.SlotTaken)) console.error('[agendar]', e.message);
       res.status(409).send(await bookingView(c, { ...form, inicio: '' }, msg));
+    }
+  });
+
+  // ------------------------------------------------------------ salas de juntas: página pública y reservas
+  // /salas/<slug>: el cliente la pone en su web como popup (iframe) o como link. Las reservas entran como
+  // "POR CONFIRMAR" en el Google Calendar de la sede y se avisa al equipo para mandar el link de pago.
+  async function reservarSala(c, d) {
+    const r = await salas.reservar(c, d);
+    const tel = String(d.telefono || '').trim();
+    let lead = null;
+    try { if (tel) lead = db.upsertLead(c.id, { nombre: d.nombre, telefono: tel, ...(d.correo ? { email: String(d.correo).toLowerCase() } : {}), origen: d.origen === 'llamada' ? 'llamada' : d.origen === 'web' ? 'web' : 'whatsapp', estado: 'cita', cita_inicio: r.inicio, cita_evento: r.id }); }
+    catch (e) { console.error('[salas] lead', e.message); }
+    db.logEvent({ clientId: c.id, tipo: 'sala_reservada', detalle: `${r.espacio.sede} · ${d.nombre} · ${r.inicio} · ${r.horas} h (${d.origen || 'agente'})` });
+    avisosAgente.recibir(c, { titulo: `Sala ${r.espacio.sede} por confirmar: mandar link de pago`, correo: true, urgente: false, telefono: tel || undefined, nombre: d.nombre, origen: d.origen === 'llamada' ? 'llamada' : 'whatsapp',
+      texto: [`${d.nombre} apartó la sala de ${r.espacio.sede} el ${salas.fmtCuando(r.inicio)} por ${r.horas} ${r.horas === 1 ? 'hora' : 'horas'}${r.personas ? ` para ${r.personas} personas` : ''}.`,
+        r.total ? `Total: $${r.total.toLocaleString('es-MX')} IVA incluido.` : '', d.empresa ? `Empresa: ${d.empresa}.` : '', d.correo ? `Correo: ${d.correo}.` : '',
+        'Mándale el link de pago. Cuando pague, quita "POR CONFIRMAR" del título del evento en Google Calendar; si no paga 24 horas antes, borra el evento.'].filter(Boolean).join('\n') })
+      .catch((e) => console.error('[salas] aviso', e.message));
+    return { ...r, lead };
+  }
+  const salasClient = (req, res) => {
+    const c = db.listClients().find((x) => x.slug === req.params.slug);
+    const cfg = c && salas.activas(c);
+    if (!cfg || cfg.publica === false) { res.status(404).send('Página no encontrada'); return null; }
+    res.setHeader('X-Robots-Tag', 'noindex');
+    // Se puede mostrar dentro de la página del cliente (popup): solo en sus dominios.
+    const dominios = (cfg.dominios || []).map(String).filter((d) => /^https:\/\/[a-z0-9.*-]+(:\d+)?$/i.test(d));
+    if (dominios.length) {
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Content-Security-Policy', String(res.getHeader('Content-Security-Policy') || '').replace("frame-ancestors 'self'", `frame-ancestors 'self' ${dominios.join(' ')}`));
+    }
+    return { c, cfg };
+  };
+  const intentosSala = new Map();
+  const salaLimitada = (ip) => { const t = Date.now(), l = (intentosSala.get(ip) || []).filter((x) => t - x < 3600_000); intentosSala.set(ip, l); if (l.length >= 6) return true; l.push(t); return false; };
+  const salasView = async (c, cfg, q, form = {}, error = '') => {
+    const sel = salas.espacio(c, q.sala) ? q.sala : '';
+    let disp = null;
+    if (sel) {
+      try { disp = await salas.disponibilidad(c, { espacio: sel, horas: q.horas, desde: q.fecha, dias: 14 }); }
+      catch (e) { console.error('[salas]', e.message); error ||= 'No pudimos cargar los horarios. Intenta en unos minutos.'; }
+    }
+    return V.salasPage(c, { cfg, sel, horas: disp?.horas || Number(q.horas) || cfg.min_horas, personas: q.personas || '', fecha: q.fecha || '', disp, form, error });
+  };
+  const qSala = (src) => ({ sala: String(src.sala || '').slice(0, 40), horas: String(src.horas || ''), personas: String(src.personas || '').slice(0, 3), fecha: String(src.fecha || '').slice(0, 10) });
+  app.get('/salas/:slug', async (req, res) => {
+    const s = salasClient(req, res); if (!s) return;
+    res.send(await salasView(s.c, s.cfg, qSala(req.query)));
+  });
+  app.post('/salas/:slug', async (req, res) => {
+    const s = salasClient(req, res); if (!s) return;
+    const q = qSala(req.body);
+    const form = { inicio: String(req.body.inicio || ''), nombre: String(req.body.nombre || '').trim().slice(0, 80), telefono: String(req.body.telefono || '').trim().slice(0, 20), correo: String(req.body.correo || '').trim().slice(0, 120), empresa: String(req.body.empresa || '').trim().slice(0, 120) };
+    if (req.body.sitio) return res.status(400).send('Solicitud no válida');
+    const digits = form.telefono.replace(/\D/g, '');
+    if (!form.nombre || digits.length < 8 || digits.length > 15) return res.status(400).send(await salasView(s.c, s.cfg, q, form, 'Escribe tu nombre y un número de WhatsApp válido.'));
+    if (form.correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.correo)) return res.status(400).send(await salasView(s.c, s.cfg, q, form, 'Revisa tu correo.'));
+    const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+    if (salaLimitada(ip)) return res.status(429).send(await salasView(s.c, s.cfg, q, form, 'Demasiados intentos. Intenta más tarde o escríbenos por WhatsApp.'));
+    try {
+      const r = await reservarSala(s.c, { espacio: q.sala, inicio: form.inicio, horas: q.horas, personas: q.personas, ...form, telefono: `+${digits.length === 10 ? `52${digits}` : digits}`, origen: 'web' });
+      res.send(V.salasDone(s.c, r, s.cfg));
+    } catch (e) {
+      const msg = e instanceof salas.Ocupado ? e.message : 'No pudimos apartar la sala. Intenta de nuevo en unos minutos.';
+      if (!(e instanceof salas.Ocupado)) console.error('[salas]', e.message);
+      res.status(409).send(await salasView(s.c, s.cfg, q, { ...form, inicio: '' }, msg));
     }
   });
 
