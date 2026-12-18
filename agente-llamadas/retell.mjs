@@ -15,6 +15,7 @@ import { agentePorNombre } from './agentes.mjs';
 import { avisoGrabacion, numeroTransferencia, variableTransferencia } from './entrante.mjs';
 import { camposAnalisis } from './evaluacion.mjs';
 import { camposAnalisisHubspot } from './hubspot.mjs';
+import { camposRegistro } from './registro.mjs';
 import { construirPrompt } from './prompt.mjs';
 import { herramientasAgenda } from './agenda-panel.mjs';
 
@@ -144,6 +145,7 @@ async function crear() {
       { type: 'string', name: 'telefono_cliente', description: 'Número de teléfono o WhatsApp que dio el cliente, solo dígitos con lada (por ejemplo 5512345678). Vacío si no lo dio.' },
       ...camposAnalisis(cfg), // rúbrica: calificación 1-10 y evaluación (si la demo la pide)
       ...camposAnalisisHubspot(cfg), // resultado, interés y perfil del lead (demos conectadas a HubSpot)
+      ...camposRegistro(cfg), // datos del registro (demos con "registro", p. ej. el concierge de Hit Mind)
     ],
   };
 

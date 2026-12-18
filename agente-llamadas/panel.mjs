@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { textoEvaluacion } from './evaluacion.mjs';
+import { enviarRegistro } from './registro.mjs';
 
 const RETELL = 'https://api.retellai.com';
 const ESPERA_ANALISIS_MS = 10 * 60 * 1000; // si Retell no ha terminado el resumen, se espera hasta 10 min
@@ -149,6 +150,8 @@ export function crearSincronizador({ key, agenteId, ventasId = null, demosIds = 
       // Demos que ya son clientes: sus llamadas van a SU panel (sin etiqueta de demo).
       const panelDe = new Map(demos.filter((d) => d.panel?.slug && d.panel?.key).map((d) => [d.id, d.panel]));
       // whatsapp_si_no_contestan y nombre del negocio de cada agente (principal y demos).
+      // Demos con "registro" (correo de confirmación a quien llamó y aviso al equipo).
+      const regDe = new Map(demos.filter((d) => d.cfg?.registro && d.panel).map((d) => [d.id, d.cfg]));
       const segDe = new Map([[id, principal], ...demos.map((d) => [d.id, d.seguimiento ? { ...d.seguimiento, negocio: d.etiqueta } : null])]);
       const lista = await retell('POST', '/v3/list-calls', {
         filter_criteria: { agent: [id, idVentas, ...demos.map((d) => d.id)].filter(Boolean).map((agent_id) => ({ agent_id })), call_status: { type: 'enum', op: 'in', value: ['ended', 'not_connected', 'error'] },
@@ -176,6 +179,13 @@ export function crearSincronizador({ key, agenteId, ventasId = null, demosIds = 
         if (!prospecto && call.recording_url) {
           try { await subirGrabacion({ call, destino, panelUrl: panel.url }); }
           catch (e) { log.error(`[panel] grabación ${call.call_id}: ${e.message}`); }
+        }
+        // Registro: confirmación a la persona y aviso al equipo, una sola vez por llamada.
+        const regCfg = regDe.get(call.agent_id || resumen.agent_id);
+        if (!prospecto && regCfg && !avisadas.has(`reg:${call.call_id}`)) {
+          try { await enviarRegistro({ call, cfg: regCfg, destino, panelUrl: panel.url }); }
+          catch (e) { log.error(`[panel] registro ${call.call_id}: ${e.message}`); }
+          avisadas.add(`reg:${call.call_id}`); guardarSeg();
         }
         // Pidió hablar con alguien y nadie tomó la transferencia: aviso al equipo (y WhatsApp si la demo lo pide).
         if (!prospecto && !avisadas.has(call.call_id) && transferenciaFallida(call)) {
