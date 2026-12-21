@@ -102,3 +102,14 @@ test('página pública: se puede poner como popup solo en su dominio, y reserva'
   // Las demás páginas siguen sin poder ponerse dentro de otros sitios.
   assert.equal((await fetch(`${base}/entrar`)).headers.get('x-frame-options'), 'SAMEORIGIN');
 });
+
+test('ficha de la sala para WhatsApp', async () => {
+  const c2 = db.updateClient(c.id, { config: { ...c.config, salas: { ...cfgSalas, espacios: [{ ...cfgSalas.espacios[1], direccion: 'Orizaba 157, Roma Norte', descripcion: 'Un espacio de concentración.', servicios: ['Café, té y agua', 'Pantalla inteligente'], nota: 'Estacionamiento no incluido.', google: '5.0', maps: 'https://maps.app.goo.gl/x', fotos: ['https://inhousework.mx/a.jpg', 'http://malo'] }, cfgSalas.espacios[0]] } } });
+  const j = await (await api('salas?sala=Roma%20Norte')).json();
+  assert.match(j.texto, /^\*ROMA NORTE · Sala de juntas para 6 personas\*\nMX\$550 la hora \(IVA incluido\) · ⭐ 5\.0 en Google/);
+  assert.match(j.texto, /• Pantalla inteligente/);
+  assert.match(j.texto, /📍 Orizaba 157, Roma Norte\nhttps:\/\/maps\.app\.goo\.gl\/x/);
+  assert.deepEqual(j.fotos, ['https://inhousework.mx/a.jpg']);
+  assert.equal((await api('salas?sala=coyoacan')).status, 404);
+  assert.ok(c2);
+});

@@ -5,7 +5,8 @@
 // equipo para que mande el link de pago.
 //
 // client.config.salas = { activo, horario: { lun: ['08:00','19:00'], … }, min_horas, max_horas, anticipacion_horas,
-//   titulo, nota_pago, dominios: ['https://inhousework.mx'], espacios: [{ id, sede, nombre, calendar_id, capacidad, precio_hora, direccion }] }
+//   titulo, nota_pago, dominios: ['https://inhousework.mx'], espacios: [{ id, sede, nombre, calendar_id, capacidad, precio_hora, direccion,
+//   descripcion, servicios: ['Café, té y agua', …], nota: 'Estacionamiento no incluido.', google: '5.0', maps: 'https://maps.app.goo.gl/…', fotos: ['https://…jpg'] }] }
 import { config } from './config.js';
 import { busy, insertEvent } from './agenda/index.js';
 import { zonedToUtc, localDate, addDays } from './schedule.js';
@@ -104,11 +105,28 @@ export function reservar(client, d = {}, { now = new Date(), busyFn = hooks.busy
 const fmt = (iso, o) => new Intl.DateTimeFormat('es-MX', { timeZone: config.timezone, ...o }).format(new Date(iso));
 export const fmtCuando = (iso) => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
+/** Ficha de una sala para mandarla por WhatsApp (como la tarjeta de la web) y sus fotos. */
+export function ficha(client, id) {
+  const c = cfgSalas(client), e = espacio(client, id);
+  if (!e) return null;
+  const precio = e.precio_hora ? `MX$${Number(e.precio_hora).toLocaleString('es-MX')} la hora (IVA incluido)` : '';
+  const texto = [
+    `*${String(e.sede).toUpperCase()} · Sala de juntas para ${e.capacidad || '?'} personas*`,
+    [precio, e.google ? `⭐ ${e.google} en Google` : ''].filter(Boolean).join(' · '),
+    e.descripcion ? `\n${e.descripcion}` : '',
+    Array.isArray(e.servicios) && e.servicios.length ? `\n*Incluye:*\n${e.servicios.map((s) => `• ${s}`).join('\n')}` : '',
+    e.nota ? `\n${e.nota}` : '',
+    e.direccion ? `\n📍 ${e.direccion}${e.maps ? `\n${e.maps}` : ''}` : '',
+    `\nSe reserva desde ${c.min_horas} ${c.min_horas === 1 ? 'hora' : 'horas'}, con ${c.anticipacion_horas} horas de anticipación.`,
+  ].filter(Boolean).join('\n');
+  return { id: e.id, sede: e.sede, capacidad: e.capacidad, precio_hora: e.precio_hora, texto, fotos: (Array.isArray(e.fotos) ? e.fotos : []).filter((u) => /^https:\/\//.test(String(u))).slice(0, 6) };
+}
+
 /** Texto para los agentes (WhatsApp y llamadas): las salas y cómo se reservan. */
 export function bloqueAgente(client) {
   const c = activas(client);
   if (!c) return '';
   return [`Salas de juntas que se pueden reservar (mínimo ${c.min_horas} hora, con ${c.anticipacion_horas} horas de anticipación):`,
     ...c.espacios.map((e) => `- ${e.sede}: hasta ${e.capacidad || '?'} personas${e.precio_hora ? `, $${e.precio_hora} la hora IVA incluido` : ''} (sala "${e.id}")`),
-    `Para reservar: pregunta sede, día, cuántas horas y cuántas personas; consulta los horarios libres; pide nombre (y correo si lo quiere dar) y reserva. ${c.nota_pago}`].join('\n');
+    `Para reservar: primero pregunta la sede y manda su ficha (con fotos); luego pregunta día, cuántas horas y cuántas personas; consulta los horarios libres; pide nombre (y correo si lo quiere dar) y reserva. ${c.nota_pago}`].join('\n');
 }

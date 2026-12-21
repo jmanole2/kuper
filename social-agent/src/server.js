@@ -290,6 +290,11 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   // Salas de juntas (agentes de WhatsApp y de llamadas): lista, horarios libres y reservar.
   api.get('/salas', (req, res) => {
     const c = salas.activas(req.client);
+    // ?sala=roma → la ficha de esa sala (texto para WhatsApp y fotos), como la tarjeta de su web.
+    if (c && req.query.sala) {
+      const f = salas.ficha(req.client, req.query.sala);
+      return f ? res.set('Cache-Control', 'no-store').json({ activo: true, ...f }) : res.status(404).json({ error: `Esa sala no existe. Sedes: ${c.espacios.map((e) => e.sede).join(', ')}.` });
+    }
     res.set('Cache-Control', 'no-store').json({ activo: !!c, salas: (c?.espacios || []).map((e) => ({ id: e.id, sede: e.sede, capacidad: e.capacidad, precio_hora: e.precio_hora })), texto: salas.bloqueAgente(req.client) });
   });
   api.get('/salas/disponibilidad', async (req, res) => {
