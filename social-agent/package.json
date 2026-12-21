@@ -19,6 +19,7 @@
     "probar-agenda": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/probar-agenda.js",
     "probar-calendarios": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/probar-calendarios.js",
     "configurar-salas": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/configurar-salas.js",
+    "correo-avisos": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/correo-avisos.js",
     "respaldo": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/respaldo.js",
     "demo-newventures": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/demo-newventures.js",
     "demo-amg": "node --no-warnings=ExperimentalWarning --env-file-if-exists=.env scripts/demo-amg.js",

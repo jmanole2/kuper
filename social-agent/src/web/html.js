@@ -30,7 +30,7 @@ a{color:inherit}
 .side a.nav{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:var(--muted);text-decoration:none;position:relative}
 .side a.nav:hover,.side a.nav.on{background:var(--card2);color:var(--ink)}
 .side a.nav.on::before{content:"";position:absolute;left:-16px;width:4px;height:22px;border-radius:4px;background:var(--accent)}
-.side a.nav span{position:absolute;left:62px;white-space:nowrap;background:#24211e;padding:4px 10px;border-radius:8px;font-size:12px;opacity:0;pointer-events:none;transition:.15s}
+.side a.nav span{position:absolute;left:62px;white-space:nowrap;background:#24211e;color:#f4f0e8;z-index:5;padding:4px 10px;border-radius:8px;font-size:12px;opacity:0;pointer-events:none;transition:.15s}
 .side a.nav:hover span{opacity:1}.side .bottom{margin-top:auto}
 .side svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .top{display:flex;align-items:center;gap:14px;padding:22px 32px 0}.top .brand{font-weight:600;font-size:15px;color:var(--muted)}
@@ -123,7 +123,7 @@ export const icon = (k) => `<svg viewBox="0 0 24 24">${ICON[k] || ''}</svg>`;
 // Chat de ayuda de Kuper (solo en el panel de las marcas): dudas de cómo usar el panel.
 const AYUDA_WA = 'https://wa.me/525552173832?text=' + encodeURIComponent('Hola, necesito ayuda con mi panel de Kuper');
 const AYUDA_HTML = `<style>
-#ky-b{position:fixed;right:18px;bottom:18px;z-index:60;border:0;border-radius:99px;padding:12px 16px;background:var(--accent);color:var(--accent-ink);font:700 14px/1 inherit;box-shadow:0 12px 30px rgba(0,0,0,.35);cursor:pointer;display:flex;gap:8px;align-items:center}
+#ky-b{position:fixed;right:18px;bottom:18px;z-index:60;border:0;border-radius:99px;box-sizing:border-box;height:44px;padding:0 18px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;line-height:1;font-family:inherit;box-shadow:0 12px 30px rgba(0,0,0,.35);cursor:pointer;display:flex;gap:8px;align-items:center}
 #ky-p{position:fixed;right:18px;bottom:76px;z-index:61;width:min(380px,calc(100vw - 24px));height:min(540px,calc(100vh - 110px));display:none;flex-direction:column;background:#1a1816;border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}
 #ky-p.on{display:flex}#ky-h{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 #ky-m{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
