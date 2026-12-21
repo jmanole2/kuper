@@ -1021,7 +1021,7 @@ const LL_CSS = `.ll{display:grid;gap:12px}.ll details{background:var(--card,rgba
 .ll summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}.ll summary::-webkit-details-marker{display:none}
 .ll .ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(201,245,58,.12);color:#c9f53a;font-size:18px}
 .ll .q{font-weight:600}.ll .r{margin:10px 0 0;line-height:1.5}.ll .der{text-align:right;white-space:nowrap}
-.ll .chat{margin-top:12px;max-height:46vh}.ll .grab{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.ll .grab audio{flex:1;min-width:220px;max-width:520px;height:40px}@media(max-width:640px){.ll summary{grid-template-columns:auto 1fr}.ll .der{grid-column:2;text-align:left}}`;
+.ll .chat{margin-top:12px;max-height:46vh}.ll .grab{display:flex;gap:12px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px;padding:14px 16px;border-radius:16px;background:rgba(147,180,255,.08);border:1px solid rgba(147,180,255,.25)}.ll .grab .acc{display:flex;gap:8px;flex-wrap:wrap}.ll .grab .acc a,.ll .grab .acc button{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:99px;font:inherit;font-weight:600;font-size:14px;text-decoration:none;cursor:pointer;border:1px solid rgba(147,180,255,.35);background:transparent;color:var(--ink)}.ll .grab .acc .play{background:#93b4ff;color:#0b0d12;border-color:#93b4ff}.ll .grab audio{width:100%;height:40px}.ll .grab audio[hidden]{display:none}.ll .tt{font:500 11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:16px 0 0}@media(max-width:640px){.ll summary{grid-template-columns:auto 1fr}.ll .der{grid-column:2;text-align:left}}`;
 const dur = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`);
 export function llamadasSection(llamadas, mes, { admin = false, base = '/app' } = {}) {
   const m = mes || { llamadas: 0, minutos: 0, citas: 0 };
@@ -1031,12 +1031,14 @@ export function llamadasSection(llamadas, mes, { admin = false, base = '/app' } 
     <summary><span class="ico">☎</span>
       <span><span class="q">${c.nombre || c.telefono || c.email || 'Sin datos de contacto'}</span>
         <span class="muted small"> · ${{ web: 'Prueba web', entrante: 'Entrante', saliente: 'Saliente' }[c.tipo] || c.tipo}</span>
-        ${c.cita ? html` <span class="badge" style="color:#4ade80">Agendó cita</span>` : ''}
+        ${c.cita ? html` <span class="badge" style="color:#4ade80">Agendó cita</span>` : ''}${c.grabacion_ruta ? html` <span class="badge" style="color:#93b4ff">🎧 Grabación</span>` : ''}
         <div class="muted small">${[c.telefono, c.email].filter(Boolean).join(' · ')}</div></span>
       <span class="der small muted">${fmtDate(c.inicio)}<br>${dur(c.duracion_s)}</span></summary>
+    ${c.grabacion_ruta ? html`<div class="grab"><div><b>🎧 Grabación de la llamada completa</b><div class="muted small">Escúchala aquí o descárgala como archivo de audio.</div></div>
+      <div class="acc"><button type="button" class="play" onclick="var a=this.closest('.grab').querySelector('audio');a.hidden=false;a.play();this.hidden=true">▶ Escuchar toda la llamada</button><a href="${base}/llamadas/${c.id}/grabacion?descargar=1" download>⬇ Descargar llamada</a></div>
+      <audio controls preload="none" hidden src="${base}/llamadas/${c.id}/grabacion"></audio></div>` : ''}
     ${c.resumen ? html`<p class="r">${c.resumen}</p>` : html`<p class="r muted">Sin resumen.</p>`}
-    ${c.grabacion_ruta ? html`<div class="grab"><audio controls preload="none" src="${base}/llamadas/${c.id}/grabacion"></audio><a class="pill" href="${base}/llamadas/${c.id}/grabacion?descargar=1" download>⬇ Descargar</a></div>` : ''}
-    ${c.transcripcion.length ? html`<div class="chat">${c.transcripcion.map((t) => html`<div class="burb ${t.rol}">${t.texto}<time>${t.rol === 'lead' ? 'Cliente' : 'Agente'}</time></div>`)}</div>` : ''}
+    ${c.transcripcion.length ? html`<div class="tt">Transcripción</div><div class="chat">${c.transcripcion.map((t) => html`<div class="burb ${t.rol}">${t.texto}<time>${t.rol === 'lead' ? 'Cliente' : 'Agente'}</time></div>`)}</div>` : ''}
   </details>`)}</div>`
     : html`<div class="card muted">Todavía no hay llamadas. ${admin ? 'Aparecen solas en cuanto el agente de llamadas tenga PANEL_URL, PANEL_SLUG y PANEL_API_KEY en su .env.' : 'Aquí verás cada llamada que atienda tu agente: quién era, de qué hablaron, el resumen y si agendó cita.'}</div>`}`;
 }

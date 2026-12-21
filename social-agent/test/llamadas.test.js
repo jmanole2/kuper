@@ -99,7 +99,9 @@ test('grabación: el agente la sube y solo su marca la escucha', async () => {
   const { id } = await r.json();
   const ck = await login('ana@kuper.mx', 'ClaveAna2030xx');
   const h = await (await get('/app/llamadas', ck)).text();
-  assert.match(h, new RegExp(`<audio controls preload="none" src="/app/llamadas/${id}/grabacion"`));
+  assert.match(h, new RegExp(`<audio controls preload="none" hidden src="/app/llamadas/${id}/grabacion"`));
+  assert.match(h, /▶ Escuchar toda la llamada/);
+  assert.doesNotMatch(h, /class="chat">(?:(?!<\/details>)[\s\S])*Grabación de la llamada/, 'la grabación va fuera de la transcripción');
   const a = await get(`/app/llamadas/${id}/grabacion`, ck);
   assert.equal(a.status, 200);
   assert.equal(a.headers.get('content-type'), 'audio/wav');
