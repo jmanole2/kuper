@@ -7,7 +7,8 @@ const api = async (m, ruta, body) => {
   const t = await r.text();
   return { status: r.status, j: (() => { try { return JSON.parse(t); } catch { return t; } })() };
 };
-const nombres = new Map(((await api('GET', '/list-agents')).j || []).map((a) => [a.agent_id, a.agent_name]));
+const lista = (await api('GET', '/list-agents')).j;
+const nombres = new Map((Array.isArray(lista) ? lista : Array.isArray(lista?.items) ? lista.items : Array.isArray(lista?.agents) ? lista.agents : []).map((a) => [a.agent_id, a.agent_name]));
 for (const n of process.argv.slice(2).map((x) => x.replace(/[^+\d]/g, ''))) {
   console.log(`\n=== ${n}`);
   const { status, j } = await api('GET', `/get-phone-number/${encodeURIComponent(n)}`);
