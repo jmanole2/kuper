@@ -25,11 +25,11 @@ export async function listaAgentes(key) {
   for (let i = 0; i < 20; i++) {
     const qs = new URLSearchParams({ limit: '1000', ...(pagination_key ? { pagination_key } : {}) });
     const r = await fetch(`https://api.retellai.com/v2/list-agents?${qs}`, {
-      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ filter_criteria: { channel: { op: 'eq', value: 'voice' } } }),
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({}),
     });
     if (!r.ok) throw new Error(`list-agents ${r.status}: ${await r.text()}`);
     const d = await r.json();
-    for (const a of d.items || []) out.set(a.agent_id, a.agent_name);
+    for (const a of d.items || []) if (!a.channel || a.channel === 'voice') out.set(a.agent_id, a.agent_name);
     if (!d.has_more || !d.pagination_key) break;
     pagination_key = d.pagination_key;
   }
