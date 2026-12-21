@@ -1,5 +1,6 @@
 // Revisa cómo están los números en Retell y si les están llegando llamadas (no imprime claves).
 //   node --env-file=agente-llamadas/.env agente-llamadas/revisar-numeros.mjs +525597712509 +525597712588 +525597712591
+import { listaAgentes } from './agentes.mjs';
 const KEY = process.env.RETELL_API_KEY;
 if (!KEY) { console.log('Falta RETELL_API_KEY en el .env'); process.exit(1); }
 const api = async (m, ruta, body) => {
@@ -7,8 +8,7 @@ const api = async (m, ruta, body) => {
   const t = await r.text();
   return { status: r.status, j: (() => { try { return JSON.parse(t); } catch { return t; } })() };
 };
-const lista = (await api('GET', '/list-agents')).j;
-const nombres = new Map((Array.isArray(lista) ? lista : Array.isArray(lista?.items) ? lista.items : Array.isArray(lista?.agents) ? lista.agents : []).map((a) => [a.agent_id, a.agent_name]));
+const nombres = await listaAgentes(KEY).catch((e) => { console.log(`(no pude leer los nombres de los agentes: ${e.message})`); return new Map(); });
 for (const n of process.argv.slice(2).map((x) => x.replace(/[^+\d]/g, ''))) {
   console.log(`\n=== ${n}`);
   const { status, j } = await api('GET', `/get-phone-number/${encodeURIComponent(n)}`);
