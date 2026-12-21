@@ -1,0 +1,6 @@
+# Configuración con credenciales (usar config/config.example.php)
+config/config.php
+# Archivos subidos desde el admin
+uploads/*
+!uploads/.htaccess
+.DS_Store

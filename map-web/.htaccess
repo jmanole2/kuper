@@ -1,0 +1,70 @@
+# MAP · Apache (DreamHost)
+Options -Indexes
+DirectoryIndex index.php
+ErrorDocument 404 /404.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+
+# HTTPS + sin www (cambia si el dominio final usa www)
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+# Carpetas internas: nunca se sirven
+RewriteRule ^(config|modules|sql)(/|$) - [F,L]
+
+# Quitar diagonal final (excepto carpetas reales como /admin/)
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.+)/$ /$1 [L,R=301]
+
+# /pagina.php → /pagina (una sola URL por página para SEO)
+RewriteCond %{THE_REQUEST} \s/([a-z0-9-]+)\.php[\s?] [NC]
+RewriteCond %1 !^(index|sitemap|robots)$
+RewriteRule ^ /%1 [L,R=301]
+RewriteCond %{THE_REQUEST} \s/index\.php[\s?] [NC]
+RewriteRule ^ / [L,R=301]
+
+# Archivos especiales
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
+RewriteRule ^robots\.txt$ robots.php [L]
+
+# Fichas y artículos
+RewriteRule ^empresas-sociales/([a-z0-9-]+)$ empresa.php?slug=$1 [L,QSA]
+RewriteRule ^historias/([a-z0-9-]+)$ historia.php?slug=$1 [L,QSA]
+
+# /pagina → pagina.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/$1.php -f
+RewriteRule ^([a-z0-9-]+)$ $1.php [L]
+</IfModule>
+
+# Seguridad
+<FilesMatch "\.(sql|md|log|ini|sh|lock|example\.php)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
+# Caché de estáticos (el ?v= de ss.php fuerza la recarga al cambiar)
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/webp "access plus 6 months"
+    ExpiresByType image/jpeg "access plus 6 months"
+    ExpiresByType image/png "access plus 6 months"
+    ExpiresByType application/pdf "access plus 1 month"
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml application/xml text/plain
+</IfModule>
