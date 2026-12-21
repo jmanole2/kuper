@@ -1,0 +1,25 @@
+// Revisa cómo están los números en Retell y si les están llegando llamadas (no imprime claves).
+//   node --env-file=agente-llamadas/.env agente-llamadas/revisar-numeros.mjs +525597712509 +525597712588 +525597712591
+const KEY = process.env.RETELL_API_KEY;
+if (!KEY) { console.log('Falta RETELL_API_KEY en el .env'); process.exit(1); }
+const api = async (m, ruta, body) => {
+  const r = await fetch(`https://api.retellai.com${ruta}`, { method: m, headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text();
+  return { status: r.status, j: (() => { try { return JSON.parse(t); } catch { return t; } })() };
+};
+const nombres = new Map(((await api('GET', '/list-agents')).j || []).map((a) => [a.agent_id, a.agent_name]));
+for (const n of process.argv.slice(2).map((x) => x.replace(/[^+\d]/g, ''))) {
+  console.log(`\n=== ${n}`);
+  const { status, j } = await api('GET', `/get-phone-number/${encodeURIComponent(n)}`);
+  if (status === 404) { console.log('✖ NO está en Retell → falta correr conectar-numero (o falló).'); continue; }
+  if (status !== 200) { console.log(`✖ Retell respondió ${status}`); continue; }
+  const ag = (j.inbound_agents || []).map((a) => nombres.get(a.agent_id) || a.agent_id).join(', ') || nombres.get(j.inbound_agent_id) || '(ninguno)';
+  console.log(`✔ En Retell · contesta: ${ag}`);
+  console.log(`  Tipo: ${j.phone_number_type || '?'} · SIP destino: ${j.termination_uri || j.sip_outbound_trunk_config?.termination_uri || '?'} · usuario SIP: ${j.sip_trunk_auth_username || j.sip_outbound_trunk_config?.auth_username ? 'sí' : 'no'}`);
+  console.log(`  Webhook entrante: ${j.inbound_webhook_url ? j.inbound_webhook_url.replace(/([?&]t=)[^&]+/, '$1***') : '(ninguno)'}`);
+  const calls = await api('POST', '/v3/list-calls', { filter_criteria: { to_number: [n] }, sort_order: 'descending', limit: 5 });
+  const items = calls.j?.items || (Array.isArray(calls.j) ? calls.j : []);
+  if (calls.status !== 200) console.log(`  (no pude leer llamadas: ${calls.status} ${JSON.stringify(calls.j).slice(0, 160)})`);
+  else if (!items.length) console.log('  Llamadas recibidas: ninguna → la llamada NO está llegando a Retell (problema en Telnyx).');
+  else for (const c of items) console.log(`  ${new Date(c.start_timestamp || 0).toLocaleString('es-MX', { timeZone: 'America/Mexico_City' })} · ${c.call_status} · ${c.disconnection_reason || ''}`);
+}
