@@ -25,7 +25,7 @@ $seo_canon = url($seo['canonical'] ?? ruta_actual());
 $seo_img   = $seo['imagen'] ?? (c($pagina, 'seo_imagen') ?: c('inicio', 'seo_imagen'));
 $seo_img   = $seo_img ? url(media($seo_img)) : url('/assets/img/og-map.png');
 $seo_tipo  = $seo['tipo'] ?? 'website';
-$seo_robots = !empty($seo['noindex']) ? 'noindex, follow' : 'index, follow, max-image-preview:large';
+$seo_robots = (!empty($seo['noindex']) || ENTORNO !== 'produccion') ? 'noindex, follow' : 'index, follow, max-image-preview:large';
 
 // Organización (todas las páginas)
 $redes = array_values(array_filter([ajuste('red_instagram'), ajuste('red_linkedin'), ajuste('red_facebook'), ajuste('red_youtube'), ajuste('red_spotify')]));
