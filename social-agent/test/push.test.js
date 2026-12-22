@@ -53,3 +53,25 @@ test('con asesor solo a él; sin asesor a todo el equipo; quita dispositivos que
   assert.equal(push.cuantas(beto.id), 1); // el muerto se borró
   assert.throws(() => push.suscribir(ana, c.id, { endpoint: 'http://inseguro', keys: {} }), /no válida/);
 });
+
+test('panel abierto: cada quien ve sus avisos una vez; en horario del equipo avisa cada mensaje', async () => {
+  const lead = db.upsertLead(c.id, { telefono: '5577770000', nombre: 'Rosa' });
+  const { ultimo } = push.nuevos(c.id, ana.id);
+  assert.deepEqual(push.nuevos(c.id, ana.id).avisos, []); // al abrir no repite los viejos
+  await push.avisar(db.getClient(c.id), { titulo: 'De Ana', urgente: true, lead: { id: lead.id, asignado_id: ana.id } });
+  await push.avisar(db.getClient(c.id), { titulo: 'De todos' });
+  assert.deepEqual(push.nuevos(c.id, ana.id, ultimo).avisos.map((a) => [a.titulo, a.urgente]), [['De Ana', true], ['De todos', false]]);
+  assert.deepEqual(push.nuevos(c.id, beto.id, ultimo).avisos.map((a) => a.titulo), ['De todos']);
+  assert.equal(push.nuevos(c.id, ana.id, ultimo + 2).avisos.length, 0);
+  const server = createApp().listen(0); const base = `http://127.0.0.1:${server.address().port}`;
+  const escribe = async (quien) => { const antes = push.nuevos(c.id, null).ultimo;
+    const r = await fetch(`${base}/api/p/mensajes`, { method: 'POST', headers: { Authorization: 'Bearer llave-p', 'Content-Type': 'application/json' }, body: JSON.stringify({ ...quien, rol: 'lead', texto: 'hola' }) });
+    assert.equal(r.status, 200); return push.nuevos(c.id, null, antes).avisos.map((a) => a.titulo); };
+  try {
+    assert.deepEqual(await escribe({ telefono: '5577770000' }), []); // contesta la IA
+    db.updateClient(c.id, { config: { ...db.getClient(c.id).config, ia_modo: 'fuera_de_horario', horario_equipo: { dias: [0, 1, 2, 3, 4, 5, 6], de: 0, a: 24 } } });
+    assert.deepEqual(await escribe({ telefono: '5577770000' }), ['Rosa te escribió']);
+    assert.equal((await escribe({ usuario: 'ig_123', origen: 'instagram' })).length, 1);
+    const nadie = await fetch(`${base}/app/avisos/nuevos`, { redirect: 'manual' }); assert.equal(nadie.status, 302);
+  } finally { server.close(); }
+});

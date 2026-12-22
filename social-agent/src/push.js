@@ -28,7 +28,10 @@ const d = () => {
     tablas = true;
     db.getDb().exec(`CREATE TABLE IF NOT EXISTS push_subs (
       endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, client_id INTEGER,
-      p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+      p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE IF NOT EXISTS avisos_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+      user_id INTEGER, titulo TEXT NOT NULL, texto TEXT, url TEXT, urgente INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE INDEX IF NOT EXISTS avisos_panel_marca ON avisos_panel(client_id, id);`);
   }
   return db.getDb();
 };
@@ -40,20 +43,32 @@ export function suscribir(user, clientId, sub) {
     .run(ep, user.id, clientId || null, String(sub.keys.p256dh).slice(0, 200), String(sub.keys.auth).slice(0, 100));
 }
 export const quitar = (user, endpoint) => d().prepare('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?').run(String(endpoint || ''), user.id);
+
+/** Avisos para el panel abierto en el navegador. Sin `desde`, solo dice cuál es el último (para no repetir los viejos). */
+export function nuevos(clientId, userId, desde = null) {
+  const ultimo = Math.max(Number(desde) || 0, d().prepare('SELECT COALESCE(MAX(id), 0) n FROM avisos_panel WHERE client_id = ?').get(clientId).n);
+  if (desde === null) return { ultimo, avisos: [] };
+  const filas = d().prepare(`SELECT id, titulo, texto, url, urgente FROM avisos_panel WHERE client_id = ? AND id > ? AND (user_id IS NULL OR user_id = ? OR ? IS NULL)
+    AND created_at >= datetime('now', '-15 minutes') ORDER BY id DESC LIMIT 4`).all(clientId, Number(desde) || 0, userId ?? null, userId ?? null);
+  return { ultimo, avisos: filas.reverse().map((a) => ({ ...a, urgente: !!a.urgente })) };
+}
 export const cuantas = (userId) => d().prepare('SELECT COUNT(*) n FROM push_subs WHERE user_id = ?').get(userId).n;
 
 /**
  * Avisa al equipo de una marca. Si el lead tiene asesor, solo a él; si no, a todos los de la marca (menos caja).
- * aviso: { titulo, texto, url, lead }
+ * aviso: { titulo, texto, url, lead, urgente }. También queda para el panel abierto en el navegador (campana con sonido).
  */
-export async function avisar(client, { titulo, texto = '', url = '/app', lead = null }) {
+export async function avisar(client, { titulo, texto = '', url = '/app', lead = null, urgente = false }) {
+  d().prepare('INSERT INTO avisos_panel (client_id, user_id, titulo, texto, url, urgente) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(client.id, lead?.asignado_id || null, String(titulo).slice(0, 160), String(texto).slice(0, 300), String(url).slice(0, 300), urgente ? 1 : 0);
+  d().prepare("DELETE FROM avisos_panel WHERE created_at < datetime('now', '-2 days')").run();
   const usuarios = lead?.asignado_id
     ? [lead.asignado_id]
     : d().prepare("SELECT id FROM users WHERE client_id = ? AND rol = 'cliente' AND activo = 1 AND COALESCE(permiso, '') != 'caja'").all(client.id).map((u) => u.id);
   if (!usuarios.length) return { enviadas: 0 };
   const subs = d().prepare(`SELECT * FROM push_subs WHERE user_id IN (${usuarios.map(() => '?').join(',')})`).all(...usuarios);
   const k = vapid();
-  const carga = JSON.stringify({ titulo: String(titulo).slice(0, 80), texto: String(texto).slice(0, 180), url: String(url).slice(0, 300), tag: lead ? `lead-${lead.id}` : undefined });
+  const carga = JSON.stringify({ titulo: String(titulo).slice(0, 80), texto: String(texto).slice(0, 180), url: String(url).slice(0, 300), tag: lead ? `lead-${lead.id}` : undefined, urgente: !!urgente });
   let enviadas = 0;
   for (const s of subs) {
     try {

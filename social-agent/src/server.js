@@ -111,7 +111,7 @@ const SIN_RED = '<!doctype html><meta charset="utf-8"><meta name="viewport" cont
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => new Response(SIN_RED, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))); });
-self.addEventListener('push', (e) => { let d = {}; try { d = e.data.json(); } catch {} e.waitUntil(self.registration.showNotification(d.titulo || 'Kuper', { body: d.texto || '', icon: '/app-icono-192.png', badge: '/app-icono-192.png', tag: d.tag, data: { url: d.url || '/app' } })); });
+self.addEventListener('push', (e) => { let d = {}; try { d = e.data.json(); } catch {} e.waitUntil(Promise.all([self.registration.showNotification(d.titulo || 'Kuper', { body: d.texto || '', icon: '/app-icono-192.png', badge: '/app-icono-192.png', tag: d.tag, renotify: !!d.tag, requireInteraction: !!d.urgente, data: { url: d.url || '/app' } }), self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => ws.forEach((w) => w.postMessage('kuper-aviso')))])); });
 self.addEventListener('notificationclick', (e) => { e.notification.close(); const url = e.notification.data?.url || '/app';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => { for (const w of ws) if ('focus' in w) { w.navigate(url); return w.focus(); } return self.clients.openWindow(url); })); });
 `));
@@ -249,14 +249,15 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   api.post('/mensajes', (req, res) => {
     const { telefono, usuario, origen, rol, texto, autor } = req.body || {};
     try {
-      db.addLeadMessage(req.client.id, { telefono, usuario, origen: origen || 'whatsapp' }, { rol, texto: /^\[Nota de voz\]/.test(String(texto || '')) ? numerosEnCifras(texto) : texto, autor });
+      const guardado = db.addLeadMessage(req.client.id, { telefono, usuario, origen: origen || 'whatsapp' }, { rol, texto: /^\[Nota de voz\]/.test(String(texto || '')) ? numerosEnCifras(texto) : texto, autor });
       paises.clasificarTelefono(req.client, telefono); equipo.repartirTelefono(req.client, telefono);
       if (rol === 'lead') {
         equipo.capturar(req.client, telefono, texto); // respuesta a la encuesta (1 a 5)
-        // Si la conversación la atiende una persona, se le avisa al celular.
+        // Si le toca contestar a una persona (la conversación es suya, está en espera del equipo o es su horario), se le avisa.
         const dig = String(telefono || '').replace(/\D/g, '').slice(-10);
-        const l = dig ? db.getDb().prepare("SELECT * FROM leads WHERE client_id = ? AND telefono LIKE ? ORDER BY updated_at DESC LIMIT 1").get(req.client.id, `%${dig}`) : null;
-        if (l?.control === 'humano') push.avisar(req.client, { titulo: `${l.nombre || l.telefono} te escribió`, texto: String(texto || '').slice(0, 140), url: `/app/leads/${l.id}/chat`, lead: l }).catch(() => {});
+        const l = dig ? db.getDb().prepare("SELECT * FROM leads WHERE client_id = ? AND telefono LIKE ? ORDER BY updated_at DESC LIMIT 1").get(req.client.id, `%${dig}`) : db.getLead(req.client.id, guardado.id);
+        const leToca = l && (l.control === 'humano' || (embudo.horarioIA(req.client).modo === 'fuera_de_horario' && embudo.enHorarioEquipo(req.client)) || (traspasos.ajustes(req.client).activo && traspasos.abierto(req.client.id, l.id)));
+        if (leToca) push.avisar(req.client, { titulo: `${l.nombre || l.telefono || l.usuario || 'Un cliente'} te escribió`, texto: String(texto || '').slice(0, 140), url: `/app/leads/${l.id}/chat`, lead: l }).catch(() => {});
       }
       res.json({ ok: true });
     }
@@ -755,6 +756,11 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   appR.get('/reporte', (req, res) => {
     const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : metricas.mesActual();
     res.send(reportePage(req.client, metricas.resumenMes(req.client, mes), { base: '/app/reporte?', meses: metricas.ultimosMeses(), side: V.appSide('reporte', req.client) }));
+  });
+  // Panel abierto en el navegador: la campana pregunta cada 10 segundos si hay avisos nuevos.
+  appR.get('/avisos/nuevos', (req, res) => {
+    const desde = /^\d{1,15}$/.test(String(req.query.desde ?? '')) ? Number(req.query.desde) : null;
+    res.set('Cache-Control', 'no-store').json(push.nuevos(req.client.id, req.sesion.user?.rol === 'cliente' ? req.sesion.user.id : null, desde));
   });
   // Avisos al celular: cada persona activa las notificaciones en su dispositivo.
   appR.get('/push/llave', (req, res) => res.json({ llave: push.vapid().publicKey }));

@@ -1,3 +1,4 @@
+import { AVISOS_HTML } from './avisos.js';
 // Utilidades de HTML del lado del servidor (sin frameworks).
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -177,5 +178,5 @@ document.body.appendChild(caja);document.documentElement.style.overflow='hidden'
 document.addEventListener('click',(e)=>{if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target)return;let u;try{u=new URL(a.href,location.href);}catch{return;}if(u.origin!==location.origin||!RE.test(u.pathname))return;e.preventDefault();abrir(u.pathname+u.search);});
 document.addEventListener('keydown',(e)=>{if(e.key==='Escape')cerrar();});
 addEventListener('message',(e)=>{if(e.origin===location.origin&&e.data==='kuper-cerrar-chat')cerrar();});})();</script>` : ''}</head><body>
-<div class="${side ? 'layout' : 'solo'}">${nav}<div>${brand ? `<div class="top"><span class="brand">${esc(brand)}</span></div>` : ''}<main>${body}</main></div></div>${ayuda}${side ? TEMA_HTML : ''}<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script></body></html>`;
+<div class="${side ? 'layout' : 'solo'}">${nav}<div>${brand ? `<div class="top"><span class="brand">${esc(brand)}</span></div>` : ''}<main>${body}</main></div></div>${ayuda}${side ? TEMA_HTML : ''}${ayuda ? AVISOS_HTML : ''}<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script></body></html>`;
 }
