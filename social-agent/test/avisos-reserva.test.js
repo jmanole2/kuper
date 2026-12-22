@@ -21,7 +21,7 @@ const rev = (t) => A.revisar(cl(), { ahora: new Date(t) }); // CDMX = UTC-6
 
 test('sale una vez desde las 8:00 y no antes, ni tarde, ni otro día, ni sin pagar', async () => {
   R = [res('r1', '2026-12-23T16:00:00.000Z', '2026-12-23T18:30:00.000Z'), res('r2', '2026-12-23T13:00:00.000Z', '2026-12-23T15:00:00.000Z'), res('r3', '2026-12-24T16:00:00.000Z', '2026-12-24T18:00:00.000Z'), res('r4', '2026-12-23T20:00:00.000Z', '2026-12-23T21:00:00.000Z', { Estatus: 'No pagada' })];
-  assert.equal(await rev('2026-12-23T13:59:00Z'), null);
+  assert.equal(await rev('2026-12-23T10:00:00Z'), null); assert.equal((await rev('2026-12-23T13:59:00Z')).enviados, 0);
   assert.equal((await rev('2026-12-23T14:00:00Z')).enviados, 1); assert.equal((await rev('2026-12-23T14:05:00Z')).enviados, 0);
   assert.equal(sale.length, 1); assert.equal(sale[0].telefono, '525512345678');
   assert.deepEqual(sale[0].vals, ['Del Valle', '10:00', '12:30', 'RED', 'clave-secreta', 'Ana', 'https://wa.me/525511112222', 'https://maps.app.goo.gl/a']);
@@ -39,4 +39,9 @@ test('los datos de sede para el agente no llevan Wi-Fi, manager, correos ni cuen
   const t = await A.sincronizar(cl()); assert.equal(A.bloque(cl()), t);
   assert.match(t, /- Del Valle: Calle 1 · Maps https:\/\/maps.app.goo.gl\/a · estacionamiento: Lamartine 224 · valet .* · formas de pago: Transferencia y tarjeta/);
   assert.doesNotMatch(t, /RED|clave|Ana|b\.mx|999|CLABE|g\.page/);
+});
+test('si empieza a las 8:00 sale a las 7:30; una de las 10 espera a las 8:00; cancelada no sale', async () => {
+  sale = []; R = [res('t1', '2026-12-24T14:00:00.000Z', '2026-12-24T16:00:00.000Z'), res('t2', '2026-12-24T16:00:00.000Z', '2026-12-24T17:00:00.000Z'), res('t3', '2026-12-24T14:00:00.000Z', '2026-12-24T15:00:00.000Z', { Estatus: 'Cancelada' })];
+  assert.equal((await rev('2026-12-24T13:25:00Z')).enviados, 0); assert.equal((await rev('2026-12-24T13:30:00Z')).enviados, 1); assert.equal(sale[0].vals[1], '8:00');
+  assert.equal((await rev('2026-12-24T14:00:00Z')).enviados, 1);
 });

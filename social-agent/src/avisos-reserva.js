@@ -1,4 +1,4 @@
-// Aviso del día de la reserva (lo pidió Inhouse): a las 8:00, un solo WhatsApp por reserva pagada con Wi-Fi, manager,
+// Aviso del día de la reserva (lo pidió Inhouse): a las 8:00 (o 30 min antes si empieza más temprano), un solo WhatsApp por reserva pagada con Wi-Fi, manager,
 // impresiones y cómo llegar. Sale de dos tablas del Airtable del cliente: "Datos sede" y "Reservas pagadas".
 // También arma los datos generales de cada sede para el agente (SIN Wi-Fi: eso solo va en este aviso).
 //
@@ -11,7 +11,9 @@ import { limpiarCel } from './traspasos.js';
 import { directo, enviarPlantilla, render } from './difusion.js';
 
 export const hooks = { leer: (...a) => leerRegistros(...a), enviar: (...a) => enviarPlantilla(...a) }; // pruebas
-const HORA = 8, INTENTOS = 3;
+const HORA = 8, DESDE = 5, INTENTOS = 3;
+/** ¿Ya toca? Desde las 8:00 o, si la reserva empieza temprano, 30 minutos antes. */
+const toca = (ini, ahora) => Number(partes(ahora).hour) >= HORA || ini - ahora <= 30 * 60000;
 export const PLANTILLA = { nombre: 'reserva_hoy', categoria: 'UTILITY', idioma: 'es_MX',
   cuerpo: `Hola 😊 Datos para tu reserva de hoy en INHOUSE {{1}}, de {{2}} a {{3}}:
 📶 Wi-Fi: {{4}} · Contraseña: {{5}}
@@ -77,13 +79,13 @@ export async function deHoy(client, ahora = new Date()) {
   }).filter(Boolean);
 }
 
-/** Cada 5 minutos desde las 8:00: manda lo que falte de hoy, una sola vez por reserva y nunca después de la hora de inicio. */
+/** Cada 5 minutos: manda lo que falte de hoy, una sola vez por reserva y nunca después de la hora de inicio. */
 export async function revisar(client, { ahora = new Date() } = {}) {
   const aj = ajustes(client), hoy = dia(ahora);
-  if (!aj.activo || Number(partes(ahora).hour) < HORA) return null;
+  if (!aj.activo || Number(partes(ahora).hour) < DESDE) return null;
   const res = { enviados: 0, omitidos: 0, errores: [] };
   for (const r of await deHoy(client, ahora)) {
-    if (r.inicio <= ahora) continue;
+    if (r.inicio <= ahora || !toca(r.inicio, ahora)) continue;
     const k = `aviso_reserva:${client.id}:${r.clave}`, st = String(db.kvGet(k) || ''), van = st.startsWith('error') ? Number(st.slice(5)) : 0;
     const quien = `${r.sede || 'sin sede'} ${hhmm(r.inicio)} · …${r.telefono.slice(-4)}`;
     if (st === 'enviado' || van >= INTENTOS) continue;
