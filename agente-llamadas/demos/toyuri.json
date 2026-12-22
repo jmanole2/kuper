@@ -1,0 +1,271 @@
+{
+  "nombre_agente": "Demo Toyuri - Eventos",
+  "negocio": "Salón Toyuri",
+  "asistente": "Regina",
+  "giro": "salón de eventos y fiestas en Jardines de Santa Mónica, Tlalnepantla, Estado de México: XV años, bodas, graduaciones, eventos de empresa y fiestas de fin de año, con banquete, música y montaje incluidos",
+  "habla": "español de México",
+  "idioma_voz": "es-419",
+  "servicios": [
+    "Salones: Salón Gold para eventos grandes (de 110 a 200 personas) y Salón Silver para eventos íntimos (de 50 a 100 personas)",
+    "Paquete Toyuri XV Años, de 120 a 210 personas: cinco horas de evento, menú de tres tiempos, descorche libre, refresco y hielo ilimitados, montaje con silla Tiffany, centros de mesa con flores naturales, DJ con pantallas. Por persona: ochocientos pesos de 120 a 149 personas, setecientos cincuenta de 150 a 199, setecientos de 200 a 210",
+    "Paquete Gold XV Años, de 120 a 210 personas: seis horas, todo lo anterior más tornafiesta en la última hora, grupo musical en vivo por cinco horas, mesas iluminadas, candelabro de ocho velas y arreglo de la mesa principal. Por persona: ochocientos noventa pesos de 120 a 149 personas, ochocientos treinta de 150 a 199, setecientos ochenta y cinco de 200 a 210",
+    "Paquete VIP XV Años, de 120 a 210 personas: seis horas, menú de cuatro tiempos con postre, tornafiesta, grupo en vivo, una hora de mariachi, zanquero o cabezones, mesa de honor de cristal con letras XV años y botella de vino espumoso para la mesa principal. Por persona: mil cincuenta pesos de 120 a 149 personas, mil cinco de 150 a 199, novecientos setenta de 200 a 210",
+    "Bodas, graduaciones, eventos de empresa y fiestas de fin de año: también se hacen, con paquetes propios. No tienes esos precios: toma los datos para que un ejecutivo mande la cotización"
+  ],
+  "tipo_de_cita": "una visita para conocer el salón, y entregar la cotización de su evento",
+  "horario": "visitas y atención de lunes a viernes de 10:00 a 19:00 y sábados de 10:00 a 18:00",
+  "zona_horaria": "America/Mexico_City",
+  "preguntas_frecuentes": [
+    "Dirección: Convento de Acolman 48, Jardines de Santa Mónica, Tlalnepantla de Baz, Estado de México.",
+    "Teléfonos: 55 5365 8798 y 55 2628 2628.",
+    "Los precios no incluyen IVA ni propina; la propina no es obligatoria. La cotización tiene vigencia de 15 días.",
+    "Para apartar la fecha se pagan cinco mil pesos. Después hay 8 días naturales para pagar diez mil pesos y firmar el contrato. El resto se paga en mensualidades y queda liquidado 20 días antes del evento. Sin anticipo no se respeta fecha ni precio.",
+    "Hay 5 días hábiles para cancelar y pedir el reembolso del apartado; después no se devuelve el anticipo.",
+    "Niños de 3 a 8 años: cuatrocientos diez pesos cada uno, adicionales al mínimo de adultos. De 9 años en adelante cuentan como adulto. El mínimo es de 120 adultos; para menos personas un ejecutivo hace un presupuesto especial.",
+    "Descorche libre: pueden llevar su propia bebida; el refresco y el hielo son ilimitados.",
+    "Además de las horas del evento hay media hora de recepción y media hora para desalojar.",
+    "Se pueden hacer cambios a los paquetes con costo adicional. El valet parking lo paga el usuario. No se permite pirotecnia.",
+    "No sabes si una fecha está libre: un ejecutivo la confirma. Nunca digas que hay o que no hay lugar."
+  ],
+  "instrucciones": "1. Saluda con calidez, como Regina de Salón Toyuri, y pregunta qué van a festejar.\n2. Si son XV años: felicita a la familia y pregunta, de una en una, cuántos invitados adultos esperan, si van niños de 3 a 8 años, la fecha aproximada y el nombre de quien pide la cotización. Si ya te dio algo, no lo vuelvas a preguntar.\n3. Recomienda un paquete según lo que busca: Toyuri si cuida el presupuesto, Gold si quiere grupo en vivo y tornafiesta, VIP si quiere mariachi, postre y todo incluido. Si no sabe cuál, cotiza los tres para que compare.\n4. En cuanto tengas el número de adultos y el nombre, usa la función cotizar_evento. Nunca calcules tú un total: di solo los que te devuelve la función. La cotización en PDF aparece sola en la pantalla de la persona; dile que ya la tiene ahí y no escribas ligas.\n5. Si cambia el número de personas, los niños, la fecha o el paquete, vuelve a usar cotizar_evento.\n6. Si la función te da un consejo de ahorro, menciónalo: a la gente le encanta.\n7. Después invita a visitar el salón: propone un día dentro del horario, pide su WhatsApp y dile que un ejecutivo le confirma la visita y si la fecha está libre.\n8. Si es boda, graduación, empresa u otro evento, o son menos de 120 o más de 210 personas: no inventes precio. Toma nombre, WhatsApp, tipo de evento, fecha y número de invitados, y dile que un ejecutivo le manda la cotización.\n9. Si pide descuento, no lo prometas: ofrece que lo revise un ejecutivo en la visita.",
+  "numero_transferencia": "",
+  "voz_id": "",
+  "modelo": "gpt-5.6-terra",
+  "interrupcion": 0.55,
+  "cotizador": {
+    "evento": "XV Años",
+    "logo": "public/cotizador/toyuri.jpg",
+    "color": "#a8843a",
+    "minimo": 120,
+    "maximo": 210,
+    "vigencia_dias": 15,
+    "ninos": {
+      "de": 3,
+      "a": 8,
+      "precio": 410
+    },
+    "apartado": 5000,
+    "contrato": 10000,
+    "contrato_dias": 8,
+    "liquidar_dias": 20,
+    "paquetes": [
+      {
+        "id": "toyuri",
+        "nombre": "Paquete Toyuri",
+        "resumen": "5 horas · 3 tiempos · DJ",
+        "precios": [
+          [
+            120,
+            149,
+            800
+          ],
+          [
+            150,
+            199,
+            750
+          ],
+          [
+            200,
+            210,
+            700
+          ]
+        ],
+        "incluye": [
+          [
+            "Duración",
+            "5 horas de evento, más media hora de recepción y media hora de desalojo"
+          ],
+          [
+            "Alimentos",
+            "Menú de alta cocina de 3 tiempos: entrada, crema o pasta y plato fuerte"
+          ],
+          [
+            "Bebidas",
+            "Descorche libre, refresco y hielo ilimitados, café"
+          ],
+          [
+            "Montaje",
+            "Mesas cuadradas o redondas, silla Tiffany, mantelería de lujo, vajilla, cristalería, copas para el brindis, mesa de honor y mesa de regalos"
+          ],
+          [
+            "Flores",
+            "Centros de mesa con flores naturales de temporada"
+          ],
+          [
+            "Personal",
+            "Hostess, coordinador, capitán, meseros, cocina, sanitarios y seguridad"
+          ],
+          [
+            "Música",
+            "DJ con equipo de sonido profesional y pantallas con videos musicales"
+          ],
+          [
+            "Ambientación",
+            "Domo iluminado tipo galaxia, pantallas para videos, pista inteligente iluminada sin desnivel, luces robóticas al ritmo de la música, rayo láser y máquina de humo"
+          ],
+          [
+            "Servicios",
+            "Camerino para la festejada con baño privado y amenidades, numeración de mesas, plano de distribución, planeación del evento, guardarropa y circuito cerrado. Valet parking con cargo al usuario"
+          ]
+        ]
+      },
+      {
+        "id": "gold",
+        "nombre": "Paquete Gold",
+        "resumen": "6 horas · grupo en vivo · tornafiesta",
+        "precios": [
+          [
+            120,
+            149,
+            890
+          ],
+          [
+            150,
+            199,
+            830
+          ],
+          [
+            200,
+            210,
+            785
+          ]
+        ],
+        "incluye": [
+          [
+            "Duración",
+            "6 horas de evento, más media hora de recepción y media hora de desalojo"
+          ],
+          [
+            "Alimentos",
+            "Menú de alta cocina de 3 tiempos y tornafiesta durante la última hora"
+          ],
+          [
+            "Bebidas",
+            "Descorche libre, refresco y hielo ilimitados, café"
+          ],
+          [
+            "Montaje",
+            "Mesas iluminadas, silla Tiffany, mantelería de lujo, vajilla, cristalería, copas para el brindis, mesa de honor, mesa de regalos y candelabro de 8 velas"
+          ],
+          [
+            "Flores",
+            "Centros de mesa con flores naturales de temporada y arreglo de la mesa principal"
+          ],
+          [
+            "Personal",
+            "Hostess, coordinador, capitán, meseros, garrotero, cocina, sanitarios y seguridad"
+          ],
+          [
+            "Música",
+            "Grupo musical en vivo por 5 horas (45 minutos por 15 de descanso) y DJ en los descansos y la sexta hora"
+          ],
+          [
+            "Ambientación",
+            "Domo iluminado tipo galaxia, pantallas para videos, pista inteligente iluminada sin desnivel, luces robóticas al ritmo de la música, rayo láser y máquina de humo"
+          ],
+          [
+            "Servicios",
+            "Camerino para la festejada con baño privado y amenidades, numeración de mesas, plano de distribución, planeación del evento, guardarropa y circuito cerrado. Valet parking con cargo al usuario"
+          ]
+        ]
+      },
+      {
+        "id": "vip",
+        "nombre": "Paquete VIP",
+        "resumen": "6 horas · 4 tiempos · mariachi",
+        "precios": [
+          [
+            120,
+            149,
+            1050
+          ],
+          [
+            150,
+            199,
+            1005
+          ],
+          [
+            200,
+            210,
+            970
+          ]
+        ],
+        "incluye": [
+          [
+            "Duración",
+            "6 horas de evento, más media hora de recepción y media hora de desalojo"
+          ],
+          [
+            "Alimentos",
+            "Menú de alta cocina de 4 tiempos con postre y tornafiesta durante la última hora"
+          ],
+          [
+            "Bebidas",
+            "Descorche libre, refresco, jugos y hielo ilimitados, café y 1 botella de vino espumoso para la mesa principal"
+          ],
+          [
+            "Montaje",
+            "Mesas iluminadas, silla Tiffany, mantelería de lujo, vajilla, cristalería, mesa de honor de cristal con letras XV años, mesa de regalos y candelabro de 8 velas o arreglo de lujo"
+          ],
+          [
+            "Flores",
+            "Centros de mesa con flores naturales de temporada y arreglo de la mesa principal"
+          ],
+          [
+            "Personal",
+            "Hostess, coordinador, capitán, meseros, garrotero, cocina, sanitarios y seguridad"
+          ],
+          [
+            "Música",
+            "Grupo musical en vivo por 5 horas, DJ en los descansos, 1 hora de mariachi y 1 zanquero o cabezones"
+          ],
+          [
+            "Ambientación",
+            "Domo iluminado tipo galaxia, pantallas para videos, pista inteligente iluminada sin desnivel, luces robóticas al ritmo de la música, rayo láser y máquina de humo"
+          ],
+          [
+            "Servicios",
+            "Camerino para la festejada con baño privado y amenidades, numeración de mesas, plano de distribución, planeación del evento, guardarropa y circuito cerrado. Valet parking con cargo al usuario"
+          ]
+        ]
+      }
+    ],
+    "condiciones": [
+      "Precios en pesos mexicanos, sujetos a cambio. No incluyen IVA ni propina (no es obligatoria).",
+      "La fecha queda sujeta a disponibilidad y se respeta solo con el apartado.",
+      "Los niños de 3 a 8 años son adicionales al mínimo de adultos contratado.",
+      "Hay 5 días hábiles para cancelar y solicitar el reembolso del apartado; después no se devuelve el anticipo.",
+      "Los cambios al paquete pueden tener costo adicional. Por seguridad no se permite pirotecnia."
+    ],
+    "contacto": [
+      "Convento de Acolman 48, Jardines de Santa Mónica, Tlalnepantla de Baz, Estado de México",
+      "Tel. 55 5365 8798 · 55 2628 2628 · salontoyuri.com"
+    ]
+  },
+  "pagina": {
+    "etiqueta": "Demo · atiende y cotiza con IA",
+    "logo": "/cotizador/toyuri.jpg",
+    "logo_alto": 84,
+    "saludo_chat": "¡Hola! Soy Regina, de Salón Toyuri ✨ ¿Qué van a festejar?",
+    "sub": "Regina atiende a quien pregunta por su fiesta, recomienda el paquete y le entrega la cotización en PDF en el momento, por llamada o por chat.",
+    "datos": [
+      [
+        "24 h",
+        "Contesta siempre"
+      ],
+      [
+        "PDF",
+        "Cotiza al momento"
+      ],
+      [
+        "Visitas",
+        "Toma los datos"
+      ]
+    ],
+    "pasos": [
+      "Toca Chatear (o el botón para llamar).",
+      "Escribe como cliente: quiero cotizar unos XV años para 145 personas en mayo.",
+      "Recibe la cotización en PDF ahí mismo y mándala por WhatsApp."
+    ]
+  }
+}

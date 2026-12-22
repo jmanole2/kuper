@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configFunciones, definiciones, tokenFunciones } from './funciones.mjs';
+import * as cotizador from './cotizador.mjs';
 import { agentePorNombre } from './agentes.mjs';
 import { avisoGrabacion, numeroTransferencia, variableTransferencia } from './entrante.mjs';
 import { camposAnalisis } from './evaluacion.mjs';
@@ -118,6 +119,21 @@ async function guardarAgente(enviar, agente) {
   }
 }
 
+// Cotización en PDF durante la llamada ("cotizador" en la demo): cotizar_evento.
+async function sincronizarCotizador(llmId) {
+  if (!cfg.cotizador) return;
+  const base = String(process.env.PUBLIC_URL || 'https://llamadas.kuper.media').replace(/\/+$/, '');
+  try {
+    const llm = await api('GET', `/get-retell-llm/${llmId}`);
+    await api('PATCH', `/update-retell-llm/${llmId}`, { general_tools: [...(llm.general_tools || []).filter((x) => x.name !== 'cotizar_evento'), {
+      type: 'custom', name: 'cotizar_evento', method: 'POST', url: `${base}/funciones/cotizar?demo=${encodeURIComponent(demoClave)}`,
+      headers: { Authorization: `Bearer ${tokenFunciones(KEY)}` }, timeout_ms: 10000, speak_during_execution: true, speak_after_execution: true,
+      execution_message_type: 'prompt', execution_message_description: 'Di UNA frase muy corta y natural para avisar que estás armando su cotización.',
+      description: cotizador.descripcion(cfg.cotizador), parameters: cotizador.esquema(cfg.cotizador) }] });
+    console.log(`${cfg.asistente} hace cotizaciones en PDF.`);
+  } catch (e) { console.error(`No pude agregar cotizar_evento: ${e.message}`); }
+}
+
 async function crear() {
   const llm = {
     general_prompt: prompt(),
@@ -160,6 +176,7 @@ async function crear() {
     if (!cfg.instrucciones) await sincronizarFunciones(llmId);
     await sincronizarDisponibilidad(llmId);
     await sincronizarTransferencia(llmId);
+    await sincronizarCotizador(llmId);
     return;
   }
 
@@ -167,6 +184,7 @@ async function crear() {
   const nuevo = await guardarAgente((a) => api('POST', '/create-agent', a), { ...agente, response_engine: { type: 'retell-llm', llm_id: nuevoLlm.llm_id } });
   console.log(`Agente creado: ${nuevo.agent_id} (LLM ${nuevoLlm.llm_id})`);
   await sincronizarDisponibilidad(nuevoLlm.llm_id);
+  await sincronizarCotizador(nuevoLlm.llm_id);
   if (cfg.instrucciones) return; // demo de prospecto: toma los datos, sin calendario
   await sincronizarFunciones(nuevoLlm.llm_id);
   console.log('Siguiente paso: en el panel de Retell agrega las funciones de Cal.com (ver LEEME.md).');

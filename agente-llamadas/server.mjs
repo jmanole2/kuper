@@ -18,6 +18,7 @@ import { numeroTransferencia, respuestaEntrante } from './entrante.mjs';
 import * as chat from './chat.mjs';
 import * as vtex from './vtex.mjs';
 import * as envios from './envios.mjs';
+import * as cotizador from './cotizador.mjs';
 import * as inst from './instantanea.mjs';
 import * as hubspot from './hubspot.mjs';
 
@@ -43,6 +44,8 @@ const demoDe = (url) => demoPublica(String(url.searchParams.get('demo') || ''));
 // "Haz tu demo gratis" (kuper.media/demo): cada demo vive 7 días en datos/instantaneas.
 const instantaneas = inst.almacen(join(process.env.LLAMADAS_DATOS || join(aqui, 'datos'), 'instantaneas'));
 const instDe = (url) => (instCfg && url.searchParams.get('instantanea') ? instantaneas.leer(url.searchParams.get('instantanea')) : null);
+// Demos con "cotizador" (p. ej. Toyuri): cotizaciones en PDF, se guardan 30 días.
+const cotizaciones = cotizador.almacen(join(process.env.LLAMADAS_DATOS || join(aqui, 'datos'), 'cotizaciones'));
 // La página vive en kuper.media/demo y le habla a este servidor: solo esos orígenes pueden.
 const ORIGENES = String(process.env.DEMO_ORIGENES || 'https://kuper.media,https://www.kuper.media').split(',').map((x) => x.trim()).filter(Boolean)
   .concat(Object.values(inst.MARCAS).flatMap((m) => m.origenes)); // los socios siempre pueden
@@ -124,6 +127,7 @@ const archivos = {
   '/gratis': ['public/gratis.html', 'text/html; charset=utf-8'],
   '/kuper-blanco.png': ['public/kuper-blanco.png', 'image/png'],
   '/esfera.gif': ['public/esfera.gif', 'image/gif'], // animación de Kuper para los correos
+  '/cotizador/toyuri.jpg': ['public/cotizador/toyuri.jpg', 'image/jpeg'],
   '/logo.png': [cfg.logo || '../assets/kuper-logo.png', 'image/png'],
 };
 
@@ -255,7 +259,7 @@ const server = createServer(async (req, res) => {
     if (demo) {
       return json(res, 200, { negocio: demo.negocio, asistente: demo.asistente, tipo_de_cita: demo.tipo_de_cita, link_reservas: demo.link_reservas || '',
         sub: demo.pagina?.sub || '', datos: demo.pagina?.datos || null, pasos: demo.pagina?.pasos || null, logo: demo.pagina?.logo || '', logo_alto: Number(demo.pagina?.logo_alto) || 0, logo_oscuro: demo.pagina?.logo_oscuro === true, chat: chat.chatConfigurado(), etiqueta: demo.pagina?.etiqueta || '',
-        link_extra: demo.pagina?.link_extra || null, solo_chat: demo.pagina?.solo_chat === true, saludo_chat: demo.pagina?.saludo_chat || '',
+        cotiza: Boolean(demo.cotizador), link_extra: demo.pagina?.link_extra || null, solo_chat: demo.pagina?.solo_chat === true, saludo_chat: demo.pagina?.saludo_chat || '',
         aplicante: (() => { const a = aplicanteDe(demo, new URL(req.url, 'http://x')); return a ? { nombre: a.nombre, negocio: a.negocio, pais: envios.paisDe(a.pais), mensaje: envios.mensaje(demo, a) } : null; })() });
     }
     if (esPruebaVentas(new URL(req.url, 'http://x'))) {
@@ -278,6 +282,17 @@ const server = createServer(async (req, res) => {
       marcas: (g.marcas || []).filter((m) => demos.has(m)).map((m) => { const d = demos.get(m); return { demo: m, negocio: d.negocio, asistente: d.asistente, logo: d.pagina?.logo || '', logo_oscuro: d.pagina?.logo_oscuro === true, fondo: /^#[0-9a-f]{3,8}$/i.test(g.fondos?.[m] || '') ? g.fondos[m] : '' }; }) });
   }
   if (ruta === '/api/llamada' && req.method === 'POST') return crearLlamada(req, res);
+  if (ruta === '/funciones/cotizar' && req.method === 'POST') return funcionCotizar(req, res);
+  if (ruta === '/api/cotizacion') return json(res, 200, { cotizacion: cotizaciones.deLlamada(new URL(req.url, 'http://x').searchParams.get('llamada')) });
+  const cot = /^\/cotizacion\/([\w-]{12})\.pdf$/.exec(ruta);
+  if (cot && req.method === 'GET') {
+    const q = cotizaciones.leer(cot[1]), d = q && demos.get(q.demo);
+    if (d?.cotizador) {
+      const b = cotizador.pdf(d, q);
+      res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': b.length, 'Content-Disposition': `inline; filename="Cotizacion-${q.folio}.pdf"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
+      return res.end(b);
+    }
+  }
   if (ruta === '/funciones/disponibilidad' && req.method === 'POST') return consultarDisponibilidad(req, res);
   if (ruta === '/funciones/agenda' && req.method === 'POST') return funcionAgenda(req, res);
   if (ruta === '/retell/entrante' && req.method === 'POST') return llamadaEntrante(req, res);
@@ -340,6 +355,19 @@ async function consultarDisponibilidad(req, res) {
   let args = {};
   try { const b = JSON.parse(await leerCuerpo(req) || '{}'); args = b.args || b; } catch { /* sin argumentos */ }
   return json(res, 200, { resultado: await disponibilidadDe(demo, args) });
+}
+
+// cotizar_evento durante la llamada: la página pregunta por la cotización de su llamada y la enseña.
+async function funcionCotizar(req, res) {
+  const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!KEY || tok !== tokenFunciones(KEY)) return json(res, 401, { error: 'no autorizado' });
+  const clave = String(new URL(req.url, 'http://x').searchParams.get('demo') || ''), demo = demos.get(clave);
+  if (!demo?.cotizador) return json(res, 404, { error: 'Esta asistente no hace cotizaciones.' });
+  let b = {};
+  try { b = JSON.parse(await leerCuerpo(req) || '{}'); } catch { /* sin argumentos */ }
+  const r = cotizaciones.crear(clave, demo, b.args || {}, b.call?.call_id);
+  console.log(`${new Date().toISOString()} cotización ${clave} (llamada): ${r.tarjeta?.folio || r.texto.slice(0, 60)}`);
+  return json(res, 200, { resultado: r.texto });
 }
 
 // Agenda de Google Calendar del cliente (vía su panel) durante la llamada: "agenda_panel": true en la demo.
@@ -416,11 +444,14 @@ async function mensajeChat(req, res) {
   if (ins) { ins.mensajes += 1; instantaneas.guardar(ins); }
   try {
     const a = aplicanteDe(demo, url);
+    let cotizacion = null; // la última que hizo en este turno
+    const cotiza = demo?.cotizador ? { definiciones: [{ name: 'cotizar_evento', description: cotizador.descripcion(demo.cotizador), input_schema: cotizador.esquema(demo.cotizador) }],
+      fns: { cotizar_evento: async (args) => { const r = cotizaciones.crear(url.searchParams.get('demo'), demo, args); if (r.tarjeta) cotizacion = r.tarjeta; return r.texto; } } } : null;
     const texto = await chat.responder({ cfg: cfgChat, mensajes: cuerpo.mensajes, variables: a ? envios.variables(demo, a) : {},
       infoPanel: demo ? await infoDelPanel(demo) : '',
       disponibilidad: demo?.panel_slug && demo.disponibilidad_panel !== false && llaveDe(demo.panel_slug) ? (args) => disponibilidadDe(demo, args) : null,
-      herramientas: demo?.vtex ? { definiciones: vtex.definiciones, fns: vtex.herramientas(demo.vtex) } : null });
-    json(res, 200, { texto });
+      herramientas: demo?.vtex ? { definiciones: vtex.definiciones, fns: vtex.herramientas(demo.vtex) } : cotiza });
+    json(res, 200, { texto, ...(cotizacion ? { cotizacion } : {}) });
   } catch (e) {
     if (e.message === 'sin_mensaje') return json(res, 400, { error: 'Escribe un mensaje.' });
     console.error('[chat]', e.message);

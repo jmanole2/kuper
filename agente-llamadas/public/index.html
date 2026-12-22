@@ -90,6 +90,11 @@
   #mensajes { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 16px; max-height: 470px;
     background: linear-gradient(160deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.12); border-radius: 22px; }
   #mensajes .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cot { align-self: flex-start; width: min(100%, 330px); box-sizing: border-box; background: #fffdf8; color: #2b2620; border-radius: 18px; padding: 16px; display: grid; gap: 4px; text-align: left; flex: none; }
+  .cot small { color: #7a7166; font-size: 12px; } .cot b { font-size: 16px; } .cot .total { font-size: 24px; font-weight: 700; margin: 2px 0 8px; }
+  .cot div { display: flex; gap: 8px; flex-wrap: wrap; } .cot a { flex: 1; text-align: center; white-space: nowrap; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 14px; border-radius: 99px; background: #2b2620; color: #fff; }
+  .cot a + a { background: #1f7a45; }
+  #cotVoz { width: 100%; display: flex; justify-content: center; } #cotVoz:empty, .modo-chat #cotVoz { display: none; }
   .escribiendo { color: #a9a399; font-size: 13px; padding: 0 6px; min-height: 1.2em; }
   #formChat { display: flex; gap: 8px; }
   #formChat input { flex: 1; min-width: 0; border-radius: 99px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #f4f0e8; font: 15px inherit; padding: 13px 18px; outline: none; }
@@ -138,6 +143,7 @@
     </div>
     <p class="estado" id="estado">Toca para llamar</p>
     <p class="nota" id="nota">Te pediremos permiso para usar el micrófono.</p>
+    <div id="cotVoz" aria-live="polite"></div>
     <div id="charla" aria-live="polite"></div>
     <div id="chatbox">
       <div id="mensajes" aria-live="polite"></div>
@@ -214,9 +220,31 @@
       $('como').textContent = `Estás probando como ${c.aplicante.nombre}, de ${c.aplicante.negocio} (${c.aplicante.pais}). Contesta como lo haría el aplicante: si llamas, ${c.asistente} te habla de tus pendientes; en el chat ya te escribió.`;
       $('como').hidden = false;
     }
+    cotiza = c.cotiza === true;
     if (c.chat) iniciarChat(c);
     pon('.pasos', c.pasos, (t, i) => { const li = document.createElement('li'); li.append(Object.assign(document.createElement('span'), { textContent: String(i + 1).padStart(2, '0') }), t); return li; });
   }).catch(() => {});
+
+  // Cotización lista (demos con cotizador): tarjeta con el PDF y para mandarla por WhatsApp.
+  let cotiza = false, sondeo = 0;
+  function tarjetaCot(q) {
+    const el = (t, p) => Object.assign(document.createElement(t), p), url = new URL(q.url, location.origin).href;
+    const d = el('div', { className: 'cot' }), fila = el('div');
+    fila.append(el('a', { href: url, target: '_blank', rel: 'noopener', textContent: 'Ver PDF' }),
+      el('a', { href: `https://wa.me/?text=${encodeURIComponent(`Cotización ${q.folio} · ${q.titulo}\n${q.detalle}\n${q.total}\n${url}`)}`, target: '_blank', rel: 'noopener', textContent: 'Enviar por WhatsApp' }));
+    d.append(el('small', { textContent: `📄 Cotización ${q.folio}` }), el('b', { textContent: q.titulo }), el('small', { textContent: q.detalle }), el('span', { className: 'total', textContent: q.total }), fila);
+    return d;
+  }
+  function vigilarCot(callId) {
+    clearInterval(sondeo); $('cotVoz').replaceChildren();
+    if (!cotiza || !callId) return;
+    let ultima = '', fin = 0;
+    sondeo = setInterval(async () => {
+      if (!enLlamada && ++fin > 8) return clearInterval(sondeo);
+      const q = await fetch(`/api/cotizacion?llamada=${encodeURIComponent(callId)}`).then((r) => r.json()).then((x) => x.cotizacion).catch(() => null);
+      if (q && q.id !== ultima) { ultima = q.id; $('cotVoz').replaceChildren(tarjetaCot(q)); }
+    }, 2000);
+  }
 
   function mostrar(texto, esError = false) {
     estado.textContent = texto;
@@ -276,6 +304,7 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'No se pudo iniciar la llamada.');
       await cliente.startCall(d);
+      vigilarCot(d.callId);
     } catch (e) {
       boton.disabled = false;
       const microfono = /permission|NotAllowed|denied/i.test(String(e?.name) + String(e?.message));
@@ -327,6 +356,7 @@
         if (!r.ok) throw new Error(d.error || 'No pude contestar. Intenta de nuevo.');
         conversacion.push({ rol: 'assistant', texto: d.texto });
         burbuja('assistant', d.texto);
+        if (d.cotizacion) { mensajes.append(tarjetaCot(d.cotizacion)); mensajes.scrollTop = mensajes.scrollHeight; }
       } catch (err) {
         conversacion.pop();
         const aviso = document.createElement('div'); aviso.className = 'msg agent error'; aviso.textContent = err.message;
