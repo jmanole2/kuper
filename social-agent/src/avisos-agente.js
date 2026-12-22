@@ -33,16 +33,17 @@ async function mandar(m) {
 export async function recibir(client, body = {}, { delAgente = false } = {}) {
   const titulo = String(body.titulo || 'El agente necesita que alguien atienda esta conversación').slice(0, 160);
   const texto = String(body.texto || '').slice(0, 2000);
+  const puerta = /en la puerta/i.test(`${titulo} ${texto}`); // hay alguien afuera: les suena a todos, no solo al asesor
   let lead = null;
   try {
     lead = db.upsertLead(client.id, { nombre: body.nombre || undefined, telefono: body.telefono, usuario: body.usuario, origen: body.origen || 'whatsapp', nota: `⚠️ ${titulo}` });
     lead = asignarPorTurno(client, lead); // pasa a un asesor: se le asigna por turnos si no tiene uno
     if (texto) db.getDb().prepare('UPDATE leads SET resumen = ? WHERE id = ?').run(texto.slice(0, 1500), lead.id);
   } catch { /* aviso sin teléfono ni usuario: solo se manda el correo */ }
-  if (lead && delAgente && traspasos.esTraspaso(body)) traspasos.abrir(client, lead, titulo, { urgente: /en la puerta/i.test(`${titulo} ${texto}`) }).catch((e) => console.error('[traspasos]', e.message)); // se recuerda hasta que alguien conteste
+  if (lead && delAgente && traspasos.esTraspaso(body)) traspasos.abrir(client, lead, titulo, { urgente: puerta }).catch((e) => console.error('[traspasos]', e.message)); // se recuerda hasta que alguien conteste
   db.logEvent({ clientId: client.id, tipo: 'aviso_agente', detalle: `${titulo}${lead?.nombre ? ` · ${lead.nombre}` : ''}` });
   // "Te escribió: contéstale…" llega junto con el mensaje, que ya avisó: no suena dos veces.
-  if (!(lead && traspasos.esEspera(titulo) && push.reciente(client.id, lead.id))) push.avisar(client, { titulo: `${body.urgente ? '🔴 ' : ''}${titulo}`, texto: `${lead?.nombre || body.nombre || ''} ${texto}`.trim(), url: lead ? `/app/leads/${lead.id}/chat` : '/app/leads', lead, urgente: body.urgente === true || /en la puerta/i.test(`${titulo} ${texto}`) }).catch(() => {});
+  if (!(lead && traspasos.esEspera(titulo) && push.reciente(client.id, lead.id))) push.avisar(client, { titulo: `${body.urgente ? '🔴 ' : ''}${titulo}`, texto: `${lead?.nombre || body.nombre || ''} ${texto}`.trim(), url: lead ? `/app/leads/${lead.id}/chat` : '/app/leads', lead: lead && puerta ? { ...lead, asignado_id: null } : lead, urgente: body.urgente === true || puerta }).catch(() => {});
 
   // Si el lead tiene asesor, el correo le llega a él (y al correo de avisos del cliente).
   const asesor = lead?.asignado_id ? db.getUser(lead.asignado_id) : null;

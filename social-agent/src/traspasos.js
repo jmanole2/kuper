@@ -120,7 +120,7 @@ export async function revisar(client, { ahora = hooks.ahora() } = {}) {
     for (const t of lista) {
       marcar.run(iso(ahora), t.id);
       const min = Math.round((ahora - utc(t.creado_at)) / 60000);
-      push.avisar(client, { titulo: `🔔 ${nombreDe(t)} sigue esperando (${espera(min)})`, texto: 'Está esperando que alguien del equipo le conteste.', url: `/app/leads/${t.lead_id}/chat`, lead: { id: t.lead_id, asignado_id: t.asignado_id } }).catch(() => {});
+      push.avisar(client, { titulo: `🔔 ${nombreDe(t)} sigue esperando (${espera(min)})`, texto: 'Está esperando que alguien del equipo le conteste.', url: `/app/leads/${t.lead_id}/chat`, lead: { id: t.lead_id, asignado_id: /en la puerta/i.test(t.titulo || '') ? null : t.asignado_id } }).catch(() => {});
     }
     await correo(client, asesor, lista, ahora).catch((e) => db.logEvent({ clientId: client.id, tipo: 'traspaso_error', detalle: `correo: ${e.message}` }));
     await whatsapp(client, asesor, lista).catch(() => {});

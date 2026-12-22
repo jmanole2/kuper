@@ -78,3 +78,14 @@ test('panel abierto: cada quien ve sus avisos una vez; en horario del equipo avi
     const nadie = await fetch(`${base}/app/avisos/nuevos`, { redirect: 'manual' }); assert.equal(nadie.status, 302);
   } finally { server.close(); }
 });
+
+test('cliente en la puerta: les suena a todos aunque el lead tenga asesor', async () => {
+  const lead = db.upsertLead(c.id, { telefono: '5577771111', nombre: 'Leo' });
+  db.getDb().prepare('UPDATE leads SET asignado_id = ? WHERE id = ?').run(ana.id, lead.id);
+  const { recibir } = await import('../src/avisos-agente.js');
+  const antes = push.nuevos(c.id, null).ultimo;
+  await recibir(db.getClient(c.id), { titulo: 'Pide hablar con alguien', telefono: '5577771111' }, { delAgente: true });
+  await recibir(db.getClient(c.id), { titulo: 'Cliente en la puerta: atiéndelo ya', telefono: '5577771111', urgente: true }, { delAgente: true });
+  assert.equal(push.nuevos(c.id, beto.id, antes).avisos.length, 1);
+  assert.equal(push.nuevos(c.id, ana.id, antes).avisos.length, 2);
+});
