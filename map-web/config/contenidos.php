@@ -322,6 +322,23 @@ $CONTENIDOS = [
 ]],
 
 /* ============================================================ 06 MAP EN MOVIMIENTO */
+'galeria' => ['titulo' => '06b · Galería', 'ruta' => '/galeria', 'secciones' => [
+    'SEO' => [
+        'seo_titulo'      => ['Título SEO', 'text', 'Galería de empresas sociales'],
+        'seo_descripcion' => ['Metadescripción', 'textarea', 'Productos, servicios y personas detrás de las empresas sociales que forman parte del MAP.'],
+        'seo_imagen'      => ['Imagen para compartir', 'image', ''],
+    ],
+    'Encabezado' => [
+        'h1'    => ['Título H1', 'text', 'De emprendedor [[a emprendedor]]'],
+        'intro' => ['Introducción', 'textarea', 'Productos, servicios y personas detrás de las empresas sociales que forman parte del MAP.'],
+        'sticker_portada' => ['Sticker de portada (PNG transparente)', 'image', '/assets/img/galeria/portada-de-emprendedor.webp'],
+    ],
+    'Inicio' => [
+        'tira_titulo' => ['Título de la tira de stickers en Inicio', 'text', 'Hecho por empresas sociales MAP'],
+        'tira_cta'    => ['Botón de la tira', 'text', 'Ver galería'],
+    ],
+]],
+
 'historias' => ['titulo' => '06 · MAP en movimiento', 'ruta' => '/historias', 'secciones' => [
     'SEO' => [
         'seo_titulo'      => ['Título SEO', 'text', 'MAP en movimiento'],

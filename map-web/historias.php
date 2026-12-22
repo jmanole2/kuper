@@ -50,6 +50,7 @@ $kit = c('historias', 'prensa_kit');
         <?php foreach ($categorias as $k => $cat): if (empty($conteos[$k])) continue; ?>
             <a href="/historias?tipo=<?= e($k) ?>"<?= $tipo === $k ? ' aria-current="page"' : '' ?>><?= e($cat['titulo']) ?></a>
         <?php endforeach; ?>
+        <a href="/galeria">Galería</a>
     </nav>
     <?php if ($tipo && isset($categorias[$tipo])): ?><p class="lead"><?= e($categorias[$tipo]['texto']) ?></p><?php endif; ?>
 

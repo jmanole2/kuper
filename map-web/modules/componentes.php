@@ -193,3 +193,51 @@ function video_youtube(?string $url, string $titulo): string
         . '<img src="https://i.ytimg.com/vi/' . e($id) . '/hqdefault.jpg" alt="' . e($titulo) . '" loading="lazy" width="480" height="360">'
         . '<button type="button" class="play" aria-label="Reproducir video: ' . e($titulo) . '"></button></div>';
 }
+
+/* ---------- Galería / stickers ---------- */
+
+/** Giro y retraso pseudoaleatorios pero estables por id (no cambian en cada carga: mejor para caché). */
+function sticker_vars(int $id): string
+{
+    $rot = (($id * 37) % 15) - 7;          // -7° a 7°
+    $del = (($id * 53) % 40) / 10;         // 0 a 3.9 s
+    $dur = 5 + (($id * 29) % 30) / 10;     // 5 a 7.9 s
+    return "--rot:{$rot}deg;--del:-{$del}s;--dur:{$dur}s";
+}
+
+/** Un sticker de la galería. $abrir = true lo vuelve botón que abre el visor. */
+function sticker_galeria(array $g, bool $abrir = true): string
+{
+    $empresa = trim((string)$g['empresa']);
+    $alt = trim($g['titulo'] . ($empresa ? ' · ' . $empresa : ''));
+    $clase = 'stk' . (!empty($g['sticker']) ? ' stk--anim' : '');
+    $img = img($g['imagen'], $alt, 'stk__img');
+    $data = ' data-empresa="' . e(slugify($empresa)) . '"';
+    if (!$abrir) return '<span class="' . $clase . '" style="' . sticker_vars((int)$g['id']) . '"' . $data . '>' . $img . '</span>';
+    return '<figure class="' . $clase . '" style="' . sticker_vars((int)$g['id']) . '"' . $data . '>'
+        . '<button type="button" class="stk__btn" data-visor data-src="' . e(media($g['imagen'])) . '" data-titulo="' . e($g['titulo']) . '" data-empresa-nombre="' . e($empresa) . '"'
+        . (!empty($g['ficha']) ? ' data-ficha="' . e($g['ficha']) . '"' : '') . ' aria-label="Ampliar: ' . e($alt) . '">' . $img . '</button>'
+        . ($empresa ? '<figcaption class="stk__pie">' . e($empresa) . '</figcaption>' : '')
+        . '</figure>';
+}
+
+/** Tira de stickers en movimiento (Inicio). */
+function tira_stickers(int $n = 14): string
+{
+    $items = filas('SELECT * FROM galeria WHERE publicado = 1 ORDER BY orden ASC, id ASC LIMIT ' . (int)$n);
+    if (count($items) < 4) return '';
+    $una = '';
+    foreach ($items as $g) $una .= sticker_galeria($g, false);
+    ob_start(); ?>
+    <section class="tira" aria-labelledby="tira-titulo">
+        <div class="contenedor tira__cab">
+            <h2 class="titulo-md" id="tira-titulo"><?= ch('galeria', 'tira_titulo') ?></h2>
+            <a class="enlace" href="/galeria"><?= ce('galeria', 'tira_cta') ?> →</a>
+        </div>
+        <div class="tira__pista" aria-hidden="true">
+            <div class="tira__fila"><?= $una ?></div>
+            <div class="tira__fila"><?= $una ?></div>
+        </div>
+    </section>
+    <?php return ob_get_clean();
+}

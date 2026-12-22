@@ -55,6 +55,7 @@ function media(?string $archivo, string $placeholder = '/assets/img/placeholder.
 {
     if (!$archivo) return $placeholder;
     if (preg_match('#^https?://#', $archivo)) return $archivo;
+    if (str_starts_with($archivo, '/assets/')) return $archivo;
     return '/uploads/' . ltrim($archivo, '/');
 }
 
@@ -64,7 +65,7 @@ function img(?string $archivo, string $alt, string $clase = '', bool $lazy = tru
     $src = media($archivo);
     $dim = '';
     if ($archivo && !preg_match('#^https?://#', $archivo)) {
-        $f = ROOT . '/uploads/' . ltrim($archivo, '/');
+        $f = str_starts_with($archivo, '/assets/') ? ROOT . $archivo : ROOT . '/uploads/' . ltrim($archivo, '/');
         if (is_file($f) && ($i = @getimagesize($f))) $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"';
     }
     return '<img src="' . e($src) . '" alt="' . e(plano($alt)) . '"' . $dim

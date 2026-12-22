@@ -97,6 +97,9 @@ $heroFoto   = c('inicio', 'hero_foto');
 </section>
 <?php endif; ?>
 
+<!-- Tira de stickers (galería) -->
+<?= tira_stickers() ?>
+
 <!-- Componentes -->
 <section class="contenedor seccion">
     <div class="grid-2 grid-2--abajo">
@@ -124,7 +127,11 @@ $heroFoto   = c('inicio', 'hero_foto');
             <?= cp('inicio', 'evolve_texto') ?>
             <div><a class="btn btn--lima" href="/ecosistema#evolve"><?= ce('inicio', 'evolve_cta') ?></a></div>
         </div>
-        <div class="bloque-color__foto"><?php if ($f = c('inicio', 'evolve_foto')) echo img($f, 'evolve'); ?></div>
+        <div class="bloque-color__foto<?= c('inicio', 'evolve_foto') ? '' : ' bloque-color__foto--stickers' ?>">
+            <?php if ($f = c('inicio', 'evolve_foto')): echo img($f, 'evolve');
+            else: foreach (filas('SELECT * FROM galeria WHERE publicado = 1 AND sticker = 1 ORDER BY RAND() LIMIT 3') as $g) echo sticker_galeria($g, false);
+            endif; ?>
+        </div>
     </div>
 </section>
 

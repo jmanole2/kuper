@@ -17,13 +17,14 @@ $logo = c('global', 'logo_blanco') ?: c('global', 'logo');
         <div class="pie__top">
             <div class="pie__marca">
                 <a href="/" aria-label="MAP · Inicio">
-                    <img src="<?= e($logo ? media($logo) : '/assets/img/logo-map-blanco.svg') ?>" alt="MAP" width="140" height="52" loading="lazy">
+                    <img src="<?= e($logo ? media($logo) : '/assets/img/logo-map.webp') ?>" alt="MAP · Mexico Accelerator Programme" width="360" height="205" loading="lazy">
                 </a>
                 <p class="pie__claim"><?= ce('global', 'claim') ?></p>
                 <p class="pie__firma"><?= ce('global', 'firma') ?></p>
             </div>
             <nav class="pie__nav" aria-label="Pie de página">
                 <a href="/contacto">Contacto</a>
+                <a href="/galeria">Galería</a>
                 <a href="/historias#prensa">Sala de prensa</a>
                 <a href="#newsletter" data-ir-newsletter>Newsletter</a>
                 <a href="/empresas-sociales">Directorio</a>

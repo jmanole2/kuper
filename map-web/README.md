@@ -44,6 +44,10 @@ php -S localhost:8000 -t . router.php
 
 `router.php` imita las reglas del `.htaccess` (URLs limpias, sitemap, robots, carpetas bloqueadas).
 
+## Galería
+
+En el admin: **Galería**. Cada imagen lleva descripción (texto alternativo), empresa y si se anima como sticker. Las imágenes iniciales viven en `assets/img/galeria/` y se cargan con `sql/schema.sql`. La página pública es `/galeria`; una tira animada aparece en Inicio.
+
 ## Directorio de empresas
 
 En el admin: **Empresas → Importar CSV**, con el CSV que se exporta de la hoja "Directorio de empresas sociales". Si una empresa ya existe (por nombre) se actualiza; las nuevas entran como borrador.

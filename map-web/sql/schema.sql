@@ -163,6 +163,20 @@ CREATE TABLE IF NOT EXISTS aliados (
   actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS galeria (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  imagen VARCHAR(255) NOT NULL DEFAULT '',
+  titulo VARCHAR(200) NOT NULL DEFAULT '',
+  empresa VARCHAR(150) NOT NULL DEFAULT '',
+  empresa_id INT UNSIGNED NULL,
+  sticker TINYINT(1) NOT NULL DEFAULT 1,
+  publicado TINYINT(1) NOT NULL DEFAULT 0,
+  orden INT NOT NULL DEFAULT 0,
+  creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_galeria_pub (publicado, orden)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ---------- Datos iniciales ----------
 
 INSERT IGNORE INTO ajustes (clave, valor) VALUES
@@ -206,3 +220,35 @@ INSERT INTO faqs (pregunta, respuesta, grupo, publicado, orden) VALUES
  ('¿Qué pasa si mi empresa no es seleccionada?', 'Recibirás una respuesta sobre tu postulación. Podrás explorar futuras convocatorias del MAP u otros programas de New Ventures.', 'Acompañamiento y postulación', 1, 16),
  ('¿Qué sucede después de la aceleración?', 'Al concluir la aceleración, podrás acceder a mentorías especializadas, aprendizaje entre pares e Investment Readiness según tus necesidades y criterios de acceso. También podrás integrarte a Red Colectiva, la red de New Ventures. Sigues siendo parte de la Comunidad MAP. Una vez MAP, siempre MAP.', 'Acompañamiento y postulación', 1, 17),
  ('¿Cómo inicio mi postulación?', 'Consulta las bases y completa el formulario oficial en aceleracionmap.com. Ten a la mano información financiera, datos de impacto y tu visión de crecimiento.', 'Acompañamiento y postulación', 1, 18);
+
+-- Galería: stickers enviados por New Ventures (oct 2026).
+INSERT INTO galeria (imagen, titulo, empresa, publicado, orden) VALUES
+ ('/assets/img/galeria/grupo-promesa-1.webp', 'Caja de cartón con envases y materiales reciclables', 'Grupo Promesa', 1, 1),
+ ('/assets/img/galeria/grupo-promesa-2.webp', 'Ilustración de planeta, plantas, aerogenerador y contenedor de reciclaje', 'Grupo Promesa', 1, 2),
+ ('/assets/img/galeria/la-cana-1.webp', 'Conejos tejidos a mano en colores pastel', 'La Caña', 1, 3),
+ ('/assets/img/galeria/la-cana-2.webp', 'Rinoceronte morado tejido a mano', 'La Caña', 1, 4),
+ ('/assets/img/galeria/la-cana-3.webp', 'Cebra tejida a mano', 'La Caña', 1, 5),
+ ('/assets/img/galeria/la-cana-4.webp', 'Gato negro tejido con sombrero de bruja', 'La Caña', 1, 6),
+ ('/assets/img/galeria/la-cana-5.webp', 'Muñeca bailarina tejida a mano', 'La Caña', 1, 7),
+ ('/assets/img/galeria/la-cana-6.webp', 'Muñeca catrina tejida a mano con vestido morado', 'La Caña', 1, 8),
+ ('/assets/img/galeria/gexus-1.webp', 'Vaca, ovejas, cerdo, cabra y gallinas en el campo', 'Gexus', 1, 9),
+ ('/assets/img/galeria/gexus-2.webp', 'Vaca, gallo y cerdo con circuito digital', 'Gexus', 1, 10),
+ ('/assets/img/galeria/gexus-3.webp', 'Planta con raíces iluminadas en el suelo', 'Gexus', 1, 11),
+ ('/assets/img/galeria/gexus-4.webp', 'Hoja con microorganismos vista al microscopio', 'Gexus', 1, 12),
+ ('/assets/img/galeria/cambiando-modelos-1.webp', 'Modelo con prótesis de pierna sentada en una silla', 'Cambiando Modelos', 1, 13),
+ ('/assets/img/galeria/cambiando-modelos-2.webp', 'Modelo con lentes de sol y camisa azul', 'Cambiando Modelos', 1, 14),
+ ('/assets/img/galeria/jangala-1.webp', 'Tres tabletas de chocolate Jangala', 'Jangala', 1, 15),
+ ('/assets/img/galeria/jangala-2.webp', 'Tableta de chocolate sobre granos de cacao', 'Jangala', 1, 16),
+ ('/assets/img/galeria/jangala-3.webp', 'Manos sosteniendo granos de cacao', 'Jangala', 1, 17),
+ ('/assets/img/galeria/ecolana-1.webp', 'Caja de cartón sonriente', 'Ecolana', 1, 18),
+ ('/assets/img/galeria/ecolana-2.webp', 'Bolsas de plástico sonrientes', 'Ecolana', 1, 19),
+ ('/assets/img/galeria/ecolana-3.webp', 'Lata de aluminio sonriente', 'Ecolana', 1, 20),
+ ('/assets/img/galeria/vero-amore-1.webp', 'Ciclo de sostenibilidad, sabor y salud alrededor del planeta', 'Vero Amore', 1, 21),
+ ('/assets/img/galeria/vero-amore-2.webp', 'Caja de Açaí Express', 'Vero Amore', 1, 22),
+ ('/assets/img/galeria/vero-amore-3.webp', 'Tres empaques de Awära', 'Vero Amore', 1, 23),
+ ('/assets/img/galeria/rutopia-1.webp', 'Ruta de viaje con auto y punto de destino', 'Rutopía', 1, 24),
+ ('/assets/img/galeria/semillero-tuux-1.webp', 'Ilustración de artesana tejiendo en telar de cintura', 'Semillero y Tuux', 1, 25),
+ ('/assets/img/galeria/semillero-tuux-2.webp', 'Manos tejiendo una canasta de fibra natural', 'Semillero y Tuux', 1, 26),
+ ('/assets/img/galeria/semillero-tuux-3.webp', 'Ilustración de artesana tejiendo en telar', 'Semillero y Tuux', 1, 27),
+ ('/assets/img/galeria/tuux-1.webp', 'Artesana tejiendo en telar de cintura al aire libre', 'Tuux', 1, 28),
+ ('/assets/img/galeria/tuux-2.webp', 'Artesana con piezas de palma tejida', 'Tuux', 1, 29);

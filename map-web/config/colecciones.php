@@ -124,4 +124,16 @@ $COLECCIONES = [
     ],
 ],
 
+'galeria' => [
+    'titulo' => 'Galería', 'singular' => 'imagen', 'ruta' => null,
+    'lista' => ['imagen', 'empresa', 'titulo'], 'orden' => 'orden ASC, id ASC',
+    'campos' => [
+        'imagen'     => ['Imagen', 'image', ['requerido' => true, 'ayuda' => 'PNG o WebP recortado con fondo transparente (estilo sticker). Máx. 900 px de lado.']],
+        'titulo'     => ['Descripción', 'text', ['requerido' => true, 'ayuda' => 'Qué se ve en la imagen. Es el texto alternativo para Google y lectores de pantalla.']],
+        'empresa'    => ['Empresa', 'text', ['ayuda' => 'Nombre visible. Las imágenes se agrupan por este nombre en los filtros.']],
+        'empresa_id' => ['Ficha del directorio', 'empresa', ['ayuda' => 'Opcional. Si la empresa ya está publicada en el directorio, el visor enlaza a su ficha.']],
+        'sticker'    => ['Animación', 'bool', ['ayuda' => 'Si está activo, la imagen flota suavemente.']],
+    ],
+],
+
 ];

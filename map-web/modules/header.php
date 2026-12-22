@@ -20,7 +20,7 @@ $logo = c('global', 'logo');
             <?php if ($logo): ?>
                 <img src="<?= e(media($logo)) ?>" alt="MAP · Mexico Accelerator Programme" width="120" height="44">
             <?php else: ?>
-                <img src="/assets/img/logo-map.svg" alt="MAP · Mexico Accelerator Programme" width="120" height="44">
+                <img src="/assets/img/logo-map.webp" alt="MAP · Mexico Accelerator Programme" width="360" height="205">
             <?php endif; ?>
         </a>
         <button class="cab__toggle" type="button" aria-expanded="false" aria-controls="menu-principal">

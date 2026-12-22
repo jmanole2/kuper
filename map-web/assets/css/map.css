@@ -121,7 +121,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- Encabezado ---------- */
 .cab { position: sticky; top: 0; z-index: 50; background: rgba(243, 241, 242, .96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--linea); }
 .cab__in { max-width: var(--ancho); margin: 0 auto; padding: 14px var(--pad); display: flex; align-items: center; gap: 28px; }
-.cab__logo img { height: 44px; width: auto; }
+.cab__logo img { height: 50px; width: auto; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+.cab__logo:hover img { transform: rotate(-4deg) scale(1.05); }
 .cab__nav { display: flex; align-items: center; gap: 24px; flex: 1; }
 .cab__nav ul { list-style: none; display: flex; gap: 20px; flex: 1; flex-wrap: wrap; }
 .cab__nav ul a { color: var(--carbon); text-decoration: none; font-weight: 700; font-size: 15px; padding: 6px 0; border-bottom: 2px solid transparent; }
@@ -402,7 +403,7 @@ textarea { resize: vertical; }
 .pie__in { padding-top: 64px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 36px; }
 .pie__top { display: flex; gap: 48px; flex-wrap: wrap; justify-content: space-between; }
 .pie__marca { flex: 1 1 380px; display: flex; flex-direction: column; gap: 14px; }
-.pie__marca img { height: 52px; width: auto; }
+.pie__marca img { height: 72px; width: auto; }
 .pie__claim { font-family: var(--display); font-size: 22px; font-weight: 800; color: var(--lima); }
 .pie__firma { font-size: 15px; line-height: 1.5; max-width: 520px; }
 .pie__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; font-size: 15px; align-content: start; }
@@ -424,3 +425,93 @@ textarea { resize: vertical; }
 
 /* ---------- 404 ---------- */
 .error-404 { align-items: flex-start; min-height: 60vh; justify-content: center; }
+
+/* ==========================================================================
+   Stickers animados + Galería
+   ========================================================================== */
+@keyframes flotar {
+    0%, 100% { transform: translateY(0) rotate(var(--rot, 0deg)); }
+    50%      { transform: translateY(-10px) rotate(calc(var(--rot, 0deg) * -1)); }
+}
+@keyframes bambolea {
+    0%, 100% { transform: rotate(-8deg) scale(1); }
+    25%      { transform: rotate(6deg) scale(1.06); }
+    50%      { transform: rotate(-4deg) scale(1); }
+    75%      { transform: rotate(10deg) scale(1.04); }
+}
+@keyframes aparece {
+    0%   { opacity: 0; transform: scale(.4) rotate(calc(var(--rot, 0deg) * 4)); }
+    70%  { opacity: 1; transform: scale(1.08) rotate(calc(var(--rot, 0deg) * -1)); }
+    100% { opacity: 1; transform: scale(1) rotate(var(--rot, 0deg)); }
+}
+@keyframes desliza { to { transform: translateX(-100%); } }
+
+/* Sellos circulares (¡Postúlate!, Convocatoria…) con bamboleo */
+.sticker { animation: bambolea 4.5s ease-in-out infinite; transform-origin: 50% 50%; box-shadow: 0 10px 24px rgba(35,35,35,.22); }
+.sticker--xl { animation-duration: 5.5s; }
+.sticker:hover { animation-play-state: paused; }
+
+/* Sticker de imagen recortada */
+.stk { margin: 0; display: inline-block; transform: rotate(var(--rot, 0deg)); filter: drop-shadow(0 10px 16px rgba(35,35,35,.18)); }
+.stk--anim { animation: flotar var(--dur, 6s) ease-in-out var(--del, 0s) infinite; }
+.stk__img { width: 100%; height: auto; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.stk__btn { all: unset; cursor: zoom-in; display: block; border-radius: 18px; transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .35s; }
+.stk__btn:hover, .stk__btn:focus-visible { transform: scale(1.1) rotate(calc(var(--rot, 0deg) * -1.5)); filter: drop-shadow(0 22px 26px rgba(35,35,35,.28)); }
+.stk__btn:focus-visible { outline: 3px solid var(--rosa); outline-offset: 6px; }
+.stk__btn:active { transform: scale(.96); }
+.stk__pie { margin-top: 10px; text-align: center; font: 800 13px/1.2 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--gris); }
+
+.galeria { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(20px, 3vw, 40px); align-items: center; justify-items: center; }
+.galeria .stk { width: 100%; max-width: 260px; }
+.galeria .stk:nth-child(5n+2) { max-width: 220px; }
+.galeria .stk:nth-child(7n+3) { max-width: 280px; }
+.galeria .stk.js-oculto { display: none; }
+.galeria.js-anim .stk { opacity: 0; }
+.galeria.js-anim .stk.visto { animation: aparece .7s cubic-bezier(.34,1.56,.64,1) both, flotar var(--dur, 6s) ease-in-out calc(.7s + var(--del, 0s) * -1) infinite; }
+.galeria.js-anim .stk.visto:not(.stk--anim) { animation: aparece .7s cubic-bezier(.34,1.56,.64,1) both; }
+
+.chips button { padding: 10px 18px; border-radius: 999px; border: 2px solid var(--carbon); background: transparent; color: var(--carbon); font-weight: 800; font-size: 15px; cursor: pointer; transition: background .2s, color .2s, transform .2s; }
+.chips button:hover { transform: translateY(-2px); }
+.chips button[aria-pressed="true"] { background: var(--carbon); color: var(--blanco); }
+
+.gal-cab .cabecera__in { padding-right: clamp(0px, 30vw, 380px); }
+.gal-cab__sticker { position: absolute; right: max(var(--pad), calc((100vw - var(--ancho)) / 2 + var(--pad))); top: 50%; width: clamp(200px, 26vw, 340px); margin-top: calc(clamp(200px, 26vw, 340px) * -.45); filter: drop-shadow(0 14px 24px rgba(0,0,0,.45)); }
+@media (max-width: 760px) {
+    .gal-cab .cabecera__in { padding-right: var(--pad); padding-bottom: 150px; }
+    .gal-cab__sticker { top: auto; bottom: 18px; right: var(--pad); width: 150px; margin-top: 0; }
+    .chips[data-filtro-galeria] { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad) 10px; scrollbar-width: none; }
+    .chips[data-filtro-galeria] button { flex: 0 0 auto; }
+    .galeria { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Visor (lightbox) */
+.visor { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; color: var(--blanco); }
+.visor::backdrop { background: rgba(35,35,35,.92); backdrop-filter: blur(4px); }
+.visor[open] { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.visor__fig { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: min(820px, 80vw); }
+.visor__fig img { max-height: 70vh; width: auto; filter: drop-shadow(0 20px 40px rgba(0,0,0,.5)); animation: aparece .5s cubic-bezier(.34,1.56,.64,1) both; --rot: -2deg; }
+.visor__fig figcaption { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+.visor__fig strong { font: 900 24px/1.1 var(--display); text-transform: uppercase; color: var(--lima); }
+.visor__cerrar, .visor__nav { background: var(--blanco); color: var(--carbon); border: 0; width: 52px; height: 52px; border-radius: 50%; font: 900 24px/1 var(--display); cursor: pointer; flex: 0 0 auto; transition: transform .2s; }
+.visor__cerrar:hover, .visor__nav:hover { transform: scale(1.1); background: var(--lima); }
+.visor__cerrar { position: fixed; top: 20px; right: 20px; }
+@media (max-width: 760px) { .visor__nav { position: fixed; bottom: 20px; } .visor__nav--ant { left: 20px; } .visor__nav--sig { right: 20px; } .visor__fig { max-width: 92vw; } }
+
+/* Tira de stickers en movimiento (Inicio) */
+.tira { padding: clamp(56px, 7vw, 88px) 0; overflow: hidden; background: var(--fondo); }
+.tira__cab { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+.tira__pista { display: flex; width: max-content; }
+.tira__pista:hover .tira__fila { animation-play-state: paused; }
+.tira__fila { display: flex; align-items: center; gap: 36px; padding: 24px 18px; animation: desliza 60s linear infinite; }
+.tira .stk { height: 190px; flex: 0 0 auto; }
+.tira .stk:nth-child(3n) { height: 160px; }
+.tira .stk:nth-child(4n+1) { height: 215px; }
+.tira .stk .stk__img { height: 100%; width: auto; max-width: 320px; object-fit: contain; }
+@media (max-width: 760px) { .tira .stk { height: 140px; } .tira .stk:nth-child(3n) { height: 120px; } .tira .stk:nth-child(4n+1) { height: 155px; } }
+@media (prefers-reduced-motion: reduce) { .galeria.js-anim .stk { opacity: 1; } }
+.bloque-color__foto--stickers { position: relative; display: grid; place-items: center; min-height: 360px; background: radial-gradient(circle at 60% 40%, rgba(181,253,86,.25), transparent 60%), var(--morado); }
+.bloque-color__foto--stickers .stk { position: absolute; width: 44%; }
+.bloque-color__foto--stickers .stk:nth-child(1) { top: 10%; left: 8%; }
+.bloque-color__foto--stickers .stk:nth-child(2) { top: 30%; right: 6%; width: 40%; }
+.bloque-color__foto--stickers .stk:nth-child(3) { bottom: 8%; left: 26%; width: 38%; }
+.bloque-color__foto--stickers .stk__img, .tira .stk__img, .galeria .stk__img { height: auto; object-fit: contain; }

@@ -95,6 +95,69 @@
         if (a) evento(a.dataset.evento, { origen: a.dataset.origen || '' });
     });
 
+    // ---------- Galería: aparición, filtro por empresa y visor ----------
+    var galeria = document.querySelector('[data-galeria]');
+    var calma = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (galeria) {
+        var stks = Array.prototype.slice.call(galeria.querySelectorAll('.stk'));
+
+        if (!calma && 'IntersectionObserver' in window) {
+            galeria.classList.add('js-anim');
+            var io = new IntersectionObserver(function (ents) {
+                ents.forEach(function (en, i) {
+                    if (!en.isIntersecting) return;
+                    en.target.style.animationDelay = (i * 70) + 'ms, ' + ((i * 70 + 700) / 1000) + 's';
+                    en.target.classList.add('visto');
+                    io.unobserve(en.target);
+                });
+            }, { rootMargin: '0px 0px -8% 0px' });
+            stks.forEach(function (s) { io.observe(s); });
+        }
+
+        var filtro = document.querySelector('[data-filtro-galeria]');
+        if (filtro) filtro.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-filtro]');
+            if (!b) return;
+            filtro.querySelectorAll('[data-filtro]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+            stks.forEach(function (s) {
+                var ver = !b.dataset.filtro || s.dataset.empresa === b.dataset.filtro;
+                s.classList.toggle('js-oculto', !ver);
+                if (ver && !calma) { s.classList.remove('visto'); void s.offsetWidth; s.classList.add('visto'); }
+            });
+            evento('filtro_galeria', { empresa: b.dataset.filtro || 'todas' });
+        });
+
+        var dlg = document.querySelector('[data-visor-dialogo]');
+        if (dlg && typeof dlg.showModal === 'function') {
+            var vImg = dlg.querySelector('[data-visor-img]'), vEmp = dlg.querySelector('[data-visor-empresa]'),
+                vTit = dlg.querySelector('[data-visor-titulo]'), vFicha = dlg.querySelector('[data-visor-ficha]'), actual = 0;
+            var enVista = function () { return stks.filter(function (s) { return !s.classList.contains('js-oculto'); }); };
+            var mostrar = function (i) {
+                var lista = enVista(); if (!lista.length) return;
+                actual = (i + lista.length) % lista.length;
+                var b = lista[actual].querySelector('[data-visor]');
+                vImg.style.animation = 'none'; void vImg.offsetWidth; vImg.style.animation = '';
+                vImg.src = b.dataset.src; vImg.alt = b.dataset.titulo;
+                vEmp.textContent = b.dataset.empresaNombre || ''; vTit.textContent = b.dataset.titulo || '';
+                if (b.dataset.ficha) { vFicha.href = b.dataset.ficha; vFicha.hidden = false; } else vFicha.hidden = true;
+            };
+            galeria.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-visor]'); if (!b) return;
+                mostrar(enVista().indexOf(b.closest('.stk')));
+                dlg.showModal();
+                evento('ver_imagen_galeria', { empresa: b.dataset.empresaNombre || '' });
+            });
+            dlg.querySelector('[data-visor-cerrar]').addEventListener('click', function () { dlg.close(); });
+            dlg.querySelector('[data-visor-ant]').addEventListener('click', function () { mostrar(actual - 1); });
+            dlg.querySelector('[data-visor-sig]').addEventListener('click', function () { mostrar(actual + 1); });
+            dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+            dlg.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowLeft') mostrar(actual - 1);
+                if (e.key === 'ArrowRight') mostrar(actual + 1);
+            });
+        }
+    }
+
     // Aviso si el formulario se envió sin JavaScript (?enviado=1)
     var qs = new URLSearchParams(location.search);
     if (qs.has('enviado') || qs.has('error')) {
