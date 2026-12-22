@@ -342,12 +342,15 @@ export const TEMAS_BASE = [
 ];
 export const temas = (client) => (Array.isArray(client?.config?.temas) && client.config.temas.length ? client.config.temas : TEMAS_BASE);
 
-/** Horario del equipo (para "fuera de horario"): client.config.horario_equipo = { dias: [1..5], de: 8, a: 18 }. */
+/** Horario del equipo (para "fuera de horario"): client.config.horario_equipo = { dias: [1..5], de: 8, a: 18, distinto: { dia: 5, a: 15 } }.
+ *  `distinto` (opcional): un día que sale a otra hora, p. ej. los viernes. */
 export const horarioEquipo = (client) => ({ dias: [1, 2, 3, 4, 5], de: 8, a: 18, ...(client?.config?.horario_equipo || {}) });
 
 /** Cuándo contesta la IA: 'siempre' (por defecto) o 'fuera_de_horario' (el equipo atiende en su horario). */
 export const MODOS_IA = { siempre: 'Siempre (las 24 horas)', fuera_de_horario: 'Solo fuera del horario del equipo' };
-export const horarioIA = (client) => ({ modo: MODOS_IA[client?.config?.ia_modo] ? client.config.ia_modo : 'siempre', ...horarioEquipo(client), tz: config.timezone });
+export const horarioIA = (client) => ({ modo: MODOS_IA[client?.config?.ia_modo] ? client.config.ia_modo : 'siempre', ...hoyEquipo(client), tz: config.timezone });
+/** El horario con la hora de salida de HOY: el agente de WhatsApp lo lee cada minuto y así respeta el día que salen antes. */
+function hoyEquipo(client) { const { distinto, ...h } = horarioEquipo(client); return distinto && partes(new Date()).dia === distinto.dia ? { ...h, a: distinto.a } : h; }
 /** ¿Está el equipo en su horario en este momento? (hora del panel). */
 export function enHorarioEquipo(client, t = Date.now()) { return enHorario(horarioEquipo(client), t); }
 /** Horario propio de las llamadas: 'igual' (sigue el de WhatsApp), 'siempre' o 'fuera_de_horario' (con sus días y horas). */
@@ -371,7 +374,7 @@ export function guardarHorarioLlamadas(client, body = {}) {
 function enHorario(h, t = Date.now()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: config.timezone, hourCycle: 'h23', weekday: 'short', hour: '2-digit' }).formatToParts(t).map((x) => [x.type, x.value]));
   const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
-  return h.dias.map(Number).includes(dia) && Number(p.hour) >= h.de && Number(p.hour) < h.a;
+  return h.dias.map(Number).includes(dia) && Number(p.hour) >= h.de && Number(p.hour) < (h.distinto?.dia === dia ? h.distinto.a : h.a);
 }
 /**
  * Quién contesta una llamada que entra ahora: 'ia' (la asistente) o 'equipo' (la pasa al asesor).
@@ -390,8 +393,10 @@ export function guardarHorario(client, body = {}) {
   const de = Number(body.de), a = Number(body.a);
   if (!dias.length) throw new Error('Elige al menos un día del equipo.');
   if (!(de >= 0 && de <= 23 && a >= 1 && a <= 24 && a > de)) throw new Error('La hora de salida debe ser después de la de entrada.');
+  const dd = body.distinto_dia === undefined || body.distinto_dia === '' ? null : Number(body.distinto_dia), da = Number(body.distinto_a);
+  if (dd !== null && !(dias.includes(dd) && da > de && da <= 24)) throw new Error('El día con otra salida debe ser un día del equipo, y su hora de salida debe ser después de la de entrada.');
   const modo = MODOS_IA[body.ia_modo] ? body.ia_modo : 'siempre';
-  db.updateClient(client.id, { config: { ...client.config, ia_modo: modo, horario_equipo: { dias: [...new Set(dias)].sort(), de, a } } });
+  db.updateClient(client.id, { config: { ...client.config, ia_modo: modo, horario_equipo: { dias: [...new Set(dias)].sort(), de, a, ...(dd !== null ? { distinto: { dia: dd, a: da } } : {}) } } });
   return db.getClient(client.id);
 }
 
@@ -435,7 +440,7 @@ export function analitica(client, { dias = null, desde: desdeTxt = '', hasta: ha
   const porLead = new Map();
   for (const m of msgs) { if (!porLead.has(m.lead_id)) porLead.set(m.lead_id, []); porLead.get(m.lead_id).push(m); }
   const h = horarioEquipo(client);
-  const enHorario = (dt) => { const p = partes(dt); return h.dias.includes(p.dia) && p.hora >= h.de && p.hora < h.a; };
+  const enHorario = (dt) => { const p = partes(dt); return h.dias.includes(p.dia) && p.hora >= h.de && p.hora < (h.distinto?.dia === p.dia ? h.distinto.a : h.a); };
 
   const nuevos = leads.filter((l) => utc(l.created_at) >= desde && utc(l.created_at) < fin);
   const horas = Array(24).fill(0), semana = Array(7).fill(0);

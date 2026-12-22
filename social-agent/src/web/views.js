@@ -9,7 +9,7 @@ import { config } from '../config.js';
 import { FONTS } from '../animator/render.js';
 import { controlCenter, hero, heroCss, orbTag } from './control.js';
 import { embudoSection, analiticaSection, FICHA_CSS } from './embudo.js';
-import { horarioIA, MODOS_IA, horarioLlamadas, MODOS_LLAMADAS, turnoLlamadas, embudos as embudosDe, embudoDe, etapaDe, colorTipo, CIERRE_TEXTO } from '../embudo.js';
+import { horarioIA, horarioEquipo, MODOS_IA, horarioLlamadas, MODOS_LLAMADAS, turnoLlamadas, embudos as embudosDe, embudoDe, etapaDe, colorTipo, CIERRE_TEXTO } from '../embudo.js';
 import * as AT from '../airtable.js';
 import * as CONOC from '../conocimiento.js';
 import { ESTADOS as PROS_ESTADOS, REGLAS as PROS_REGLAS } from '../prospeccion.js';
@@ -1347,7 +1347,7 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
       <div><label>Aviso</label><input name="texto" maxlength="500" required placeholder="Ej.: Este fin de semana 2x1 en hamburguesas clásicas"></div>
       <div><label>Vale hasta</label><input name="hasta" type="date" min="${hoy}" required></div>
       <button class="btn-accent">Agregar</button></form></div>`; })()}
-  ${(() => { const h = horarioIA(client); const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+  ${(() => { const h = { ...horarioIA(client), ...horarioEquipo(client) }; const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
     const hora = (n) => `${n}:00`;
     const horas = (nDe, nA, vDe, vA) => html`<div><label>${nDe}</label><select name="de">${Array.from({ length: 24 }, (_, i) => html`<option value="${i}" ${raw(i === vDe ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
       <div><label>${nA}</label><select name="a">${Array.from({ length: 24 }, (_, i) => i + 1).map((i) => html`<option value="${i}" ${raw(i === vA ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>`;
@@ -1365,6 +1365,10 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
           ${horas('Entra el equipo', 'Sale el equipo', h.de, h.a)}
         </div>
         <label>Días del equipo</label>${dias(h.dias)}
+        <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end">
+          <div><label>Un día con otra salida (opcional)</label><select name="distinto_dia"><option value="">Ninguno</option>${DIAS.map(([d, t]) => html`<option value="${d}" ${raw(h.distinto?.dia === d ? 'selected' : '')}>${t}</option>`)}</select></div>
+          <div><label>Ese día sale a las</label><select name="distinto_a">${Array.from({ length: 24 }, (_, i) => i + 1).map((i) => html`<option value="${i}" ${raw(i === (h.distinto?.a ?? 15) ? 'selected' : '')}>${hora(i)}</option>`)}</select></div>
+        </div>
         <p class="muted small" style="margin:8px 0 0">En el horario del equipo la IA no contesta: los mensajes llegan al panel. Si nadie contesta, la IA retoma.</p>
         <p style="margin-bottom:0"><button class="btn-accent">Guardar horario de WhatsApp</button></p>
       </div></form>

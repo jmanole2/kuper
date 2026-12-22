@@ -89,3 +89,9 @@ test('descripción, características y fotos (de la oficina y de la sucursal) pa
   assert.equal(AT.fotos(c, { sede: 'Roma' }).fotos.length, 2);
   assert.equal(AT.fotos(c, { oficina: 'no existe' }).encontrada, false);
 });
+
+test('una oficina apartada no se ofrece aunque tenga fecha, y manda el precio de Ideal estrategia', () => {
+  const f = (o) => ({ fields: { 'Ubicación': 'Polanco', 'Nombre de Oficina': 'X', 'No Oficina': '1', 'Capacidad Pax': 2, 'Precio web': 9999, '⭐ Ideal estrategia': 8000, ...o } });
+  assert.doesNotMatch(AT.aTexto([f({ 'Ocupación real': 'APARTADA', '📅 Se libera el': '2027-01-15' })]), /8,000/);
+  const t = AT.aTexto([f({ 'Ocupación real': 'DISPONIBLE' })]); assert.match(t, /8,000/); assert.doesNotMatch(t, /9,999|asesor/);
+});

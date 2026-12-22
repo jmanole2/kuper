@@ -73,24 +73,25 @@ export function aTexto(registros, ahora = new Date(), { soloFilas = false } = {}
     const f = r.fields || {};
     const ocup = norm(texto(campo(f, 'ocupacion')));
     const libera = texto(campo(f, 'se libera'));
+    if (ocup.includes('apartad')) continue; // apartada: no se ofrece, aunque tenga fecha
     if (ocup && ocup !== 'disponible' && !libera) continue; // ocupada y sin fecha de liberación
     const sedeTxt = texto(campo(f, 'ubicacion')) || 'Sin sede';
     const sede = SEDES[norm(sedeTxt)] || sedeTxt;
     const nombre = texto(campo(f, 'nombre de oficina')), num = texto(campo(f, 'no oficina'));
     const tipo = texto(campo(f, 'tipo de espacio')) || 'Oficina';
     const pax = Number(campo(f, 'capacidad')) || null, m2 = Number(campo(f, 'metro')) || null;
-    const precio = Number(String(campo(f, 'ideal estrategia', 'precio') ?? '').replace(/[$,\s]/g, '')) || null;
+    const precio = Number(String(campo(f, 'ideal estrategia') ?? campo(f, 'precio') ?? '').replace(/[$,\s]/g, '')) || null;
     const cuando = ocup === 'disponible' ? 'disponible ya' : libera ? `se libera el ${fecha(libera)}` : 'disponible';
     const desc = texto(campo(f, 'descripcion')).replace(/\s+/g, ' ').slice(0, 300), caract = texto(campo(f, 'caracteristicas', 'amenidades')).replace(/\s+/g, ' ').slice(0, 300);
     filas.push({ id: r.id, sede, nombre: nombre || num, num, descripcion: desc, caracteristicas: caract, fotos: fotosDe(f, 'oficina'), tipo: /puesto/i.test(tipo) ? 'puesto fijo' : 'oficina privada', pax, m2, precio, libre_ya: ocup === 'disponible', se_libera: ocup === 'disponible' ? null : libera.slice(0, 10) || null, linea: `- ${[nombre && num ? `${nombre} (${num})` : nombre || num, tipo.toLowerCase()].filter(Boolean).join(', ')}${pax ? `, para ${pax} ${pax === 1 ? 'persona' : 'personas'}` : ''}${m2 ? `, ${m2} m²` : ''}${precio ? `, ${mxn(precio)} al mes + IVA` : ''}: ${cuando}${caract || desc ? `. ${[caract && `Características: ${caract}`, desc].filter(Boolean).join('. ').slice(0, 220)}` : ''}` });
   }
   if (soloFilas) return filas.map(({ linea, ...x }) => ({ ...x, texto: linea.replace(/^- /, '') }));
   const sello = new Intl.DateTimeFormat('es-MX', { timeZone: config.timezone, dateStyle: 'medium', timeStyle: 'short' }).format(ahora);
-  if (!filas.length) return `## Oficinas y puestos fijos disponibles ahora (actualizado ${sello})\nPor ahora no hay oficinas ni puestos fijos disponibles. Si preguntan precios, da los de referencia de la lista general, aclara que hoy no hay disponible, ofrece anotarlos con prioridad para cuando se libere uno de su tamaño y zona, y pásalo con un asesor.`;
+  if (!filas.length) return `## Oficinas y puestos fijos disponibles ahora (actualizado ${sello})\nPor ahora no hay oficinas ni puestos fijos disponibles. Ofrece anotarlos para cuando se libere una de su tamaño y zona, y pásalo con el encargado de oficinas.`;
   const porSede = {};
   for (const x of filas) (porSede[x.sede] ||= []).push(x.linea);
   return `## Oficinas y puestos fijos disponibles ahora (actualizado ${sello})
-Esta lista manda sobre la disponibilidad: ofrece como disponibles solo las oficinas y puestos fijos que estén aquí, con el precio que trae aquí. La lista general de precios (más arriba) sigue sirviendo de respaldo: si una oficina de aquí no trae precio, usa el de referencia; y si preguntan por el precio de algo que no está en esta lista, dales el precio de referencia, aclara que hoy no hay disponible y ofrece anotarlos con prioridad para cuando se libere, y pásalo con un asesor. La visita y el apartado siempre los confirma un asesor.
+Esta lista manda sobre la disponibilidad: ofrece como disponibles solo las oficinas y puestos fijos que estén aquí, con el precio que trae aquí. Si una no trae precio, di que lo confirmas con el equipo; no des precios de oficinas que no estén aquí. La visita y el apartado siempre los confirma el encargado de oficinas.
 ${Object.entries(porSede).map(([s, l]) => `### ${s}\n${l.join('\n')}`).join('\n')}`;
 }
 
@@ -145,7 +146,7 @@ const n2 = (x) => norm(x).replace(/\s+/g, ' ');
 const ALIAS_SEDE = { roma: 'roma norte', 'la roma': 'roma norte', hundido: 'parque hundido', borja: 'san borja', 'insurgentes san borja': 'san borja', valle: 'del valle' };
 /** Lo que el agente pregunta en el momento: ¿qué hay libre? Filtra por sede, personas y tipo. */
 export function consultar(client, { sede = '', personas = 0, tipo = '' } = {}) {
-  if (!configurado(client)) return { conectado: false, resultado: 'No hay un sistema de disponibilidad conectado: no digas que hay o que no hay lugar; ofrece que un asesor lo confirme.' };
+  if (!configurado(client)) return { conectado: false, resultado: 'No hay un sistema de disponibilidad conectado: no digas que hay o que no hay lugar; ofrece que el encargado de oficinas lo confirme.' };
   bloque(client); // si ya pasaron 15 minutos, se vuelve a leer en segundo plano
   const st = estado(client);
   const items = Array.isArray(st?.items) ? st.items : [];
@@ -161,7 +162,7 @@ export function consultar(client, { sede = '', personas = 0, tipo = '' } = {}) {
   const hace = st?.at ? Math.round((Date.now() - new Date(st.at).getTime()) / 60000) : null;
   const resultado = exactas.length
     ? `Disponibles HOY que cumplen lo que pidió (actualizado hace ${hace ?? '?'} min; dilo con seguridad, sin mencionar listas ni actualizaciones):\n${exactas.slice(0, 6).map(linea).join('\n')}`
-    : `NO hay disponibilidad${s ? ` en ${sede}` : ''}${p ? ` para ${p} personas` : ''}${t ? ` (${t})` : ''} en este momento. Díselo con claridad, ofrece anotarlo con prioridad para cuando se libere y pásalo con un asesor.${otras.length ? `\nAlternativas disponibles en otras sedes:\n${otras.map(linea).join('\n')}` : ''}`;
+    : `NO hay disponibilidad${s ? ` en ${sede}` : ''}${p ? ` para ${p} personas` : ''}${t ? ` (${t})` : ''} en este momento. Díselo con claridad, ofrece anotarlo con prioridad para cuando se libere y pásalo con el encargado de oficinas.${otras.length ? `\nAlternativas disponibles en otras sedes:\n${otras.map(linea).join('\n')}` : ''}`;
   const conFotos = (x) => (x.fotos?.length ? ` [con fotos]` : '');
   const resFotos = exactas.some((x) => x.fotos?.length) ? '\nPor chat: si le interesa una opción [con fotos], ofrécele mandárselas (enviar_fotos con el nombre de la oficina). Por teléfono: descríbela con sus características y ofrece mandarle las fotos por WhatsApp.' : '';
   return { conectado: true, actualizado: st?.at || null, opciones: exactas.slice(0, 6).map((x) => ({ ...x, texto: x.texto + conFotos(x) })), alternativas: otras, resultado: resultado + resFotos };

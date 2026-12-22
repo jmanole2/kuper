@@ -206,3 +206,11 @@ test('etapas "solo equipo": al entrar la IA deja de contestar y al salir regresa
   assert.equal(E.etapas(dbm.getClient(cl.id)).find((x) => x.id === 'cita').solo_equipo, undefined, 'se apaga con el mismo botón');
   E.hooks.control = null;
 });
+
+test('un día con otra hora de salida (viernes 8 a 15)', () => {
+  const c2 = E.guardarHorario(db.getClient(c.id), { ia_modo: 'fuera_de_horario', de: '8', a: '17', dias: ['1', '2', '3', '4', '5'], distinto_dia: '5', distinto_a: '15' });
+  const en = (s) => E.enHorarioEquipo(c2, Date.parse(s)); // CDMX = UTC-6
+  assert.deepEqual([en('2026-12-24T22:30:00Z'), en('2026-12-24T23:00:00Z'), en('2026-12-25T20:59:00Z'), en('2026-12-25T21:00:00Z'), en('2026-12-26T16:00:00Z')], [true, false, true, false, false]);
+  assert.equal(E.horarioIA(c2).distinto, undefined); assert.ok([15, 17].includes(E.horarioIA(c2).a));
+  assert.throws(() => E.guardarHorario(c2, { de: '8', a: '17', dias: ['1'], distinto_dia: '5', distinto_a: '15' }), /otra salida/);
+});
