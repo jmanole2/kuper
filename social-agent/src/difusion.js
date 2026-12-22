@@ -47,6 +47,7 @@ export function ensureTables() {
   // Automática: cada día agrega a quien vaya entrando al segmento (una vez por persona por campaña).
   if (!cols.includes('recurrente')) db.getDb().exec('ALTER TABLE difusiones ADD COLUMN recurrente INTEGER NOT NULL DEFAULT 0');
   if (!cols.includes('revisada_at')) db.getDb().exec('ALTER TABLE difusiones ADD COLUMN revisada_at TEXT');
+  if (!cols.includes('imagen')) db.getDb().exec('ALTER TABLE difusiones ADD COLUMN imagen TEXT'); // link de la imagen del encabezado
 }
 
 // ------------------------------------------------------------ segmentos
@@ -86,13 +87,34 @@ const wa = (client) => db.clientCredentials(client).whatsapp || {};
 export const directo = (client) => Boolean(wa(client).token && wa(client).phone_id);
 const graph = () => `https://graph.facebook.com/${config.whatsappApp?.graph || 'v23.0'}`;
 
+// La lista de plantillas se guarda unos minutos por marca: Meta limita cuántas veces se consulta la cuenta
+// (error 80008, "too many calls to this WhatsApp Business account") y la página de Campañas la pedía cada vez.
+// Al crear o borrar una plantilla se olvida la lista; si Meta falla, se usa la última que sí llegó.
+export const LISTA_MIN = 10;
+const listaPlantillas = new Map();
+export const olvidarPlantillas = (client) => listaPlantillas.delete(client.id);
+const limite = (e) => [80008, 4, 17, 32, 613, 429].includes(Number(e?.codigo)) || /80008|too many calls|rate limit|request limit/i.test(String(e?.message || ''));
 /** Todas las plantillas de la cuenta de WhatsApp del cliente (si se conectó desde el panel), con su estado en Meta. */
-export async function todasPlantillas(client) {
+export async function todasPlantillas(client, { fresca = false } = {}) {
   const w = wa(client);
   if (!w.token || !w.waba_id) return null;
+  const guardada = listaPlantillas.get(client.id);
+  const conImagen = (lista) => lista.map((t) => ({ ...t, imagen_guardada: t.encabezado === 'image' ? imagenPlantilla(client, t.nombre) : '' }));
+  if (!fresca && guardada && guardada.waba === w.waba_id && Date.now() - guardada.ts < LISTA_MIN * 60000) return conImagen(guardada.lista);
+  try {
+    const lista = await consultarPlantillas(w);
+    listaPlantillas.set(client.id, { ts: Date.now(), waba: w.waba_id, lista });
+    return conImagen(lista);
+  } catch (e) {
+    if (guardada && guardada.waba === w.waba_id) return conImagen(guardada.lista); // Meta no contestó: la última lista buena
+    if (limite(e)) throw new Error('Meta pidió esperar unos minutos antes de volver a consultar tus plantillas (límite de consultas, error 80008). Intenta en 5 a 10 minutos.');
+    throw e;
+  }
+}
+async function consultarPlantillas(w) {
   const r = await hooks.fetch(`${graph()}/${w.waba_id}/message_templates?fields=name,language,status,category,components,rejected_reason&limit=100`, { headers: { Authorization: `Bearer ${w.token}` }, signal: AbortSignal.timeout(15000) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(j.error?.message || `Meta respondió ${r.status}`);
+  if (!r.ok || j.error) throw Object.assign(new Error(j.error?.message || `Meta respondió ${r.status}`), { codigo: j.error?.code || r.status });
   if (!Array.isArray(j.data)) throw new Error('Meta respondió algo inesperado al pedir las plantillas.');
   return j.data.map((t) => ({ nombre: t.name, idioma: t.language, categoria: t.category, estado: t.status, motivo: t.rejected_reason && t.rejected_reason !== 'NONE' ? t.rejected_reason : '',
     cuerpo: (t.components || []).find((c) => c.type === 'BODY')?.text || '', ...requisitos(t.components) }));
@@ -112,17 +134,22 @@ export function requisitos(components = []) {
 }
 const cacheReq = new Map();
 /** Revisa (con lo que dice Meta de la plantilla) que la campaña mande todo lo que la plantilla pide. */
-async function revisarPlantilla(client, plantilla, idioma, vals) {
+async function revisarPlantilla(client, plantilla, idioma, vals, imagen = '') {
   const k = `${client.id}:${plantilla}:${idioma}`;
   let t = cacheReq.get(k);
   if (!t || Date.now() - t.ts > 10 * 60000) {
-    try { const l = await todasPlantillas(client); if (l === null) return; /* sin la cuenta de WhatsApp no se puede consultar: decide Meta */ t = { ts: Date.now(), p: (l || []).find((x) => x.nombre === plantilla && x.idioma === idioma) || null, existe: (l || []).filter((x) => x.nombre === plantilla).map((x) => x.idioma) }; }
+    try {
+      let l = await todasPlantillas(client); if (l === null) return;
+      const vista = l.find((x) => x.nombre === plantilla && x.idioma === idioma);
+      if (vista?.estado !== 'APPROVED') l = await todasPlantillas(client, { fresca: true }).catch(() => l); // quizá Meta la aprobó hace poco
+      t = { ts: Date.now(), p: (l || []).find((x) => x.nombre === plantilla && x.idioma === idioma) || null, existe: (l || []).filter((x) => x.nombre === plantilla).map((x) => x.idioma) }; }
     catch { return; } // sin poder consultar, se intenta igual
     if (t.p?.estado === 'APPROVED') cacheReq.set(k, t); // solo se recuerda lo aprobado: si la acaban de crear, se vuelve a consultar
   }
   if (!t.p) throw new Error(t.existe?.length ? `La plantilla "${plantilla}" no existe en idioma "${idioma}" (sí en: ${t.existe.join(', ')}). Cambia el idioma de la campaña.` : `No encontré la plantilla "${plantilla}" en tu cuenta de WhatsApp.`);
   if (t.p.estado !== 'APPROVED') throw new Error(`La plantilla "${plantilla}" todavía no está aprobada por Meta.`);
-  if (['image', 'video', 'document', 'location'].includes(t.p.encabezado)) throw new Error(`La plantilla "${plantilla}" tiene encabezado de ${t.p.encabezado === 'image' ? 'imagen' : t.p.encabezado === 'video' ? 'video' : t.p.encabezado === 'document' ? 'documento' : 'ubicación'} y el panel todavía no lo manda. Usa una plantilla sin encabezado multimedia.`);
+  if (t.p.encabezado === 'image' && !imagen) throw new Error(`La plantilla "${plantilla}" lleva imagen en el encabezado: sube la imagen en la campaña.`);
+  if (['video', 'document', 'location'].includes(t.p.encabezado)) throw new Error(`La plantilla "${plantilla}" tiene encabezado de ${t.p.encabezado === 'image' ? 'imagen' : t.p.encabezado === 'video' ? 'video' : t.p.encabezado === 'document' ? 'documento' : 'ubicación'} y el panel todavía no lo manda. Usa una plantilla sin encabezado multimedia.`);
   if (t.p.encabezado === 'texto_variable') throw new Error(`La plantilla "${plantilla}" tiene una variable en el encabezado y el panel todavía no la llena. Usa una plantilla con encabezado fijo o sin encabezado.`);
   if (t.p.botones_url_variable) throw new Error(`La plantilla "${plantilla}" tiene un botón con link variable y el panel todavía no lo llena. Usa una plantilla con link fijo.`);
   if (vals.length < t.p.vars_cuerpo) throw new Error(`La plantilla "${plantilla}" pide ${t.p.vars_cuerpo} dato(s) en el texto ({{1}}…{{${t.p.vars_cuerpo}}}) y la campaña llena ${vals.length}. Configúralos en "Con qué se llena cada variable".`);
@@ -135,7 +162,7 @@ export async function plantillas(client) {
 /** Plantillas aprobadas que se pueden mandar a mano desde un chat: sin encabezado multimedia ni variables fuera del cuerpo. */
 export async function plantillasParaChat(client) {
   const l = await plantillas(client);
-  return l === null ? null : l.filter((t) => !['image', 'video', 'document', 'location', 'texto_variable'].includes(t.encabezado) && !t.botones_url_variable && t.vars_cuerpo <= 5);
+  return l === null ? null : l.filter((t) => !['video', 'document', 'location', 'texto_variable'].includes(t.encabezado) && (t.encabezado !== 'image' || imagenPlantilla(client, t.nombre)) && !t.botones_url_variable && t.vars_cuerpo <= 5);
 }
 export const CATEGORIAS = { MARKETING: 'Marketing (promociones, recompra, novedades)', UTILITY: 'Utilidad (recordatorios, avisos de un trámite o pedido)' };
 /** Borra una plantilla (todos sus idiomas) de la cuenta de WhatsApp del cliente. */
@@ -147,11 +174,13 @@ export async function borrarPlantilla(client, nombre) {
   const r = await hooks.fetch(`${graph()}/${w.waba_id}/message_templates?name=${encodeURIComponent(n)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${w.token}` }, signal: AbortSignal.timeout(15000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error?.error_user_msg || j.error?.message || `Meta respondió ${r.status}`);
+  olvidarPlantillas(client);
+  db.kvSet(`plantilla_img:${client.id}:${n}`, '');
   db.logEvent({ clientId: client.id, tipo: 'plantilla_borrada', detalle: n });
   return true;
 }
 /** Crea una plantilla en la cuenta de WhatsApp del cliente y la manda a revisión de Meta. */
-export async function crearPlantilla(client, { nombre, categoria, idioma = 'es_MX', cuerpo, ejemplos = [], pie = '' }) {
+export async function crearPlantilla(client, { nombre, categoria, idioma = 'es_MX', cuerpo, ejemplos = [], pie = '', imagen = null }) {
   const w = wa(client);
   if (!w.token || !w.waba_id) throw new Error('Para crear plantillas desde aquí, conecta primero tu WhatsApp en "Lo que sabe tu agente".');
   const n = String(nombre || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
@@ -164,14 +193,39 @@ export async function crearPlantilla(client, { nombre, categoria, idioma = 'es_M
   if (vals.some((v) => !v)) throw new Error(`Meta pide un ejemplo para cada variable ({{1}}…{{${nv}}}). Escribe cómo se vería con un cliente real.`);
   if (/^\s*\{\{\d+\}\}|\{\{\d+\}\}\s*$/.test(texto)) throw new Error('Meta no acepta que el texto empiece o termine con una variable. Agrega una palabra antes o después.');
   const components = [{ type: 'BODY', text: texto, ...(nv ? { example: { body_text: [vals] } } : {}) }];
+  if (imagen?.ruta) components.unshift({ type: 'HEADER', format: 'IMAGE', example: { header_handle: [await subirEjemplo(w, imagen)] } });
   const p = String(pie || '').trim().slice(0, 60);
   if (p) components.push({ type: 'FOOTER', text: p });
   const r = await hooks.fetch(`${graph()}/${w.waba_id}/message_templates`, { method: 'POST', headers: { Authorization: `Bearer ${w.token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
     body: JSON.stringify({ name: n, language: String(idioma || 'es_MX').slice(0, 10), category: categoria, components }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error?.error_user_msg || j.error?.message || `Meta respondió ${r.status}`);
+  olvidarPlantillas(client);
+  if (imagen?.ruta && linkImagen(imagen.url)) guardarImagenPlantilla(client, n, imagen.url);
   db.logEvent({ clientId: client.id, tipo: 'plantilla_creada', detalle: `${n} (${categoria}): ${j.status || 'PENDING'}` });
   return { nombre: n, estado: j.status || 'PENDING', id: j.id };
+}
+// Imagen del encabezado: la que se subió al crear la plantilla desde el panel queda guardada y la usan las campañas
+// (y el envío desde el chat) si no traen otra. Para plantillas creadas fuera del panel, la campaña debe traer la suya.
+export const imagenPlantilla = (client, nombre) => db.kvGet(`plantilla_img:${client.id}:${nombre}`) || '';
+export const guardarImagenPlantilla = (client, nombre, url) => db.kvSet(`plantilla_img:${client.id}:${nombre}`, url);
+export const linkImagen = (x) => { const u = String(x || '').trim(); return /^https:\/\/\S+$/i.test(u) && u.length <= 1000 ? u : ''; };
+export const TIPOS_IMAGEN = ['image/jpeg', 'image/png'];
+/** Sube la imagen de ejemplo a Meta (subida reanudable de la app) y regresa el "handle" que pide la plantilla. */
+async function subirEjemplo(w, { ruta, mime }) {
+  const app = config.whatsappApp?.id;
+  if (!app) throw new Error('Falta META_APP_ID en el servidor para subir imágenes de plantillas. Avísale a Kuper.');
+  if (!TIPOS_IMAGEN.includes(mime)) throw new Error('La imagen del encabezado debe ser JPG o PNG.');
+  const fs = await import('node:fs');
+  const bytes = fs.readFileSync(ruta);
+  if (bytes.length > 5 * 1024 * 1024) throw new Error('La imagen del encabezado debe pesar menos de 5 MB.');
+  const r1 = await hooks.fetch(`${graph()}/${app}/uploads?file_length=${bytes.length}&file_type=${encodeURIComponent(mime)}`, { method: 'POST', headers: { Authorization: `Bearer ${w.token}` }, signal: AbortSignal.timeout(20000) });
+  const j1 = await r1.json().catch(() => ({}));
+  if (!r1.ok || !j1.id) throw new Error(`Meta no aceptó la imagen: ${j1.error?.error_user_msg || j1.error?.message || r1.status}`);
+  const r2 = await hooks.fetch(`${graph()}/${j1.id}`, { method: 'POST', headers: { Authorization: `OAuth ${w.token}`, file_offset: '0' }, body: bytes, signal: AbortSignal.timeout(60000) });
+  const j2 = await r2.json().catch(() => ({}));
+  if (!r2.ok || !j2.h) throw new Error(`Meta no aceptó la imagen: ${j2.error?.error_user_msg || j2.error?.message || r2.status}`);
+  return j2.h;
 }
 export const cuantasVariables = (cuerpo) => Math.max(0, ...[...String(cuerpo || '').matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
 
@@ -215,8 +269,8 @@ export function crear(client, b, autor) {
     return { fuente: FUENTES[v.fuente] ? v.fuente : 'texto', texto: String(v.texto || '').slice(0, 60) };
   });
   const tope = Math.min(10000, Math.max(1, Number(b.tope_diario) || 250));
-  const r = d().prepare(`INSERT INTO difusiones (client_id, nombre, filtros_json, plantilla, idioma, cuerpo, variables_json, tope_diario, creada_por, recurrente, revisada_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
-    .run(client.id, nombre, JSON.stringify(filtros), plantilla, String(b.idioma || 'es_MX').slice(0, 10), cuerpo, JSON.stringify(variables), tope, autor || null, recurrente ? 1 : 0);
+  const r = d().prepare(`INSERT INTO difusiones (client_id, nombre, filtros_json, plantilla, idioma, cuerpo, variables_json, tope_diario, creada_por, recurrente, revisada_at, imagen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`)
+    .run(client.id, nombre, JSON.stringify(filtros), plantilla, String(b.idioma || 'es_MX').slice(0, 10), cuerpo, JSON.stringify(variables), tope, autor || null, recurrente ? 1 : 0, linkImagen(b.imagen) || null);
   const id = Number(r.lastInsertRowid);
   const ins = d().prepare('INSERT OR IGNORE INTO difusion_envios (difusion_id, lead_id, telefono) VALUES (?, ?, ?)');
   d().exec('BEGIN');
@@ -239,24 +293,27 @@ export function cambiarEstado(client, id, accion, autor) {
 // ------------------------------------------------------------ envío
 export const horaLocal = (t) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: config.timezone || 'America/Mexico_City', hour: '2-digit', hour12: false }).format(t));
 /** Manda una plantilla aprobada a un teléfono (directo con el WhatsApp del panel o por el agente) y la deja en el historial del lead. */
-export async function enviarPlantilla(client, { telefono, plantilla, idioma = 'es_MX', vals = [], texto = '', leadId = null, autor = '' }) {
+export async function enviarPlantilla(client, { telefono, plantilla, idioma = 'es_MX', vals = [], texto = '', leadId = null, autor = '', imagen = '' }) {
+  const img = linkImagen(imagen) || imagenPlantilla(client, plantilla);
   const components = vals.length ? [{ type: 'body', parameters: vals.map((t) => ({ type: 'text', text: String(t).slice(0, 60) })) }] : [];
   const memo = texto || `[plantilla ${plantilla}${vals.length ? `: ${vals.join(' | ')}` : ''}]`;
   if (directo(client)) {
-    await revisarPlantilla(client, plantilla, idioma, vals);
+    await revisarPlantilla(client, plantilla, idioma, vals, img);
+    const t = cacheReq.get(`${client.id}:${plantilla}:${idioma}`);
+    if (img && (!t || t.p?.encabezado === 'image')) components.unshift({ type: 'header', parameters: [{ type: 'image', image: { link: img } }] });
     const w = wa(client);
     const r = await hooks.fetch(`${graph()}/${w.phone_id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${w.token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
       body: JSON.stringify({ messaging_product: 'whatsapp', to: telefono, type: 'template', template: { name: plantilla, language: { code: idioma }, components } }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error?.message || `Meta respondió ${r.status}`);
   } else if (agenteConfigurado(client)) {
-    await hooks.agente(client, 'POST', '/plantilla', { telefono, nombre: plantilla, idioma, parametros: vals, memo });
+    await hooks.agente(client, 'POST', '/plantilla', { telefono, nombre: plantilla, idioma, parametros: vals, memo, ...(img ? { imagen: img } : {}) });
   } else throw new Error('Esta marca no tiene WhatsApp conectado.');
   if (leadId) try { d().prepare("INSERT INTO lead_mensajes (lead_id, rol, texto, autor) VALUES (?, 'agente', ?, ?)").run(leadId, memo.slice(0, 2000), String(autor).slice(0, 80) || null); } catch { /* historial opcional */ }
 }
 async function mandar(client, camp, lead, tel) {
   const vals = valores(client, lead, camp.variables);
-  await enviarPlantilla(client, { telefono: tel, plantilla: camp.plantilla, idioma: camp.idioma, vals, texto: camp.cuerpo ? render(camp.cuerpo, vals) : '', leadId: lead.id, autor: `Campaña: ${camp.nombre}` });
+  await enviarPlantilla(client, { telefono: tel, plantilla: camp.plantilla, idioma: camp.idioma, vals, texto: camp.cuerpo ? render(camp.cuerpo, vals) : '', leadId: lead.id, autor: `Campaña: ${camp.nombre}`, imagen: camp.imagen || '' });
 }
 
 /** Una vuelta del envío: pocas por minuto, en horario y sin pasar el tope del día. */

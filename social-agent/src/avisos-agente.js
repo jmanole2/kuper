@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { sendMail, smtpConfigured } from './notify.js';
 import { asignarPorTurno } from './embudo.js';
 import * as push from './push.js';
+import * as traspasos from './traspasos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const hooks = { send: (m) => sendMail(m), espera: (ms) => new Promise((ok) => setTimeout(ok, ms)) }; // pruebas
@@ -38,6 +39,7 @@ export async function recibir(client, body = {}) {
     lead = asignarPorTurno(client, lead); // pasa a un asesor: se le asigna por turnos si no tiene uno
     if (texto) db.getDb().prepare('UPDATE leads SET resumen = ? WHERE id = ?').run(texto.slice(0, 1500), lead.id);
   } catch { /* aviso sin teléfono ni usuario: solo se manda el correo */ }
+  if (lead) traspasos.abrir(client, lead, titulo).catch((e) => console.error('[traspasos]', e.message)); // se recuerda hasta que alguien conteste
   db.logEvent({ clientId: client.id, tipo: 'aviso_agente', detalle: `${titulo}${lead?.nombre ? ` · ${lead.nombre}` : ''}` });
   push.avisar(client, { titulo: `${body.urgente ? '🔴 ' : ''}${titulo}`, texto: `${lead?.nombre || body.nombre || ''} ${texto}`.trim(), url: lead ? `/app/leads/${lead.id}/chat` : '/app/leads', lead }).catch(() => {});
 

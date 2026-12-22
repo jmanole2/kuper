@@ -725,7 +725,7 @@ export const chatBurbujas = (mensajes, { docs = [], base = '' } = {}) => {
     : html`<p class="muted">Sin mensajes todavía.</p>`);
 };
 
-export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [], rapidas = [] } = {}) {
+export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [], rapidas = [], traspaso = null } = {}) {
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
   const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
@@ -746,6 +746,10 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
   ${base && mensajes.length && mensajes.at(-1).rol === 'lead' && !(lead.contestado_msg_id && mensajes.at(-1).id <= lead.contestado_msg_id) ? html`<div class="ctl">
     <span class="badge" style="color:#f87171">No contestado</span>
     <form method="post" action="${base}/contestado" class="inline"><button class="btn-ghost" title="La conversación ya terminó: deja de salir como no contestada hasta que el contacto vuelva a escribir">✓ Marcar como contestado</button></form>
+  </div>` : ''}
+  ${base && traspaso ? html`<div class="ctl">
+    <span class="badge" style="color:#fbbf24" title="${traspaso.titulo || ''}">🔔 El agente lo pasó al equipo · ${fmtChat(traspaso.creado_at)}${traspaso.avisos > 1 ? ` · ${traspaso.avisos} avisos` : ''}</span>
+    <form method="post" action="${base}/traspaso/cerrar" class="inline"><button class="btn-ghost" title="Ya se atendió por otro medio (llamada, en persona): deja de mandar recordatorios. Si le escribes desde aquí se cierra solo.">✓ Ya lo atendí</button></form>
   </div>` : ''}
   <div class="card chat" id="chat">${raw(chatBurbujas(mensajes, { docs, base: base || '' }))}</div>
   ${puedeResponder && base && tel && estado && estado.ventana_abierta === false ? html`<div class="card" id="ventana-cerrada" style="max-width:760px;margin:10px 0;border-color:#fbbf24">
@@ -1689,7 +1693,7 @@ export function difusionPage(client, { recordatorios: rec = {}, recRecientes = [
     const acc = (a, t, cls = 'btn-warn', conf = '') => html`<button class="${cls}" formaction="${base}/difusion/${c.id}/${a}" ${conf ? raw(`onclick="return confirm('${conf}')"`) : ''}>${t}</button>`;
     return html`<form method="post" class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b style="font-size:18px">${c.nombre}${c.recurrente ? html` <span class="badge" style="color:#93b4ff">Automática</span>` : ''}</b><span class="chip"><i style="background:${col}"></i>${et}</span></div>
-      <p class="muted small" style="margin:6px 0 0">Plantilla <b>${c.plantilla}</b> (${c.idioma}) · ${resumenFiltros(c.filtros)} · tope ${n(c.tope_diario)} al día</p>
+      <p class="muted small" style="margin:6px 0 0">Plantilla <b>${c.plantilla}</b> (${c.idioma})${c.imagen ? ' · 🖼️ con imagen' : ''} · ${resumenFiltros(c.filtros)} · tope ${n(c.tope_diario)} al día</p>
       ${c.cuerpo ? html`<p class="small" style="margin:8px 0 0;padding:10px 12px;border-radius:12px;background:rgba(74,222,128,.08);white-space:pre-wrap">${c.cuerpo}</p>` : ''}
       <div class="kpis" style="margin-top:12px">${[[c.total, 'Contactos', '#93b4ff'], [c.enviados, 'Enviados', '#4ade80'], [c.pendientes, 'Pendientes', '#fbbf24'], [c.respondieron, 'Respondieron', '#c9f53a'], [c.errores, 'Errores', '#f87171']]
         .map(([v, t, k]) => html`<div class="kpi"><b>${n(v)}</b><small><i style="background:${k}"></i>${t}</small></div>`)}</div>
@@ -1726,17 +1730,18 @@ export function difusionPage(client, { recordatorios: rec = {}, recRecientes = [
           return html`<div style="border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${t.nombre}</b><span style="display:flex;gap:6px;align-items:center"><span class="badge" style="color:${col}">${e}</span>
               <form method="post" action="${base}/difusion/plantilla/borrar" style="margin:0" onsubmit="return confirm('¿Borrar la plantilla ${t.nombre}? Se borra de tu WhatsApp en todos sus idiomas y no se puede deshacer.')"><input type="hidden" name="nombre" value="${t.nombre}"><button class="btn-warn" style="padding:4px 10px;font-size:12px">Borrar</button></form></span></div>
             <span class="small muted">${t.categoria === 'MARKETING' ? 'Marketing' : t.categoria === 'UTILITY' ? 'Utilidad' : t.categoria} · ${t.idioma}${t.motivo ? ` · Motivo: ${t.motivo}` : ''}</span>
-            ${t.encabezado ? html`<span class="small muted">Encabezado: ${t.encabezado === 'texto' ? t.encabezado_texto : t.encabezado === 'texto_variable' ? `${t.encabezado_texto} (con variable)` : t.encabezado}</span>` : ''}
+            ${t.encabezado ? html`<span class="small muted">Encabezado: ${t.encabezado === 'texto' ? t.encabezado_texto : t.encabezado === 'texto_variable' ? `${t.encabezado_texto} (con variable)` : t.encabezado === 'image' ? (t.imagen_guardada ? 'imagen (guardada para campañas)' : 'imagen (cada campaña sube la suya)') : t.encabezado}</span>${t.imagen_guardada ? html`<img src="${t.imagen_guardada}" alt="" style="max-width:160px;border-radius:10px">` : ''}` : ''}
             <span class="small" style="white-space:pre-wrap">${t.cuerpo}</span>
             ${t.botones?.length ? html`<span class="small muted">Botones: ${t.botones.join(' · ')}${t.botones_url_variable ? ' (link variable)' : ''}</span>` : ''}</div>`; }) : html`<p class="muted small">Todavía no tienes plantillas. Crea la primera aquí al lado; Meta la revisa y normalmente la aprueba en minutos.</p>`}
       </div>
-      <form class="card" method="post" action="${base}/difusion/plantilla" style="display:grid;gap:8px"><span class="mono">Crear plantilla</span>
+      <form class="card" method="post" action="${base}/difusion/plantilla" enctype="multipart/form-data" style="display:grid;gap:8px"><span class="mono">Crear plantilla</span>
         <p class="muted small" style="margin:0">Las plantillas son los mensajes que Meta deja mandar a quien no te ha escrito en las últimas 24 horas (campañas, recordatorios, carritos). Se crean en tu cuenta de WhatsApp y Meta las revisa.</p>
         <label class="small muted">Nombre (solo para identificarla)<input name="nombre" required maxlength="60" value="${pf.nombre || ''}" placeholder="recordatorio_cita"></label>
         <div style="display:grid;grid-template-columns:1fr 110px;gap:8px"><label class="small muted">Categoría<select name="categoria">${Object.entries(CATEGORIAS).map(([k, v]) => html`<option value="${k}" ${pf.categoria === k ? 'selected' : ''}>${v}</option>`)}</select></label>
           <label class="small muted">Idioma<input name="idioma" value="${pf.idioma || 'es_MX'}"></label></div>
         <label class="small muted">Texto (usa {{1}}, {{2}}… para lo que cambia, ej. el nombre)<textarea name="cuerpo" id="np-cuerpo" required maxlength="1024" style="min-height:110px" placeholder="Hola {{1}}, te recordamos tu cita del {{2}}. Responde SÍ para confirmar.">${pf.cuerpo || ''}</textarea></label>
         <div id="np-ej" style="display:grid;gap:6px"></div>
+        <label class="small muted">Imagen del encabezado (opcional · JPG o PNG, menos de 5 MB)<input type="file" name="imagen" accept="image/jpeg,image/png"></label>
         <label class="small muted">Pie (opcional)<input name="pie" maxlength="60" value="${pf.pie || ''}" placeholder="Responde BAJA para no recibir más mensajes"></label>
         <div><button class="btn-accent" style="padding:8px 14px">Mandar a revisión de Meta</button></div>
         ${raw(`<script>(()=>{const t=document.getElementById('np-cuerpo'),box=document.getElementById('np-ej'),prev=${JSON.stringify(Array.from({ length: 10 }, (_, i) => pf[`ejemplo_${i + 1}`] || ''))};
@@ -1761,7 +1766,7 @@ export function difusionPage(client, { recordatorios: rec = {}, recRecientes = [
           ${recRecientes.length ? html`<div class="small"><span class="muted">Últimos recordatorios</span>${recRecientes.map((r) => html`<div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px"><span>${r.nombre || r.telefono} · ${r.horas} h antes</span><span style="color:${r.status === 'enviado' ? '#4ade80' : '#f87171'}">${r.status === 'enviado' ? 'Enviado' : `Error: ${r.error || ''}`}</span></div>`)}</div>` : ''}
         </form>
       </div>
-      <form class="card" method="post" action="${base}/difusion/nueva" style="display:grid;gap:12px">
+      <form class="card" method="post" action="${base}/difusion/nueva" enctype="multipart/form-data" style="display:grid;gap:12px">
         <span class="mono">Nueva campaña</span>
         <label class="small muted">Nombre<input name="nombre" maxlength="80" required value="${form.nombre || ''}" placeholder="Ej.: Reactivar clientes de octubre"></label>
         <span class="mono" style="margin-top:6px">1 · A quién le llega</span>
@@ -1775,12 +1780,16 @@ export function difusionPage(client, { recordatorios: rec = {}, recRecientes = [
           <label class="small muted">Llegaron en los últimos (días)<input name="max_dias" type="number" min="0" value="${f.max_dias ?? ''}" placeholder="Ej.: 90"></label>
         </div>
         <span class="mono" style="margin-top:6px">2 · Plantilla aprobada por Meta</span>
-        ${plantillas?.length ? html`<label class="small muted">Elige una de tus plantillas<select id="pl-sel"><option value="">—</option>${plantillas.map((t) => html`<option value="${t.nombre}" data-idioma="${t.idioma}" data-cuerpo="${t.cuerpo}" ${form.plantilla === t.nombre ? 'selected' : ''}>${t.nombre} · ${t.idioma} · ${t.categoria}</option>`)}</select></label>`
+        ${plantillas?.length ? html`<label class="small muted">Elige una de tus plantillas<select id="pl-sel"><option value="">—</option>${plantillas.map((t) => html`<option value="${t.nombre}" data-idioma="${t.idioma}" data-cuerpo="${t.cuerpo}" ${form.plantilla === t.nombre ? 'selected' : ''}>${t.nombre} · ${t.idioma} · ${t.categoria}${t.encabezado === 'image' ? (t.imagen_guardada ? ' · 🖼️ con imagen' : ' · 🖼️ pide imagen') : ''}</option>`)}</select></label>`
           : html`<p class="muted small" style="margin:0">${errorPlantillas ? `No pude leer tus plantillas (${errorPlantillas}). ` : ''}Escribe el nombre exacto de la plantilla aprobada en tu WhatsApp Manager.</p>`}
         <div style="display:grid;grid-template-columns:1fr 110px;gap:8px">
           <label class="small muted">Nombre de la plantilla<input name="plantilla" id="pl-nombre" required value="${form.plantilla || ''}" placeholder="recordatorio_pendientes"></label>
           <label class="small muted">Idioma<input name="idioma" id="pl-idioma" value="${form.idioma || 'es_MX'}"></label>
         </div>
+        <div class="small" style="display:grid;gap:6px"><span class="muted">Imagen del encabezado (solo si la plantilla lleva imagen · JPG o PNG)</span>
+          ${form.imagen ? html`<span style="display:flex;gap:10px;align-items:center"><img src="${form.imagen}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px"><span class="muted">Esta imagen va en la campaña. Sube otra para cambiarla.</span></span><input type="hidden" name="imagen_url" value="${form.imagen}">` : ''}
+          <input type="file" name="imagen" accept="image/jpeg,image/png">
+          <span class="muted">Si la plantilla se creó aquí con imagen y no subes otra, se usa esa.</span></div>
         <label class="small muted">Texto de la plantilla (para ver cómo queda; usa {{1}}, {{2}}…)<textarea name="cuerpo" id="pl-cuerpo" style="min-height:90px" maxlength="1024">${form.cuerpo || ''}</textarea></label>
         <div class="small" style="display:grid;gap:6px"><span class="muted">Con qué se llena cada variable</span>${vars}</div>
         <label class="small muted">Máximo al día<input name="tope_diario" type="number" min="1" max="10000" value="${form.tope_diario || 250}"></label>
@@ -2059,19 +2068,25 @@ export function cobrosPage(client, { aj = {}, conv = {}, hayToken = false, hayCa
 }
 
 // ------------------------------------------------------------ equipo
-export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat = {}, REPARTOS = {}, yo = null, base, app = false, ok = '', error = '' }) {
+export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat = {}, REPARTOS = {}, yo = null, base, app = false, ok = '', error = '', traspasos = [], tras = {}, celulares = {} }) {
   const min = (m) => (m === null || m === undefined ? '—' : m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`);
   const body = html`${hero({ kicker: 'Equipo', title: 'Equipo', letra: client.nombre, sub: 'Quién atiende, qué tan rápido contesta y qué tan contentos quedan los clientes. Los leads nuevos se reparten solos entre quienes están disponibles.',
       note: ['Satisfacción (30 días)', csat.promedio ? `${csat.promedio} / 5 · ${csat.respondidas} respuestas` : 'Sin encuestas todavía'] })}
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
+    ${traspasos.length ? html`<div class="card" style="border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.06);margin-bottom:16px"><span class="mono" style="color:#fbbf24">🔔 El agente los pasó al equipo y nadie les ha escrito (${traspasos.length})</span>
+      ${traspasos.map((t) => { const a = filas.find((f) => f.id === t.asignado_id); return html`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;flex-wrap:wrap;border-bottom:1px solid var(--line)"><span><a href="${base}/leads/${t.lead_id}/chat"><b>${t.nombre || t.telefono || t.usuario}</b></a> <span class="small muted">${t.titulo || ''}</span></span>
+        <span class="small muted" style="display:flex;gap:8px;align-items:center">${a ? a.nombre : 'Sin asesor'} · desde ${new Date(`${t.creado_at.replace(' ', 'T')}Z`).toLocaleString('es-MX', { timeZone: config.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · ${t.avisos} ${t.avisos === 1 ? 'aviso' : 'avisos'}
+        <form method="post" action="${base}/leads/${t.lead_id}/traspaso/cerrar" style="margin:0"><input type="hidden" name="volver" value="equipo"><button class="btn-ghost" style="padding:3px 9px;font-size:12px">✓ Ya lo atendí</button></form></span></div>`; })}
+      <p class="muted small" style="margin:8px 0 0">Se cierran solos cuando alguien del equipo le escribe al cliente desde el panel o se marca el lead como Vendido o Perdido.</p></div>` : ''}
     ${esperando.length ? html`<div class="card" style="border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.06);margin-bottom:16px"><span class="mono" style="color:#f87171">Esperando respuesta del equipo</span>
       ${esperando.map((l) => html`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0"><a href="${base}/leads/${l.id}/chat"><b>${l.nombre || l.telefono}</b></a><span class="small muted">desde ${new Date(`${l.espera_desde.replace(' ', 'T')}Z`).toLocaleTimeString('es-MX', { timeZone: config.timezone, hour: 'numeric', minute: '2-digit' })}</span></div>`)}</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start" class="eq">
       <style>@media (max-width:980px){.eq{grid-template-columns:1fr!important}} .eq input,.eq select,.eq textarea{width:100%}</style>
       <div class="card" style="overflow-x:auto"><span class="mono">Rendimiento (30 días)</span>
-        ${filas.length ? html`<table style="margin-top:8px;font-size:14px"><tr><th>Asesor</th><th>Abiertos</th><th>Esperando</th><th>Respuesta (mediana)</th><th>A tiempo</th><th>Vendidos</th><th>Satisfacción</th><th></th></tr>
+        ${filas.length ? html`<table style="margin-top:8px;font-size:14px"><tr><th>Asesor</th><th>Abiertos</th><th>Esperando</th><th>Respuesta (mediana)</th><th>A tiempo</th><th>Vendidos</th><th>Satisfacción</th><th>Celular para avisos</th><th></th></tr>
           ${filas.map((f) => html`<tr><td><b>${f.nombre}</b>${f.disponible ? '' : html`<div class="small" style="color:#fbbf24">No disponible</div>`}</td><td>${f.abiertos}</td>
             <td style="color:${f.esperando ? '#f87171' : 'inherit'}">${f.esperando}</td><td>${min(f.mediana_min)}</td><td>${f.en_sla === null ? '—' : `${f.en_sla} %`}</td><td>${f.vendidos}</td><td>${f.csat ? `${f.csat} ⭐ (${f.csat_n})` : '—'}</td>
+            <td>${yo && (yo.id === f.id || yo.rol === 'admin') ? html`<form method="post" action="${base}/equipo/${f.id}/celular" style="display:flex;gap:4px;margin:0"><input name="celular" inputmode="tel" value="${String(celulares[f.id] || '').replace(/^52(?=\d{10}$)/, '')}" placeholder="55 1234 5678" style="min-width:120px;padding:4px 8px;font-size:13px"><button class="btn-ghost" style="padding:4px 8px;font-size:12px">Guardar</button></form>` : (celulares[f.id] ? '✓' : '—')}</td>
             <td>${yo && (yo.id === f.id || yo.rol === 'admin') ? html`<form method="post" action="${base}/equipo/${f.id}/disponible"><input type="hidden" name="disponible" value="${f.disponible ? '0' : '1'}"><button class="btn-warn" style="padding:4px 10px;font-size:12px">${f.disponible ? 'Pausar' : 'Disponible'}</button></form>` : ''}</td></tr>`)}</table>`
           : html`<p class="muted small">Aún no hay asesores. Kuper da de alta a tu equipo en Usuarios.</p>`}
         <p class="muted small" style="margin-top:10px">“A tiempo” = el cliente recibió respuesta del equipo en menos de ${aj.sla_min} min. Cuenta solo las conversaciones que atiende una persona (las de la IA se contestan al momento).</p>
@@ -2081,6 +2096,13 @@ export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat =
         <label class="small muted">Reparto de leads nuevos<select name="reparto">${Object.entries(REPARTOS).map(([k, t]) => html`<option value="${k}" ${aj.reparto === k ? 'selected' : ''}>${t}</option>`)}</select></label>
         <label class="small muted">Tiempo meta de respuesta (minutos)<input name="sla_min" type="number" min="1" value="${aj.sla_min}"></label>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="alertas" value="1" ${aj.alertas ? 'checked' : ''} style="width:18px;height:18px">Avisar por correo cuando alguien pase ese tiempo esperando</label>
+        <span class="mono" style="margin-top:6px">Cuando el agente pasa la conversación al equipo</span>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="traspasos_activo" value="1" ${tras.activo !== false ? 'checked' : ''} style="width:18px;height:18px">Recordar a la persona asignada hasta que alguien le escriba al cliente</label>
+        <label class="small muted">Recordar cada (minutos, solo en horario del equipo)<input name="traspasos_cada_min" type="number" min="10" max="240" value="${tras.cada_min || 30}"></label>
+        <label class="small muted">Plantilla de WhatsApp para avisar al celular (opcional)<input name="traspasos_plantilla" value="${tras.plantilla || ''}" placeholder="aviso_traspaso"></label>
+        <label class="small muted">Celular de ventas si el lead no tiene asesor o el asesor no tiene celular<input name="traspasos_celular" inputmode="tel" value="${String(tras.celular || '').replace(/^52(?=\d{10}$)/, '')}" placeholder="55 1234 5678"></label>
+        <p class="muted small" style="margin:0">El aviso llega como notificación del panel y por correo. Con plantilla, también por WhatsApp: crea en Difusión → Plantillas una de categoría <b>Utilidad</b> con 3 datos, por ejemplo: <i>"Hola {{1}}, {{2}} está esperando respuesta del equipo. Contéstale aquí: {{3}} (aviso automático)."</i></p>
+        <input type="hidden" name="traspasos_idioma" value="${tras.idioma || 'es_MX'}">
         <span class="mono" style="margin-top:6px">Encuesta de satisfacción</span>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="csat_activo" value="1" ${aj.csat.activo ? 'checked' : ''} style="width:18px;height:18px">Preguntar del 1 al 5 al marcar Vendido o Resuelto</label>
         <label class="small muted">Plantilla aprobada de WhatsApp<input name="csat_plantilla" value="${aj.csat.plantilla || ''}" placeholder="encuesta_atencion"></label>

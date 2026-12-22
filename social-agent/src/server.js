@@ -59,6 +59,7 @@ import * as carritos from './carritos.js';
 import * as pedidos from './pedidos.js';
 import * as atribucion from './atribucion.js';
 import * as equipo from './equipo.js';
+import * as traspasos from './traspasos.js';
 import * as push from './push.js';
 import * as asistente from './asistente.js';
 import * as temasIA from './temas-ia.js';
@@ -1469,7 +1470,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       // Ventana de 24 h cerrada: se ofrecen las plantillas aprobadas que el panel sabe llenar (solo texto en el cuerpo).
       let plantillasChat = null;
       if (estado?.ventana_abierta === false && lead.telefono) plantillasChat = await difusion.plantillasParaChat(req.client).catch(() => null);
-      const opts = { rapidas: Array.isArray(req.client.config?.respuestas_rapidas) ? req.client.config.respuestas_rapidas : [], docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
+      const opts = { rapidas: Array.isArray(req.client.config?.respuestas_rapidas) ? req.client.config.respuestas_rapidas : [], docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', traspaso: traspasos.abierto(req.client.id, lead.id), ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
       res.status(extra.error ? 400 : 200).send(app ? V.appChatPage(req.client, lead, db.leadMessages(lead.id), opts) : V.leadChatPage(req.client, lead, db.leadMessages(lead.id), opts));
     };
     router.get(`${prefix}/leads/:leadId/chat`, (req, res) => ver(req, res));
@@ -1604,6 +1605,12 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       let atras = null;
       try { const u = new URL(String(req.get('referer') || ''), 'http://x'); if (/\/leads$/.test(u.pathname)) atras = u.pathname + u.search; } catch { /* sin referer */ }
       res.redirect(req.body?.volver === 'lista' ? (atras || `${base(req)}/leads`) : `${base(req)}/leads/${lead.id}/chat`);
+    });
+    // "Ya lo atendí": cierra el traspaso del agente (p. ej. se le llamó por teléfono) para que dejen de llegar recordatorios.
+    router.post(`${prefix}/leads/:leadId/traspaso/cerrar`, (req, res) => {
+      const lead = leadDe(req, res); if (!lead) return;
+      if (traspasos.cerrar(req.client.id, lead.id, 'a_mano')) db.logEvent({ clientId: req.client.id, tipo: 'traspaso_cerrado', detalle: `${req.sesion?.user?.nombre || 'Kuper'}: ${lead.nombre || lead.telefono || lead.usuario || lead.id}` });
+      res.redirect(req.body?.volver === 'equipo' ? `${base(req)}/equipo` : `${base(req)}/leads/${lead.id}/chat`);
     });
     router.post(`${prefix}/leads/:leadId/control`, async (req, res) => {
       const lead = leadDe(req, res); if (!lead) return;
@@ -1770,15 +1777,23 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   function equipoRoutes(router, base, { app = false, prefix = '' } = {}) {
     const vista = (req, res, extra = {}) => res.status(extra.error ? 400 : 200).send(V.equipoPage(req.client, { aj: equipo.ajustes(req.client), filas: equipo.rendimiento(req.client),
       esperando: equipo.esperandoAhora(req.client), csat: equipo.resumenCsat(req.client.id), REPARTOS: equipo.REPARTOS, yo: req.sesion?.user || null, base: base(req), app,
-      ok: { ajustes: 'Guardado.', disponible: 'Listo.' }[req.query.ok] || '', ...extra }));
+      traspasos: traspasos.abiertos(req.client.id), tras: traspasos.ajustes(req.client), celulares: traspasos.celulares(req.client.id),
+      ok: { ajustes: 'Guardado.', disponible: 'Listo.', celular: 'Celular guardado.' }[req.query.ok] || '', ...extra }));
     router.get(`${prefix}/equipo`, (req, res) => vista(req, res));
     router.post(`${prefix}/equipo/ajustes`, (req, res) => {
       const b = req.body || {};
       db.updateClient(req.client.id, { config: { ...req.client.config, equipo: { reparto: equipo.REPARTOS[b.reparto] ? b.reparto : 'no', sla_min: Number(b.sla_min) || 15, alertas: b.alertas === '1',
         csat: { activo: b.csat_activo === '1', plantilla: String(b.csat_plantilla || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 120), idioma: String(b.csat_idioma || 'es_MX').slice(0, 10),
-          texto: String(b.csat_texto || '').trim().slice(0, 500) || undefined } } } });
+          texto: String(b.csat_texto || '').trim().slice(0, 500) || undefined }, traspasos: traspasos.guardar(req.client, b) } } });
       seg.auditar(req, 'equipo_ajustes', req.client.nombre);
       res.redirect(`${base(req)}/equipo?ok=ajustes`);
+    });
+    // Celular de cada asesor para los recordatorios de traspaso por WhatsApp (el suyo o, si es admin, el de cualquiera).
+    router.post(`${prefix}/equipo/:uid/celular`, (req, res) => {
+      const uid = Number(req.params.uid);
+      if (!req.sesion?.admin && req.sesion?.user?.id !== uid && req.sesion?.user?.rol !== 'admin') return res.status(403).send('Solo puedes cambiar tu propio celular.');
+      traspasos.setCelular(req.client, uid, req.body.celular);
+      res.redirect(`${base(req)}/equipo?ok=celular`);
     });
     // Cada asesor marca si está disponible para recibir leads nuevos (el administrador puede hacerlo por cualquiera).
     router.post(`${prefix}/equipo/:uid/disponible`, (req, res) => {
@@ -2004,7 +2019,14 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   function difusionRoutes(router, base, { app = false, prefix = '' } = {}) {
     const autor = (req) => req.sesion?.user?.nombre || 'Kuper';
     // El formulario manda variables como var_fuente_1, var_texto_1…
-    const leerForm = (b) => ({ ...b, filtros: difusion.limpiarFiltros({ embudo: b.embudo, etapas: [].concat(b.etapas || []), tags: b.tags, origen: b.origen, resultado: b.resultado, sin_actividad: b.sin_actividad, max_dias: b.max_dias }),
+    // Imagen del encabezado (JPG o PNG): se guarda en /media y se manda a WhatsApp con su link público.
+    const conImagen = (req, res, next) => upload.single('imagen')(req, res, (e) => {
+      if (e) return vista(req, res, { error: `Imagen: ${e.message}`, form: leerForm(req.body || {}) });
+      if (req.file && !difusion.TIPOS_IMAGEN.includes(req.file.mimetype)) { fs.rmSync(req.file.path, { force: true }); req.file = null; return vista(req, res, { error: 'La imagen del encabezado debe ser JPG o PNG.', form: leerForm(req.body || {}) }); }
+      next();
+    });
+    const linkMedia = (f) => `${config.publicBaseUrl}/media/${path.basename(f.path)}`;
+    const leerForm = (b, file = null) => ({ ...b, imagen: file ? linkMedia(file) : difusion.linkImagen(b.imagen_url), filtros: difusion.limpiarFiltros({ embudo: b.embudo, etapas: [].concat(b.etapas || []), tags: b.tags, origen: b.origen, resultado: b.resultado, sin_actividad: b.sin_actividad, max_dias: b.max_dias }),
       variables: Array.from({ length: 10 }, (_, i) => (b[`var_fuente_${i + 1}`] ? { fuente: b[`var_fuente_${i + 1}`], texto: b[`var_texto_${i + 1}`] } : null)).filter(Boolean) });
     const vista = async (req, res, extra = {}) => {
       let lista = null, errorPlantillas = '';
@@ -2021,16 +2043,17 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
           reanudar: 'Campaña reanudada.', cancelar: 'Campaña cancelada.', reintentar: 'Los que fallaron se vuelven a intentar.', recordatorios: 'Recordatorios guardados.', plantilla_borrada: 'Plantilla borrada de tu cuenta de WhatsApp.', ahora: `Enviada: ${Number(req.query.n) || 0} mensaje(s). Revisa el WhatsApp del contacto.`, plantilla: 'Plantilla enviada a Meta. Normalmente la aprueban en minutos; su estado aparece en "Tus plantillas".' }[req.query.ok] || '', ...extra }));
     };
     router.get(`${prefix}/difusion`, (req, res) => vista(req, res));
-    router.post(`${prefix}/difusion/vista`, (req, res) => vista(req, res, { form: leerForm(req.body || {}) }));
-    router.post(`${prefix}/difusion/nueva`, (req, res) => {
-      const form = leerForm(req.body || {});
+    router.post(`${prefix}/difusion/vista`, conImagen, (req, res) => vista(req, res, { form: leerForm(req.body || {}, req.file) }));
+    router.post(`${prefix}/difusion/nueva`, conImagen, (req, res) => {
+      const form = leerForm(req.body || {}, req.file);
       try { difusion.crear(req.client, form, autor(req)); seg.auditar(req, 'difusion_creada', req.client.nombre); res.redirect(`${base(req)}/difusion?ok=creada`); }
       catch (e) { vista(req, res, { form, error: e.message }); }
     });
-    router.post(`${prefix}/difusion/plantilla`, async (req, res) => {
+    router.post(`${prefix}/difusion/plantilla`, conImagen, async (req, res) => {
       const b = req.body || {};
       try {
-        await difusion.crearPlantilla(req.client, { nombre: b.nombre, categoria: b.categoria, idioma: b.idioma, cuerpo: b.cuerpo, pie: b.pie, ejemplos: Array.from({ length: 10 }, (_, i) => b[`ejemplo_${i + 1}`]) });
+        const imagen = req.file ? { ruta: req.file.path, mime: req.file.mimetype, url: linkMedia(req.file) } : null;
+        await difusion.crearPlantilla(req.client, { nombre: b.nombre, categoria: b.categoria, idioma: b.idioma, cuerpo: b.cuerpo, pie: b.pie, imagen, ejemplos: Array.from({ length: 10 }, (_, i) => b[`ejemplo_${i + 1}`]) });
         seg.auditar(req, 'plantilla_creada', `${req.client.nombre}: ${b.nombre}`);
         res.redirect(`${base(req)}/difusion?ok=plantilla#plantillas`);
       } catch (e) { vista(req, res, { error: `Plantilla: ${e.message}`, plantillaForm: b }); }
