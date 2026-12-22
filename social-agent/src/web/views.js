@@ -2097,7 +2097,7 @@ export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat =
         <label class="small muted">Tiempo meta de respuesta (minutos)<input name="sla_min" type="number" min="1" value="${aj.sla_min}"></label>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="alertas" value="1" ${aj.alertas ? 'checked' : ''} style="width:18px;height:18px">Avisar por correo cuando alguien pase ese tiempo esperando</label>
         <span class="mono" style="margin-top:6px">Cuando el agente pasa la conversación al equipo</span>
-        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="traspasos_activo" value="1" ${tras.activo !== false ? 'checked' : ''} style="width:18px;height:18px">Recordar a la persona asignada hasta que alguien le escriba al cliente</label>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="traspasos_activo" value="1" ${tras.activo ? 'checked' : ''} style="width:18px;height:18px">Recordar a la persona asignada hasta que alguien le escriba al cliente</label>
         <label class="small muted">Recordar cada (minutos, solo en horario del equipo)<input name="traspasos_cada_min" type="number" min="10" max="240" value="${tras.cada_min || 30}"></label>
         <label class="small muted">Plantilla de WhatsApp para avisar al celular (opcional)<input name="traspasos_plantilla" value="${tras.plantilla || ''}" placeholder="aviso_traspaso"></label>
         <label class="small muted">Celular de ventas si el lead no tiene asesor o el asesor no tiene celular<input name="traspasos_celular" inputmode="tel" value="${String(tras.celular || '').replace(/^52(?=\d{10}$)/, '')}" placeholder="55 1234 5678"></label>

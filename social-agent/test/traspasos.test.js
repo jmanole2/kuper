@@ -99,8 +99,8 @@ test('"Ya lo atendí", lead cerrado y más de 3 días cierran el traspaso', asyn
 test('el aviso del agente abre el traspaso; sin asesor ni celular propio se usa el celular general', async () => {
   wa.length = 0;
   const sinAsesor = db.createClient({ slug: 'tr2', nombre: 'Otra', perfil: { cliente: 'x', pilares_de_contenido: [{ nombre: 'x' }] },
-    config: { plan: { servicios: { chat: true } }, horario_equipo: { dias: [0, 1, 2, 3, 4, 5, 6], de: 0, a: 24 }, equipo: { traspasos: { plantilla: 'aviso_traspaso', celular: '5599990000' } } }, credentials: { api_key: 'llave-tr2' } });
-  const r = await avisos.recibir(db.getClient(sinAsesor.id), { titulo: 'Pide hablar con alguien', telefono: '5566660000', nombre: 'Less' });
+    config: { plan: { servicios: { chat: true } }, horario_equipo: { dias: [0, 1, 2, 3, 4, 5, 6], de: 0, a: 24 }, equipo: { traspasos: { activo: true, plantilla: 'aviso_traspaso', celular: '5599990000' } } }, credentials: { api_key: 'llave-tr2' } });
+  const r = await avisos.recibir(db.getClient(sinAsesor.id), { titulo: 'Pide hablar con alguien', telefono: '5566660000', nombre: 'Less' }, { delAgente: true });
   await new Promise((ok) => setTimeout(ok, 20));
   assert.ok(tr.abierto(sinAsesor.id, r.lead_id));
   assert.equal(wa.at(-1).telefono, '525599990000');
@@ -112,4 +112,23 @@ test('desactivado no abre ni recuerda; guardar limpia los campos', async () => {
   assert.equal(await tr.abrir(off, nuevoLead('5577770000', 'X'), 'x', { ahora: MARTES }), null);
   assert.deepEqual(tr.guardar(cl(), { traspasos_activo: '1', traspasos_cada_min: '5', traspasos_plantilla: 'Aviso Traspaso!', traspasos_celular: '(55) 1111-2222' }),
     { activo: true, cada_min: 10, plantilla: 'avisotraspaso', idioma: 'es_MX', celular: '525511112222' });
+});
+
+test('registros, reservas, pedidos y avisos internos no abren traspaso; si nadie lo activó, tampoco', async () => {
+  const marca = db.getDb().prepare("SELECT id FROM clients WHERE slug = 'tr2'").get();
+  const manda = async (body, op = { delAgente: true }) => { const r = await avisos.recibir(db.getClient(marca.id), body, op); await new Promise((ok) => setTimeout(ok, 10)); return tr.abierto(marca.id, r.lead_id); };
+  let n = 5580000000;
+  for (const titulo of ['Nuevo registro · Better Call HITMIND', 'Pedido nuevo #12 · $300', 'Sala Polanco por confirmar: mandar link de pago', 'Llamada: agendó una cita'])
+    assert.equal(await manda({ titulo, telefono: String(n++) }), null, titulo);
+  assert.equal(await manda({ titulo: 'Nueva demo gratis: X', origen: 'web', telefono: String(n++) }), null);
+  assert.equal(await manda({ titulo: 'Aviso del agente', texto: 'Llamada agendada: Ana · Oficina', telefono: String(n++) }), null);
+  assert.equal(await manda({ titulo: 'Aviso interno', telefono: String(n++) }, {}), null);
+  assert.ok(await manda({ titulo: 'ESCALAMIENTO (el agente no pudo responder)', telefono: String(n++) }));
+  assert.equal(tr.ajustes({ config: {} }).activo, false);
+});
+
+test('cliente en la puerta fuera de horario: el WhatsApp sale de inmediato', async () => {
+  wa.length = 0;
+  await tr.abrir(cl(), nuevoLead('5588880000', 'Grupo'), 'Cliente en la puerta', { ahora: new Date('2026-12-26T16:21:00Z'), urgente: true });
+  assert.equal(wa.length, 1);
 });

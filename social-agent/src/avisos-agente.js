@@ -30,7 +30,7 @@ async function mandar(m) {
   }
 }
 
-export async function recibir(client, body = {}) {
+export async function recibir(client, body = {}, { delAgente = false } = {}) {
   const titulo = String(body.titulo || 'El agente necesita que alguien atienda esta conversación').slice(0, 160);
   const texto = String(body.texto || '').slice(0, 2000);
   let lead = null;
@@ -39,7 +39,7 @@ export async function recibir(client, body = {}) {
     lead = asignarPorTurno(client, lead); // pasa a un asesor: se le asigna por turnos si no tiene uno
     if (texto) db.getDb().prepare('UPDATE leads SET resumen = ? WHERE id = ?').run(texto.slice(0, 1500), lead.id);
   } catch { /* aviso sin teléfono ni usuario: solo se manda el correo */ }
-  if (lead) traspasos.abrir(client, lead, titulo).catch((e) => console.error('[traspasos]', e.message)); // se recuerda hasta que alguien conteste
+  if (lead && delAgente && traspasos.esTraspaso(body)) traspasos.abrir(client, lead, titulo, { urgente: /en la puerta/i.test(`${titulo} ${texto}`) }).catch((e) => console.error('[traspasos]', e.message)); // se recuerda hasta que alguien conteste
   db.logEvent({ clientId: client.id, tipo: 'aviso_agente', detalle: `${titulo}${lead?.nombre ? ` · ${lead.nombre}` : ''}` });
   push.avisar(client, { titulo: `${body.urgente ? '🔴 ' : ''}${titulo}`, texto: `${lead?.nombre || body.nombre || ''} ${texto}`.trim(), url: lead ? `/app/leads/${lead.id}/chat` : '/app/leads', lead }).catch(() => {});
 

@@ -3,7 +3,7 @@
 // escriba al cliente, marquen el lead como cerrado o lo den por atendido desde el chat.
 // Mientras siga abierto, dentro del horario del equipo se vuelve a avisar cada `cada_min` minutos (30 por omisión)
 // a la persona asignada: notificación del panel, correo y, si hay plantilla aprobada, WhatsApp a su celular con el
-// link del chat. Fuera de horario no se avisa; el primer recordatorio sale al abrir el equipo.
+// link del chat. Fuera de horario no se avisa (salvo un cliente en la puerta); el primer recordatorio sale al abrir el equipo.
 //
 // client.config.equipo.traspasos = { activo, cada_min, plantilla, idioma, celular }
 //   celular: a quién avisar cuando el lead no tiene asesor (o el asesor no tiene celular).
@@ -21,7 +21,8 @@ export const MAX_HORAS = 72; // después de 3 días sin respuesta se deja de rec
 
 export function ajustes(client) {
   const t = client?.config?.equipo?.traspasos || {};
-  return { activo: t.activo !== false, cada_min: Math.min(240, Math.max(10, Number(t.cada_min) || 30)),
+  return { activo: t.activo === true, // cada marca lo activa en Equipo
+    cada_min: Math.min(240, Math.max(10, Number(t.cada_min) || 30)),
     plantilla: String(t.plantilla || '').trim(), idioma: String(t.idioma || 'es_MX'), celular: limpiarCel(t.celular) };
 }
 export function limpiarCel(x) {
@@ -34,6 +35,10 @@ export function guardar(client, b = {}) {
     idioma: String(b.traspasos_idioma || 'es_MX').slice(0, 10), celular: limpiarCel(b.traspasos_celular) };
   return t;
 }
+
+// No todo aviso es un traspaso: registros, reservas, citas, pedidos y demos solo informan (nadie quedó de escribirles).
+const INFORMA = /^\W*(llamada: agend|nuev[oa]s? (registro|demo|cita|reserva|pedido|venta|lead)|pedido nuevo|sala .*por confirmar|cita (agendada|registrada|confirmada|nueva)|llamada agendada|agend[oó]|cambi[oó] su|listo para diagn|seguimiento acordado para)/i;
+export const esTraspaso = (body = {}) => (typeof body.traspaso === 'boolean' ? body.traspaso : body.origen !== 'web' && !INFORMA.test(String(body.titulo || '')) && !INFORMA.test(String(body.texto || '')));
 
 let listo = false;
 const d = () => {
@@ -64,14 +69,14 @@ export const setCelular = (client, userId, cel) => d().prepare('UPDATE users SET
 export const celulares = (clientId) => Object.fromEntries(d().prepare('SELECT id, celular FROM users WHERE client_id = ?').all(clientId).map((u) => [u.id, u.celular || '']));
 
 /** El agente avisó que la conversación necesita a una persona: abre el traspaso (o lo deja como está si ya había uno). */
-export async function abrir(client, lead, titulo = '', { ahora = hooks.ahora() } = {}) {
+export async function abrir(client, lead, titulo = '', { ahora = hooks.ahora(), urgente = false } = {}) {
   if (!lead?.id || !ajustes(client).activo) return null;
   const ya = abierto(client.id, lead.id);
   if (ya) { d().prepare('UPDATE traspasos SET titulo = ? WHERE id = ?').run(String(titulo || ya.titulo || '').slice(0, 160), ya.id); return ya; }
   const r = d().prepare('INSERT INTO traspasos (client_id, lead_id, titulo, creado_at, ultimo_aviso_at) VALUES (?, ?, ?, ?, ?)')
     .run(client.id, lead.id, String(titulo || '').slice(0, 160), iso(ahora), iso(ahora));
   // El correo y la notificación del aviso ya salieron (avisos-agente); aquí solo el WhatsApp a quien atiende.
-  if (enHorarioEquipo(client, ahora.getTime())) await whatsapp(client, lead.asignado_id ? db.getUser(lead.asignado_id) : null, [{ ...lead, lead_id: lead.id }]).catch(() => {});
+  if (urgente || enHorarioEquipo(client, ahora.getTime())) await whatsapp(client, lead.asignado_id ? db.getUser(lead.asignado_id) : null, [{ ...lead, lead_id: lead.id }]).catch(() => {});
   return d().prepare('SELECT * FROM traspasos WHERE id = ?').get(r.lastInsertRowid);
 }
 export function cerrar(clientId, leadId, cierre = 'a_mano') {
@@ -91,7 +96,7 @@ export async function revisar(client, { ahora = hooks.ahora() } = {}) {
   if (!aj.activo) return { recordados: 0 };
   const pendientes = [];
   for (const t of abiertos(client.id)) {
-    const fin = atendido(t) || ((ahora - utc(t.creado_at)) / 3600000 > MAX_HORAS ? 'vencido' : '');
+    const fin = (esTraspaso({ titulo: t.titulo }) ? '' : 'solo_informa') || atendido(t) || ((ahora - utc(t.creado_at)) / 3600000 > MAX_HORAS ? 'vencido' : '');
     if (fin) { cerrar(client.id, t.lead_id, fin); continue; }
     if ((ahora - utc(t.ultimo_aviso_at)) / 60000 >= aj.cada_min) pendientes.push(t);
   }

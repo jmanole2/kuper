@@ -407,7 +407,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     catch (e) { if (!e.status) console.error('[confirmacion]', e.message); res.status(e.status || 502).json({ error: e.message }); }
   });
   api.post('/avisos', async (req, res) => {
-    try { res.json(await avisosAgente.recibir(req.client, req.body || {})); }
+    try { res.json(await avisosAgente.recibir(req.client, req.body || {}, { delAgente: true })); }
     catch (e) { console.error('[avisos agente]', e.message); res.status(500).json({ error: e.message }); }
   });
   api.post('/leads', (req, res) => {
@@ -1470,7 +1470,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       // Ventana de 24 h cerrada: se ofrecen las plantillas aprobadas que el panel sabe llenar (solo texto en el cuerpo).
       let plantillasChat = null;
       if (estado?.ventana_abierta === false && lead.telefono) plantillasChat = await difusion.plantillasParaChat(req.client).catch(() => null);
-      const opts = { rapidas: Array.isArray(req.client.config?.respuestas_rapidas) ? req.client.config.respuestas_rapidas : [], docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', traspaso: traspasos.abierto(req.client.id, lead.id), ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
+      const opts = { rapidas: Array.isArray(req.client.config?.respuestas_rapidas) ? req.client.config.respuestas_rapidas : [], docs: docs.listar(req.client.id, lead.id), base: b, puedeResponder: agente.agenteConfigurado(req.client) || (correo.esCorreo(lead) && !!correo.cuenta(req.client)?.usuario), estado, plantillas: plantillasChat, primerNombre: String(lead.nombre || '').trim().split(/\s+/)[0] || '', traspaso: traspasos.ajustes(req.client).activo ? traspasos.abierto(req.client.id, lead.id) : null, ficha: html`${fichaLead(req.client, lead, { base: b, asesores: embudo.asesores(req.client), etiquetas: embudo.etiquetasMarca(req.client) })}${tarjetaDocs}`, ...extra };
       res.status(extra.error ? 400 : 200).send(app ? V.appChatPage(req.client, lead, db.leadMessages(lead.id), opts) : V.leadChatPage(req.client, lead, db.leadMessages(lead.id), opts));
     };
     router.get(`${prefix}/leads/:leadId/chat`, (req, res) => ver(req, res));
@@ -1777,7 +1777,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   function equipoRoutes(router, base, { app = false, prefix = '' } = {}) {
     const vista = (req, res, extra = {}) => res.status(extra.error ? 400 : 200).send(V.equipoPage(req.client, { aj: equipo.ajustes(req.client), filas: equipo.rendimiento(req.client),
       esperando: equipo.esperandoAhora(req.client), csat: equipo.resumenCsat(req.client.id), REPARTOS: equipo.REPARTOS, yo: req.sesion?.user || null, base: base(req), app,
-      traspasos: traspasos.abiertos(req.client.id), tras: traspasos.ajustes(req.client), celulares: traspasos.celulares(req.client.id),
+      traspasos: traspasos.ajustes(req.client).activo ? traspasos.abiertos(req.client.id) : [], tras: traspasos.ajustes(req.client), celulares: traspasos.celulares(req.client.id),
       ok: { ajustes: 'Guardado.', disponible: 'Listo.', celular: 'Celular guardado.' }[req.query.ok] || '', ...extra }));
     router.get(`${prefix}/equipo`, (req, res) => vista(req, res));
     router.post(`${prefix}/equipo/ajustes`, (req, res) => {
