@@ -195,9 +195,10 @@ if '--deshacer' in sys.argv:
             if f.endswith(COPIA): shutil.copy2(os.path.join(d, f), os.path.join(d, f[:-len(COPIA)])); n += 1
     sys.exit('Regresé %d archivos a como estaban. Falta: sudo systemctl restart inhouse-agent' % n if n else 'No hay copias para regresar.')
 if os.path.exists(os.path.join(src, 'inhouse.js')) and 'pasoSeguimiento' in open(os.path.join(src, 'scheduler.js'), encoding='utf-8').read():
-    print('✔ La versión 2 ya estaba puesta: no cambié nada.'); sys.exit(0)
+    print('· La versión 2 ya estaba puesta'); R = {}; YA = True
+else: YA = False
 
-nuevos = {os.path.join(src, 'inhouse.js'): AYUDAS, os.path.join(raiz, 'prompt.md'): PROMPT}
+nuevos = {} if YA else {os.path.join(src, 'inhouse.js'): AYUDAS, os.path.join(raiz, 'prompt.md'): PROMPT}
 for f, reps in R.items():
     p = os.path.join(src, f); s = open(p, encoding='utf-8').read()
     for a, b in reps:
@@ -210,25 +211,35 @@ for f, reps in R.items():
         else: j = i + len(ini)
         s = s[:i] + b + s[j:]
     nuevos[p] = s
-pc = os.path.join(raiz, 'config.json'); c = json.load(open(pc, encoding='utf-8'))
-def cambia(v):
-    if isinstance(v, dict): return {k: cambia(x) for k, x in v.items()}
-    if isinstance(v, list): return [cambia(x) for x in v]
-    return v.replace('los asesores', 'los encargados').replace('a un asesor', 'al encargado').replace('un asesor', 'el encargado') if isinstance(v, str) else v
-c = cambia(c)
-f = c.setdefault('followups', {})
-f.update({'maxTotal': 4, 'firstAfterMinutes': 1200, 'textos': [
-    '¿Te gustaría agendar una visita para conocer el espacio? Con gusto te agendamos 😊',
-    '¿Te gustaría venir a trabajar un día con tu equipo para conocer la casa?',
-    '¿Prefieres que ya no te dé seguimiento sobre la oficina disponible?',
-    'Cualquier duda que tengas, aquí seguimos pendientes.'],
-  'plantillas': f.get('plantillas', ['', '', '', '']),
-  'sinServicios': ['Sala de juntas', 'Terraza o evento', 'Studio de podcast', 'Locación para foto o filmación'],
-  '_nota': 'Al día siguiente, 3, 7 y 14 días. Después de 24 h solo salen con plantilla aprobada (plantillas: una por mensaje, en el mismo orden).'})
-f.pop('secondAfterHours', None); f.pop('thirdAfterHours', None)
-c['herramientas_apagadas'] = ['ver_sala', 'horarios_sala', 'reservar_sala', 'horarios_disponibles', 'agendar_llamada', 'cancelar_llamada', 'registrar_cita']
-nuevos[pc] = json.dumps(c, ensure_ascii=False, indent=2) + '\n'
+# Espacio para el texto completo del panel (indicaciones + oficinas + sedes) y para links largos en las plantillas.
+for f, a, b in (('conocimiento.js', 'k.texto.slice(0, 20000)', 'k.texto.slice(0, 40000)'),
+                ('whatsapp.js', "text: String(p).slice(0, 60) }))", "text: String(p).slice(0, 700) }))"),
+                ('panelApi.js', "map((x) => String(x).slice(0, 60)).slice(0, 10)", "map((x) => String(x).slice(0, 700)).slice(0, 10)")):
+    p = os.path.join(src, f); s = nuevos.get(p) or open(p, encoding='utf-8').read()
+    if b in s: continue
+    if s.count(a) != 1: sys.exit('✖ No encontré en %s: %s  (no cambié nada)' % (f, a))
+    nuevos[p] = s.replace(a, b)
+if not YA:
+    pc = os.path.join(raiz, 'config.json'); c = json.load(open(pc, encoding='utf-8'))
+    def cambia(v):
+        if isinstance(v, dict): return {k: cambia(x) for k, x in v.items()}
+        if isinstance(v, list): return [cambia(x) for x in v]
+        return v.replace('los asesores', 'los encargados').replace('a un asesor', 'al encargado').replace('un asesor', 'el encargado') if isinstance(v, str) else v
+    c = cambia(c)
+    f = c.setdefault('followups', {})
+    f.update({'maxTotal': 4, 'firstAfterMinutes': 1200, 'textos': [
+        '¿Te gustaría agendar una visita para conocer el espacio? Con gusto te agendamos 😊',
+        '¿Te gustaría venir a trabajar un día con tu equipo para conocer la casa?',
+        '¿Prefieres que ya no te dé seguimiento sobre la oficina disponible?',
+        'Cualquier duda que tengas, aquí seguimos pendientes.'],
+      'plantillas': f.get('plantillas', ['', '', '', '']),
+      'sinServicios': ['Sala de juntas', 'Terraza o evento', 'Studio de podcast', 'Locación para foto o filmación'],
+      '_nota': 'Al día siguiente, 3, 7 y 14 días. Después de 24 h solo salen con plantilla aprobada (plantillas: una por mensaje, en el mismo orden).'})
+    f.pop('secondAfterHours', None); f.pop('thirdAfterHours', None)
+    c['herramientas_apagadas'] = ['ver_sala', 'horarios_sala', 'reservar_sala', 'horarios_disponibles', 'agendar_llamada', 'cancelar_llamada', 'registrar_cita']
+    nuevos[pc] = json.dumps(c, ensure_ascii=False, indent=2) + '\n'
 
+if not nuevos: print('✔ Todo estaba al día: no cambié nada.'); sys.exit(0)
 # Se revisa todo en una carpeta aparte antes de tocar nada.
 import tempfile
 node = shutil.which('node') or next((x for x in (os.path.join(raiz, 'node', 'bin', 'node'), '/opt/agente-social/node/bin/node', '/usr/local/bin/node') if os.path.exists(x)), None)

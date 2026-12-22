@@ -61,6 +61,7 @@ import * as atribucion from './atribucion.js';
 import * as equipo from './equipo.js';
 import * as traspasos from './traspasos.js';
 import * as resumenDiario from './resumen-diario.js';
+import * as avisosReserva from './avisos-reserva.js';
 import * as push from './push.js';
 import * as asistente from './asistente.js';
 import * as temasIA from './temas-ia.js';
@@ -229,7 +230,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     const ia = embudo.horarioIA(req.client); // cuándo contesta la IA (lo elige el cliente en el panel)
     const pausado = req.client.config.agente_pausado === true; // botón "Pausar agente" del panel
     // Disponibilidad leída de su Airtable (si lo conectaron): va al final, con prioridad sobre la lista general.
-    const disp = [airtable.bloque(req.client), salas.bloqueAgente(req.client), conoc.bloqueAvisos(req.client), cupones.bloqueAgente(req.client), embudo.bloqueCierre(req.client)].filter(Boolean).join('\n\n');
+    const disp = [airtable.bloque(req.client), avisosReserva.bloque(req.client), salas.bloqueAgente(req.client), conoc.bloqueAvisos(req.client), cupones.bloqueAgente(req.client), embudo.bloqueCierre(req.client)].filter(Boolean).join('\n\n');
     if (disp && k) k.texto = `${k.texto}\n\n${disp}`;
     if (disp && !k) return res.set('Cache-Control', 'no-store').json({ version: 0, texto: disp, datos: {}, archivos, ia, pausado, campanas_ajenas: campanas.ajenasParaAgente(req.client) });
     const campanas_ajenas = campanas.ajenasParaAgente(req.client); // el agente les contesta que se equivocaron de número
@@ -2276,7 +2277,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
         const token = String(req.body.token || '').trim() || prev.token;
         if (!token) throw new Error('Pega el token de Airtable.');
         await airtable.leerRegistros({ token, ...link }); // prueba antes de guardar
-        db.updateClient(req.client.id, { credentials: { ...creds, airtable: { token, ...link } } });
+        db.updateClient(req.client.id, { credentials: { ...creds, airtable: { ...prev, token, ...link } } }); // conserva las tablas de sedes y reservas
         const st = await airtable.sincronizar(db.getClient(req.client.id));
         seg.auditar(req, 'airtable_conectado', req.client.nombre);
         res.redirect(`${base(req)}/agente?aviso=${encodeURIComponent(`Airtable conectado: ${st?.n ?? 0} oficinas o puestos disponibles. Se actualiza cada 15 minutos.`)}`);
