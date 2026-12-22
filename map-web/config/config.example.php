@@ -5,7 +5,7 @@
  */
 
 // Base de datos (DreamHost: Panel > MySQL Databases)
-define('DB_HOST', 'localhost');
+define('DB_HOST', 'mysql.kuper.media');   // En DreamHost NO es localhost: es el hostname que creas con la base
 define('DB_NAME', 'map_web');
 define('DB_USER', 'map_user');
 define('DB_PASS', 'cambia-esta-contraseña');
