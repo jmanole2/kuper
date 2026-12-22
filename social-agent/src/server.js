@@ -60,6 +60,7 @@ import * as pedidos from './pedidos.js';
 import * as atribucion from './atribucion.js';
 import * as equipo from './equipo.js';
 import * as traspasos from './traspasos.js';
+import * as resumenDiario from './resumen-diario.js';
 import * as push from './push.js';
 import * as asistente from './asistente.js';
 import * as temasIA from './temas-ia.js';
@@ -81,6 +82,7 @@ async function withTikTokInfo(client, posts) {
   return posts;
 }
 
+const enCurso = new Set(); // un resumen de la mañana a la vez por marca
 export function createApp() {
   // Etapas "solo equipo" del embudo: se le avisa al agente quién atiende al lead.
   embudo.hooks.control = (client, lead, humano) => {
@@ -1783,7 +1785,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   function equipoRoutes(router, base, { app = false, prefix = '' } = {}) {
     const vista = (req, res, extra = {}) => res.status(extra.error ? 400 : 200).send(V.equipoPage(req.client, { aj: equipo.ajustes(req.client), filas: equipo.rendimiento(req.client),
       esperando: equipo.esperandoAhora(req.client), csat: equipo.resumenCsat(req.client.id), REPARTOS: equipo.REPARTOS, yo: req.sesion?.user || null, base: base(req), app,
-      traspasos: traspasos.ajustes(req.client).activo ? traspasos.abiertos(req.client.id) : [], tras: traspasos.ajustes(req.client), celulares: traspasos.celulares(req.client.id),
+      traspasos: traspasos.ajustes(req.client).activo ? traspasos.abiertos(req.client.id) : [], tras: traspasos.ajustes(req.client), celulares: traspasos.celulares(req.client.id), resumen: resumenDiario.ajustes(req.client),
       ok: { ajustes: 'Guardado.', disponible: 'Listo.', celular: 'Celular guardado.' }[req.query.ok] || '', ...extra }));
     router.get(`${prefix}/equipo`, (req, res) => vista(req, res));
     router.post(`${prefix}/equipo/ajustes`, (req, res) => {
@@ -1793,6 +1795,25 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
         csat: { activo: b.csat_activo === '1', plantilla: String(b.csat_plantilla || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 120), idioma: String(b.csat_idioma || 'es_MX').slice(0, 10),
           texto: String(b.csat_texto || '').trim().slice(0, 500) || undefined }, traspasos: traspasos.guardar(req.client, b) } } });
       seg.auditar(req, 'equipo_ajustes', req.client.nombre);
+      res.redirect(`${base(req)}/equipo?ok=ajustes`);
+    });
+    // Resumen de la mañana: ajustes, ver el último, armarlo ahora y mandar una prueba.
+    const verResumen = (req, res, extra = {}) => res.status(extra.error ? 400 : 200).send(V.resumenDiarioPage(req.client, { r: resumenDiario.ultimo(req.client), aj: resumenDiario.ajustes(req.client), base: base(req), app, ...extra }));
+    router.get(`${prefix}/equipo/resumen`, (req, res) => verResumen(req, res));
+    router.post(`${prefix}/equipo/resumen`, async (req, res) => {
+      const u = resumenDiario.ultimo(req.client), k = `resumen:${req.client.id}`;
+      if (enCurso.has(k) || (u && Date.now() - new Date(u.ts) < 60_000 && req.body.accion !== 'enviar')) return verResumen(req, res, { ok: 'Este resumen se acaba de armar.' });
+      enCurso.add(k);
+      try {
+        const r = await resumenDiario.armar(req.client);
+        if (req.body.accion !== 'enviar') return verResumen(req, res, { ok: 'Listo, actualizado.' });
+        const e = await resumenDiario.enviar(req.client, r);
+        verResumen(req, res, { ok: e.correo || e.whatsapp ? `Enviado: ${[e.correo ? 'correo' : '', e.whatsapp ? `WhatsApp a ${e.whatsapp}` : ''].filter(Boolean).join(' y ')}.` : '', error: e.errores.join(' ') });
+      } catch (e) { verResumen(req, res, { error: e.message }); } finally { enCurso.delete(k); }
+    });
+    router.post(`${prefix}/equipo/resumen/ajustes`, (req, res) => {
+      resumenDiario.guardar(req.client, req.body || {});
+      seg.auditar(req, 'resumen_ajustes', req.client.nombre);
       res.redirect(`${base(req)}/equipo?ok=ajustes`);
     });
     // Celular de cada asesor para los recordatorios de traspaso por WhatsApp (el suyo o, si es admin, el de cualquiera).

@@ -23,6 +23,7 @@ import * as carritos from './carritos.js';
 import * as pedidos from './pedidos.js';
 import * as equipo from './equipo.js';
 import * as traspasos from './traspasos.js';
+import * as resumenDiario from './resumen-diario.js';
 import { tiene } from './plan.js';
 import { recolectarSiToca, enviarReporteSiToca } from './metricas.js';
 import { reporteCorreo } from './web/reporte.js';
@@ -491,7 +492,7 @@ const cobrosPausa = new Map();
 const correoPausa = new Map();
 const carritoPausa = new Map(); const fuentePausa = new Map();
 const slaPausa = new Map();
-const traspasoPausa = new Map();
+const traspasoPausa = new Map(), resumenPausa = new Map();
 /** Al guardar los ajustes de comentarios, revisa de inmediato. */
 export const resetComentariosPausa = (clientId) => comPausa.delete(clientId);
 /** Al guardar credenciales nuevas, la palabra clave vuelve a intentar de inmediato. */
@@ -525,6 +526,11 @@ export async function tick(now = new Date()) {
     if (tiene(client, 'chat') && traspasos.ajustes(client).activo && !(traspasoPausa.get(client.id) > now.getTime())) {
       traspasoPausa.set(client.id, now.getTime() + 5 * 60_000);
       enqueue(`tras-${client.id}`, () => traspasos.revisar(client, { ahora: now }).catch((e) => db.logEvent({ clientId: client.id, tipo: 'traspaso_error', detalle: e.message })));
+    }
+    // Resumen de la mañana para el equipo (correo y WhatsApp).
+    if (tiene(client, 'chat') && resumenDiario.ajustes(client).activo && !(resumenPausa.get(client.id) > now.getTime())) {
+      resumenPausa.set(client.id, now.getTime() + 5 * 60_000);
+      enqueue(`res-${client.id}`, () => resumenDiario.revisar(client, { ahora: now }).catch((e) => db.logEvent({ clientId: client.id, tipo: 'resumen_error', detalle: e.message })));
     }
     // Cobros por chat: cada 2 minutos se pregunta al proveedor si ya pagaron.
     if (cobros.listo(client) && !(cobrosPausa.get(client.id) > now.getTime())) {

@@ -592,9 +592,14 @@ export const setUserActivo = (id, activo) => getDb().prepare('UPDATE users SET a
 export const deleteUser = (id) => getDb().prepare('DELETE FROM users WHERE id = ?').run(id);
 export const touchLogin = (id) => getDb().prepare("UPDATE users SET last_login = datetime('now') WHERE id = ?").run(id);
 
-export const listLeads = (clientId, { estado, limit = 300, ajenas = false } = {}) => getDb()
-  .prepare(`SELECT * FROM leads WHERE client_id = ? AND ajena = ${ajenas ? 1 : 0} ${estado ? 'AND estado = ?' : ''} ORDER BY updated_at DESC LIMIT ?`)
-  .all(...[clientId, ...(estado ? [estado] : []), limit]);
+// Con "No contestado aunque conteste el agente" (Equipo), el chat solo sube cuando escribe el cliente o una persona del equipo:
+// `actividad_at` es ese momento, y lo que haga el agente no lo mueve de lugar.
+export function listLeads(clientId, { estado, limit = 300, ajenas = false } = {}) {
+  const fijo = !!getClient(clientId)?.config?.equipo?.bot_pendiente_desde;
+  const act = fijo ? "COALESCE((SELECT created_at FROM lead_mensajes WHERE id = (SELECT MAX(id) FROM lead_mensajes m WHERE m.lead_id = leads.id AND m.rol <> 'agente')), created_at)" : 'updated_at';
+  return getDb().prepare(`SELECT *, ${act} AS actividad_at FROM leads WHERE client_id = ? AND ajena = ${ajenas ? 1 : 0} ${estado ? 'AND estado = ?' : ''} ORDER BY actividad_at DESC LIMIT ?`)
+    .all(...[clientId, ...(estado ? [estado] : []), limit]);
+}
 /** Nombres de campaña, conjunto y anuncio leídos de Meta para todos los leads de ese anuncio. */
 export const setNombresAnuncio = (clientId, anuncioId, { campana, conjunto, anuncio }) => getDb()
   .prepare('UPDATE leads SET campana = COALESCE(?, campana), conjunto = COALESCE(?, conjunto), anuncio = COALESCE(?, anuncio) WHERE client_id = ? AND anuncio_id = ?')

@@ -293,9 +293,9 @@ export function cambiarEstado(client, id, accion, autor) {
 // ------------------------------------------------------------ envío
 export const horaLocal = (t) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: config.timezone || 'America/Mexico_City', hour: '2-digit', hour12: false }).format(t));
 /** Manda una plantilla aprobada a un teléfono (directo con el WhatsApp del panel o por el agente) y la deja en el historial del lead. */
-export async function enviarPlantilla(client, { telefono, plantilla, idioma = 'es_MX', vals = [], texto = '', leadId = null, autor = '', imagen = '' }) {
+export async function enviarPlantilla(client, { telefono, plantilla, idioma = 'es_MX', vals = [], texto = '', leadId = null, autor = '', imagen = '', largo = 60 }) {
   const img = linkImagen(imagen) || imagenPlantilla(client, plantilla);
-  const components = vals.length ? [{ type: 'body', parameters: vals.map((t) => ({ type: 'text', text: String(t).slice(0, 60) })) }] : [];
+  const components = vals.length ? [{ type: 'body', parameters: vals.map((t) => ({ type: 'text', text: String(t).slice(0, largo) })) }] : [];
   const memo = texto || `[plantilla ${plantilla}${vals.length ? `: ${vals.join(' | ')}` : ''}]`;
   if (directo(client)) {
     await revisarPlantilla(client, plantilla, idioma, vals, img);

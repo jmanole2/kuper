@@ -349,7 +349,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
     ${leads.map((l) => html`<tr><td>${l.foto ? html`<img src="/media/${l.foto}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">` : ''}${base ? html`<a href="${base}/leads/${l.id}/chat" style="color:inherit;text-decoration:none"><strong>${l.nombre || (l.usuario ? '@' + l.usuario : l.telefono || l.email)}</strong></a>` : html`<strong>${l.nombre || (l.usuario ? '@' + l.usuario : l.telefono || l.email)}</strong>`}${l.empresa || l.giro ? html`<div class="muted small">${[l.empresa, l.giro].filter(Boolean).join(' · ')}</div>` : ''}<div class="muted small">${[l.telefono, l.usuario && l.nombre ? '@' + l.usuario : '', l.email].filter(Boolean).join(' · ')}</div>${chats[l.id] ? html`<a class="small" href="${base}/leads/${l.id}/chat" style="color:var(--accent)">Ver chat (${chats[l.id]})</a>` : ''}${l.control === 'humano' ? html` <span class="badge" style="color:#93b4ff">Atiende una persona</span>` : ''}</td>
       <td><span class="badge" style="color:${ORIGEN_COL[l.origen] || '#93b4ff'}">${ORIGEN_TXT[l.origen] || l.origen}</span></td>
       <td class="small">${etiquetaCampana(l) === 'Orgánico' ? html`<span class="muted">Orgánico</span>` : html`<b>${etiquetaCampana(l)}</b>${l.campana && l.anuncio ? html`<div class="muted">${l.conjunto ? `${l.conjunto} · ` : ''}${l.anuncio}</div>` : ''}`}</td>
-      <td class="small">${l.nota || ''}</td><td class="small">${l.cita_inicio ? fmtDate(l.cita_inicio) : '—'}</td><td class="small muted">${fmtDate(l.updated_at.replace(' ', 'T') + 'Z')}</td>
+      <td class="small">${l.nota || ''}</td><td class="small">${l.cita_inicio ? fmtDate(l.cita_inicio) : '—'}</td><td class="small muted">${fmtDate((l.actividad_at || l.updated_at).replace(' ', 'T') + 'Z')}</td>
       <td>${filtros ? (() => { const e = etapaDe(client, l); return html`<span class="badge" style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${noContestado(l) ? html`<div class="small" style="color:#f87171;margin-top:4px">No contestado${ultimos[l.id].por_bot ? ' · solo contestó el agente' : ''}</div><form method="post" action="${base}/leads/${l.id}/contestado" style="margin-top:4px"><input type="hidden" name="volver" value="lista"><button class="btn-ghost" style="padding:3px 9px;font-size:12px" title="La conversación ya terminó: deja de salir como no contestada hasta que vuelva a escribir">✓ Contestado</button></form>` : ''}`; })() : html`<form method="post" action="${base}/leads/${l.id}"><select name="estado" onchange="this.form.submit()" style="padding:6px 10px;width:auto">${Object.entries(LEAD_ESTADOS).map(([k, lab]) => html`<option value="${k}" ${raw(k === l.estado ? 'selected' : '')}>${lab}</option>`)}</select></form>`}</td></tr>`)}
   </table></div>` : html`<div class="card muted">Todavía no hay leads. Llegan solos cuando alguien comenta la palabra clave en Instagram, le escribe al agente de WhatsApp o habla con el agente de llamadas.</div>`}`;
 }
@@ -2068,7 +2068,7 @@ export function cobrosPage(client, { aj = {}, conv = {}, hayToken = false, hayCa
 }
 
 // ------------------------------------------------------------ equipo
-export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat = {}, REPARTOS = {}, yo = null, base, app = false, ok = '', error = '', traspasos = [], tras = {}, celulares = {} }) {
+export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat = {}, REPARTOS = {}, yo = null, base, app = false, ok = '', error = '', traspasos = [], tras = {}, celulares = {}, resumen = {} }) {
   const min = (m) => (m === null || m === undefined ? '—' : m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`);
   const body = html`${hero({ kicker: 'Equipo', title: 'Equipo', letra: client.nombre, sub: 'Quién atiende, qué tan rápido contesta y qué tan contentos quedan los clientes. Los leads nuevos se reparten solos entre quienes están disponibles.',
       note: ['Satisfacción (30 días)', csat.promedio ? `${csat.promedio} / 5 · ${csat.respondidas} respuestas` : 'Sin encuestas todavía'] })}
@@ -2096,7 +2096,7 @@ export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat =
         <label class="small muted">Reparto de leads nuevos<select name="reparto">${Object.entries(REPARTOS).map(([k, t]) => html`<option value="${k}" ${aj.reparto === k ? 'selected' : ''}>${t}</option>`)}</select></label>
         <label class="small muted">Tiempo meta de respuesta (minutos)<input name="sla_min" type="number" min="1" value="${aj.sla_min}"></label>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="alertas" value="1" ${aj.alertas ? 'checked' : ''} style="width:18px;height:18px">Avisar por correo cuando alguien pase ese tiempo esperando</label>
-        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="bot_pendiente" value="1" ${aj.bot_pendiente_desde ? 'checked' : ''} style="width:18px;height:18px">Mostrar como “No contestado” aunque ya haya contestado el agente, hasta que escriba una persona</label>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="bot_pendiente" value="1" ${aj.bot_pendiente_desde ? 'checked' : ''} style="width:18px;height:18px">Mostrar como “No contestado” aunque ya haya contestado el agente, hasta que escriba una persona (y el chat no se sube en la lista cuando contesta el agente)</label>
         <span class="mono" style="margin-top:6px">Cuando el agente pasa la conversación al equipo</span>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="traspasos_activo" value="1" ${tras.activo ? 'checked' : ''} style="width:18px;height:18px">Recordar a la persona asignada hasta que alguien le escriba al cliente</label>
         <label class="small muted">Recordar cada (minutos, solo en horario del equipo)<input name="traspasos_cada_min" type="number" min="10" max="240" value="${tras.cada_min || 30}"></label>
@@ -2111,8 +2111,30 @@ export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat =
         <input type="hidden" name="csat_idioma" value="${aj.csat.idioma || 'es_MX'}">
         <div><button class="btn-accent">Guardar</button></div>
       </form>
+      <form class="card" method="post" action="${base}/equipo/resumen/ajustes" style="display:grid;gap:10px">
+        <span class="mono">☀️ Resumen de la mañana</span>
+        <p class="muted small" style="margin:0">Qué chats contestó el agente mientras no estaban, de qué trataron y a quién rescatar hoy, con el link de cada chat. Llega al correo de avisos en los días de trabajo del equipo.</p>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="activo" value="1" ${resumen.activo ? 'checked' : ''} style="width:18px;height:18px">Mandarlo cada mañana</label>
+        <label class="small muted">Hora<select name="hora">${[5, 6, 7, 8, 9, 10, 11, 12].map((h) => html`<option value="${h}" ${(resumen.hora || 8) === h ? 'selected' : ''}>${h}:00</option>`)}</select></label>
+        <label class="small muted">También por WhatsApp a estos celulares (separados por coma)<input name="celulares" value="${(resumen.celulares || []).map((c) => c.replace(/^52(?=\d{10}$)/, '')).join(', ')}" placeholder="55 1234 5678, 55 8765 4321"></label>
+        <label class="small muted">Plantilla aprobada de WhatsApp<input name="plantilla" value="${resumen.plantilla || ''}" placeholder="resumen_diario"></label>
+        <p class="muted small" style="margin:0">Categoría <b>Utilidad</b>, con 4 datos: <i>"Buenos días. Resumen del {{1}}: mientras no estaban, el agente contestó {{2}}. Por contestar hoy: {{3}}. Ver los chats: {{4}} (aviso automático)."</i> Los celulares deben ser distintos al WhatsApp del negocio: un número no puede escribirse a sí mismo.</p>
+        <input type="hidden" name="idioma" value="${resumen.idioma || 'es_MX'}">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn-accent">Guardar</button><a href="${base}/equipo/resumen">Ver el resumen →</a></div>
+      </form>
     </div>`;
   return page({ title: `Equipo · ${client.nombre}`, side: app ? sideApp('equipo', client) : side('clientes'), body });
+}
+
+export function resumenDiarioPage(client, { r = null, aj = {}, base, app = false, ok = '', error = '' }) {
+  const lista = (xs) => html`<ul style="margin:10px 0 0;padding-left:20px;display:grid;gap:9px">${xs.map((x) => html`<li><a href="${base}/leads/${x.id}/chat"><b>${x.nombre}</b></a>: ${x.resumen}${x.asesor ? html` <span class="muted small">· ${x.asesor}</span>` : ''}${x.pendiente ? '' : html` <span class="small" style="color:#4ade80">✓ ya contestado</span>`}</li>`)}</ul>`;
+  const f = (t) => new Date(t).toLocaleString('es-MX', { timeZone: config.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  const body = html`${hero({ kicker: 'Equipo', title: 'Resumen de la mañana', letra: client.nombre, sub: r ? `Armado el ${f(r.ts)}. Cuenta desde que salió el equipo: ${f(`${r.desde.replace(' ', 'T')}Z`)}.` : 'Todavía no se ha armado ninguno.' })}
+    ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
+    <form method="post" action="${base}/equipo/resumen" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px"><button class="btn-accent" name="accion" value="armar">${r ? 'Actualizar ahora' : 'Armarlo ahora'}</button><button class="btn-warn" name="accion" value="enviar">Mandar una prueba</button><a href="${base}/equipo" class="small" style="align-self:center">← Equipo</a></form>
+    ${r ? html`<div class="card" style="margin-bottom:16px"><b>${r.noche_total ? `Mientras no estaban, el agente contestó ${r.noche_total} ${r.noche_total === 1 ? 'chat' : 'chats'}` : 'Mientras no estaban no escribió nadie'}</b>${lista(r.noche)}${r.noche_total > r.noche.length ? html`<p class="muted small">y ${r.noche_total - r.noche.length} más.</p>` : ''}</div>
+    <div class="card"><b>Leads por rescatar hoy</b>${r.rescatar.length ? lista(r.rescatar) : html`<p class="muted">Ninguno pendiente de antes. 🎉</p>`}${r.rescatar_total > r.rescatar.length ? html`<p class="muted small">y ${r.rescatar_total - r.rescatar.length} más.</p>` : ''}</div>` : ''}`;
+  return page({ title: `Resumen · ${client.nombre}`, side: app ? sideApp('equipo', client) : side('clientes'), body });
 }
 
 // ------------------------------------------------------------ asistente del panel
