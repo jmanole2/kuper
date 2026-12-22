@@ -11,7 +11,7 @@ define('DB_USER', 'map_user');
 define('DB_PASS', 'cambia-esta-contraseña');
 
 // URL pública, sin diagonal final
-define('SITE_URL', 'https://aceleracionmap.com');
+define('SITE_URL', 'https://aceleracionmap.mx');
 
 // 'produccion' oculta errores; 'desarrollo' los muestra
 define('ENTORNO', 'produccion');

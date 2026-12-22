@@ -40,7 +40,7 @@ admin_inicio('Convocatoria', 'convocatoria');
 
     <h2>Textos y enlaces</h2>
     <?= campo_admin('conv_fechas_texto', ajuste('conv_fechas_texto'), 'Texto de fechas visible (vacío hasta ratificar)', 'text', ['ayuda' => 'Ej. «Postulaciones abiertas hasta el 19 de febrero de 2027». Se muestra solo con la convocatoria abierta.']) ?>
-    <?= campo_admin('conv_url_postulacion', ajuste('conv_url_postulacion', 'https://aceleracionmap.com'), 'URL del formulario oficial de postulación', 'url', ['ayuda' => 'Los botones agregan UTM automáticamente para medir de dónde viene cada postulación.']) ?>
+    <?= campo_admin('conv_url_postulacion', ajuste('conv_url_postulacion', ''), 'URL del formulario oficial de postulación', 'url', ['ayuda' => 'Los botones agregan UTM automáticamente para medir de dónde viene cada postulación.']) ?>
     <?= campo_admin('conv_generacion_nueva', ajuste('conv_generacion_nueva', '7'), 'Número de la nueva generación (estado «Nueva generación»)', 'number', ['min' => 1, 'max' => 30]) ?>
     <p><small>Los textos, botones y stickers de cada estado se editan en <a href="/admin/paginas.php?p=convocatoria#estados-banner-y-landing">Páginas › Convocatoria › Estados</a>.</small></p>
     <button class="adm-btn" type="submit">Guardar</button>

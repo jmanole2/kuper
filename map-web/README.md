@@ -28,7 +28,7 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/modules/seo.php'; ?>
 ## Instalación (DreamHost)
 
 1. Crear la base de datos MySQL en el panel e importar `sql/schema.sql`.
-2. Copiar `config/config.example.php` a `config/config.php` y llenar DB, `SITE_URL` (con https) y `ENTORNO = 'produccion'`.
+2. Copiar `config/config.example.php` a `config/config.php` y llenar DB, `SITE_URL` (`https://aceleracionmap.mx`) y `ENTORNO = 'produccion'`.
 3. Subir todo a la raíz del dominio (Apache lee `.htaccess`).
 4. Abrir `/admin/login.php`: si no hay usuarios, pide crear el primer administrador.
 5. En **Ajustes**: correos de notificación, redes, ID de GA4 y verificación de Search Console.

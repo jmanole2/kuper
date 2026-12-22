@@ -189,7 +189,7 @@ INSERT IGNORE INTO ajustes (clave, valor) VALUES
  ('conv_tras_cierre', 'cerrada'),
  ('conv_generacion_nueva', '7'),
  ('conv_fechas_texto', ''),
- ('conv_url_postulacion', 'https://aceleracionmap.com'),
+ ('conv_url_postulacion', ''),
  ('email_notificaciones', ''),
  ('email_remitente', ''),
  ('ga4_id', ''),
@@ -219,7 +219,7 @@ INSERT INTO faqs (pregunta, respuesta, grupo, publicado, orden) VALUES
  ('¿Cómo se realiza la selección?', 'Primero completas un formulario. Si avanzas, compartes más información; las empresas preseleccionadas pasan a entrevista. El Comité de Selección evalúa las postulaciones y recibirás una respuesta.', 'Acompañamiento y postulación', 1, 15),
  ('¿Qué pasa si mi empresa no es seleccionada?', 'Recibirás una respuesta sobre tu postulación. Podrás explorar futuras convocatorias del MAP u otros programas de New Ventures.', 'Acompañamiento y postulación', 1, 16),
  ('¿Qué sucede después de la aceleración?', 'Al concluir la aceleración, podrás acceder a mentorías especializadas, aprendizaje entre pares e Investment Readiness según tus necesidades y criterios de acceso. También podrás integrarte a Red Colectiva, la red de New Ventures. Sigues siendo parte de la Comunidad MAP. Una vez MAP, siempre MAP.', 'Acompañamiento y postulación', 1, 17),
- ('¿Cómo inicio mi postulación?', 'Consulta las bases y completa el formulario oficial en aceleracionmap.com. Ten a la mano información financiera, datos de impacto y tu visión de crecimiento.', 'Acompañamiento y postulación', 1, 18);
+ ('¿Cómo inicio mi postulación?', 'Consulta las bases y completa el formulario oficial en aceleracionmap.mx. Ten a la mano información financiera, datos de impacto y tu visión de crecimiento.', 'Acompañamiento y postulación', 1, 18);
 
 -- Galería: stickers enviados por New Ventures (oct 2026).
 INSERT INTO galeria (imagen, titulo, empresa, publicado, orden) VALUES

@@ -11,7 +11,7 @@ $grupos = [
     ],
     'Correos' => [
         'email_notificaciones' => ['Correo que recibe los mensajes de contacto y alianzas', 'email', ['ayuda' => 'Usa un correo genérico del equipo, no uno personal.']],
-        'email_remitente'      => ['Remitente de los avisos (del mismo dominio del sitio)', 'email', ['ayuda' => 'Ej. no-responder@aceleracionmap.com. En DreamHost crea el buzón para que no caiga en spam.']],
+        'email_remitente'      => ['Remitente de los avisos (del mismo dominio del sitio)', 'email', ['ayuda' => 'Ej. no-responder@aceleracionmap.mx. En DreamHost crea el buzón para que no caiga en spam.']],
     ],
     'Redes sociales' => [
         'red_instagram' => ['Instagram', 'url'], 'red_linkedin' => ['LinkedIn', 'url'], 'red_facebook' => ['Facebook', 'url'],

@@ -195,7 +195,7 @@ function estado_convocatoria(): string
 function convocatoria(): array
 {
     $e = estado_convocatoria();
-    $postular = ajuste('conv_url_postulacion', 'https://aceleracionmap.com');
+    $postular = ajuste('conv_url_postulacion', '') ?: '/convocatoria#requisitos';
     $destinos = [
         'proxima' => '/convocatoria#interes',
         'abierta' => $postular,
