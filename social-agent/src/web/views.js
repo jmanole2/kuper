@@ -305,7 +305,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   // Filtros de la lista (panel del cliente): no contestados, fechas, etapa y palabra exacta en las conversaciones.
   const fl = filtros || {};
   const dia = (s) => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date(String(s).replace(' ', 'T') + 'Z'));
-  const noContestado = (l) => ultimos[l.id]?.rol === 'lead';
+  const noContestado = (l) => !!ultimos[l.id]?.pendiente;
   if (filtros) {
     if (fl.estado === 'no_contestados') leads = leads.filter(noContestado);
     if (fl.estado === 'mios') leads = leads.filter((l) => fl.yo && l.asignado_id === fl.yo);
@@ -350,7 +350,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
       <td><span class="badge" style="color:${ORIGEN_COL[l.origen] || '#93b4ff'}">${ORIGEN_TXT[l.origen] || l.origen}</span></td>
       <td class="small">${etiquetaCampana(l) === 'Orgánico' ? html`<span class="muted">Orgánico</span>` : html`<b>${etiquetaCampana(l)}</b>${l.campana && l.anuncio ? html`<div class="muted">${l.conjunto ? `${l.conjunto} · ` : ''}${l.anuncio}</div>` : ''}`}</td>
       <td class="small">${l.nota || ''}</td><td class="small">${l.cita_inicio ? fmtDate(l.cita_inicio) : '—'}</td><td class="small muted">${fmtDate(l.updated_at.replace(' ', 'T') + 'Z')}</td>
-      <td>${filtros ? (() => { const e = etapaDe(client, l); return html`<span class="badge" style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${noContestado(l) ? html`<div class="small" style="color:#f87171;margin-top:4px">No contestado</div><form method="post" action="${base}/leads/${l.id}/contestado" style="margin-top:4px"><input type="hidden" name="volver" value="lista"><button class="btn-ghost" style="padding:3px 9px;font-size:12px" title="La conversación ya terminó: deja de salir como no contestada hasta que vuelva a escribir">✓ Contestado</button></form>` : ''}`; })() : html`<form method="post" action="${base}/leads/${l.id}"><select name="estado" onchange="this.form.submit()" style="padding:6px 10px;width:auto">${Object.entries(LEAD_ESTADOS).map(([k, lab]) => html`<option value="${k}" ${raw(k === l.estado ? 'selected' : '')}>${lab}</option>`)}</select></form>`}</td></tr>`)}
+      <td>${filtros ? (() => { const e = etapaDe(client, l); return html`<span class="badge" style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${noContestado(l) ? html`<div class="small" style="color:#f87171;margin-top:4px">No contestado${ultimos[l.id].por_bot ? ' · solo contestó el agente' : ''}</div><form method="post" action="${base}/leads/${l.id}/contestado" style="margin-top:4px"><input type="hidden" name="volver" value="lista"><button class="btn-ghost" style="padding:3px 9px;font-size:12px" title="La conversación ya terminó: deja de salir como no contestada hasta que vuelva a escribir">✓ Contestado</button></form>` : ''}`; })() : html`<form method="post" action="${base}/leads/${l.id}"><select name="estado" onchange="this.form.submit()" style="padding:6px 10px;width:auto">${Object.entries(LEAD_ESTADOS).map(([k, lab]) => html`<option value="${k}" ${raw(k === l.estado ? 'selected' : '')}>${lab}</option>`)}</select></form>`}</td></tr>`)}
   </table></div>` : html`<div class="card muted">Todavía no hay leads. Llegan solos cuando alguien comenta la palabra clave en Instagram, le escribe al agente de WhatsApp o habla con el agente de llamadas.</div>`}`;
 }
 
@@ -725,7 +725,7 @@ export const chatBurbujas = (mensajes, { docs = [], base = '' } = {}) => {
     : html`<p class="muted">Sin mensajes todavía.</p>`);
 };
 
-export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [], rapidas = [], traspaso = null } = {}) {
+export function leadChatPage(client, lead, mensajes, { back = null, sideBar = null, base = null, puedeResponder = false, estado = null, error = '', borrador = '', ficha = '', ok = '', plantillas = null, primerNombre = '', docs = [], rapidas = [], traspaso = null, ultimo = null } = {}) {
   const tel = lead.telefono ? lead.telefono.replace(/\D/g, '') : null;
   const humano = estado ? !!estado.humano : lead.control === 'humano';
   const esCorreoLead = lead.origen === 'correo' || (!lead.telefono && !lead.usuario && lead.email);
@@ -743,8 +743,8 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
     ${estado && estado.ventana_abierta === false ? html`<span class="badge" style="color:#fbbf24">Ventana de 24 h cerrada</span>` : ''}
     <form method="post" action="${base}/control" class="inline"><input type="hidden" name="humano" value="${humano ? '0' : '1'}"><button class="${humano ? 'btn-accent' : 'btn-warn'}">${humano ? 'Devolver al agente' : 'Tomar control'}</button></form>
   </div>` : ''}
-  ${base && mensajes.length && mensajes.at(-1).rol === 'lead' && !(lead.contestado_msg_id && mensajes.at(-1).id <= lead.contestado_msg_id) ? html`<div class="ctl">
-    <span class="badge" style="color:#f87171">No contestado</span>
+  ${base && ultimo?.pendiente ? html`<div class="ctl">
+    <span class="badge" style="color:#f87171">No contestado${ultimo.por_bot ? ' · solo contestó el agente' : ''}</span>
     <form method="post" action="${base}/contestado" class="inline"><button class="btn-ghost" title="La conversación ya terminó: deja de salir como no contestada hasta que el contacto vuelva a escribir">✓ Marcar como contestado</button></form>
   </div>` : ''}
   ${base && traspaso ? html`<div class="ctl">
@@ -2096,6 +2096,7 @@ export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat =
         <label class="small muted">Reparto de leads nuevos<select name="reparto">${Object.entries(REPARTOS).map(([k, t]) => html`<option value="${k}" ${aj.reparto === k ? 'selected' : ''}>${t}</option>`)}</select></label>
         <label class="small muted">Tiempo meta de respuesta (minutos)<input name="sla_min" type="number" min="1" value="${aj.sla_min}"></label>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="alertas" value="1" ${aj.alertas ? 'checked' : ''} style="width:18px;height:18px">Avisar por correo cuando alguien pase ese tiempo esperando</label>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="bot_pendiente" value="1" ${aj.bot_pendiente_desde ? 'checked' : ''} style="width:18px;height:18px">Mostrar como “No contestado” aunque ya haya contestado el agente, hasta que escriba una persona</label>
         <span class="mono" style="margin-top:6px">Cuando el agente pasa la conversación al equipo</span>
         <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="traspasos_activo" value="1" ${tras.activo ? 'checked' : ''} style="width:18px;height:18px">Recordar a la persona asignada hasta que alguien le escriba al cliente</label>
         <label class="small muted">Recordar cada (minutos, solo en horario del equipo)<input name="traspasos_cada_min" type="number" min="10" max="240" value="${tras.cada_min || 30}"></label>

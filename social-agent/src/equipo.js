@@ -13,7 +13,7 @@ export const hooks = { send: (m) => sendMail(m), enviar: null, ahora: () => new 
 export const REPARTOS = { no: 'No repartir (se asigna a mano)', turnos: 'Por turnos (uno y uno)', menos_carga: 'Al que tenga menos leads abiertos' };
 export const ajustes = (client) => {
   const e = client?.config?.equipo || {};
-  return { reparto: REPARTOS[e.reparto] ? e.reparto : 'no', sla_min: Math.min(24 * 60, Math.max(1, Number(e.sla_min) || 15)), alertas: e.alertas !== false,
+  return { reparto: REPARTOS[e.reparto] ? e.reparto : 'no', sla_min: Math.min(24 * 60, Math.max(1, Number(e.sla_min) || 15)), alertas: e.alertas !== false, bot_pendiente_desde: e.bot_pendiente_desde || null,
     csat: { activo: false, plantilla: '', idioma: 'es_MX', texto: 'Del 1 al 5, ¿qué tan bien te atendimos? Responde solo con el número 🙏', ...(e.csat || {}) } };
 };
 

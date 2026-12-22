@@ -96,8 +96,8 @@ function filtrarLeads(client, leads, f, ultimos, enChats = null) {
     if (f.prioridad === 'calientes' && !caliente(puntaje(client, l, ultimos[l.id]))) return false;
     if (f.estatus && (l.prioridad || 'neutral') !== f.estatus) return false;
     const u = ultimos[l.id];
-    if (f.mensajes === 'esperando' && !(u && u.rol === 'lead')) return false;
-    if (f.mensajes === 'respondidos' && !(u && u.rol !== 'lead')) return false;
+    if (f.mensajes === 'esperando' && !u?.pendiente) return false;
+    if (f.mensajes === 'respondidos' && !(u && !u.pendiente)) return false;
     if (desde || hasta) {
       const d = new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(utc(f.fecha === 'actividad' ? l.updated_at : l.created_at));
       if ((desde && d < desde) || (hasta && d > hasta)) return false;
@@ -127,7 +127,7 @@ export function embudoSection(client, leads, { base, asesores = [], aviso = '', 
     return html`<a class="emb-card" draggable="true" data-id="${l.id}" data-q="${`${n} ${l.telefono || ''} ${l.email || ''} ${l.empresa || ''} ${tagsDe(l).join(' ')}`.toLowerCase()}" href="${base}/leads/${l.id}/chat"><span class="ck"></span>
       <span class="emb-av" style="background:${oCol}">${l.foto ? html`<img src="/media/${l.foto}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">` : iniciales(n)}<i style="background:${oCol}" title="${oTxt}"></i></span>
       <span style="min-width:0"><strong>${caliente(puntaje(client, l, u)) ? html`<span title="Prioridad ${puntaje(client, l, u)}: cerca de comprar">🔥 </span>` : ''}${n}${pri && pri[1] ? html`<span class="pri" title="${pri[0]}">${ic(pri[1], 14, pri[2])}</span>` : ''}</strong><small>${ic('persona', 12)} ${a || 'No asignado'}${l.empresa ? ` · ${l.empresa}` : ''}${l.giro ? ` · ${l.giro}` : ''}</small>
-        <small>${l.control === 'humano' ? raw('<span class="emb-yo">Equipo</span>') : raw('<span class="emb-ia">IA</span>')}${u && u.rol === 'lead' ? raw(' <span class="emb-yo" style="background:rgba(248,113,113,.15);color:#f87171">Espera respuesta</span>') : ''}${est ? html`<span class="emb-est">${ic('campana', 11)} Estancado</span>` : ''}${l.valor ? html` <span class="emb-v">${mxn(l.valor)}</span>` : ''}</small></span>
+        <small>${l.control === 'humano' ? raw('<span class="emb-yo">Equipo</span>') : raw('<span class="emb-ia">IA</span>')}${u?.pendiente ? raw(' <span class="emb-yo" style="background:rgba(248,113,113,.15);color:#f87171">Espera respuesta</span>') : ''}${est ? html`<span class="emb-est">${ic('campana', 11)} Estancado</span>` : ''}${l.valor ? html` <span class="emb-v">${mxn(l.valor)}</span>` : ''}</small></span>
       <time>${cuando(l.updated_at)}</time>
       ${vista === 'extendida' ? html`<span class="ext">${tagsDe(l).map((t) => html`<i>${t}</i>`)}${tagsDe(l).length ? html`<br>` : ''}${u ? html`<b>${u.rol === 'lead' ? 'Lead' : u.rol === 'humano' ? 'Equipo' : 'IA'}:</b> ${u.texto}` : l.nota ? String(l.nota).slice(0, 160) : html`<span class="muted">${l.telefono || l.email || ''}</span>`}</span>` : ''}</a>`;
   };

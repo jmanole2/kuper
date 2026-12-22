@@ -505,7 +505,18 @@ export const leadMessages = (leadId, limit = 400) => getDb()
   .prepare('SELECT * FROM (SELECT * FROM lead_mensajes WHERE lead_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id').all(leadId, limit);
 /** Último mensaje de cada lead del cliente: { lead_id: { rol, texto, created_at } } (para el embudo). */
 // Si el equipo marcó la conversación como contestada, su último mensaje cuenta como atendido (rol 'contestado').
-export const ultimosMensajes = (clientId) => Object.fromEntries(getDb().prepare(`SELECT m.id, m.lead_id, m.rol, substr(m.texto, 1, 160) texto, m.created_at, l.contestado_msg_id FROM lead_mensajes m
+// `pendiente`: le falta respuesta. Si la marca lo pidió (Equipo → "aunque conteste el agente"), lo que contestó la IA desde ese
+// día sigue pendiente hasta que escriba una persona o alguien la marque como contestada.
+export function ultimosMensajes(clientId) {
+  const u = ultimosDe(clientId);
+  const desde = getClient(clientId)?.config?.equipo?.bot_pendiente_desde;
+  const porBot = new Set(!desde ? [] : getDb().prepare(`SELECT l.id FROM leads l WHERE l.client_id = ? AND EXISTS (SELECT 1 FROM lead_mensajes m WHERE m.lead_id = l.id AND m.rol = 'lead'
+    AND datetime(m.created_at) >= datetime(?) AND m.id > COALESCE(l.contestado_msg_id, 0)
+    AND m.id > COALESCE((SELECT MAX(h.id) FROM lead_mensajes h WHERE h.lead_id = l.id AND h.rol = 'humano'), 0))`).all(clientId, desde).map((r) => r.id));
+  for (const [id, m] of Object.entries(u)) { m.pendiente = m.rol === 'lead' || (m.rol === 'agente' && porBot.has(Number(id))); m.por_bot = m.pendiente && m.rol === 'agente'; }
+  return u;
+}
+const ultimosDe = (clientId) => Object.fromEntries(getDb().prepare(`SELECT m.id, m.lead_id, m.rol, substr(m.texto, 1, 160) texto, m.created_at, l.contestado_msg_id FROM lead_mensajes m
   JOIN leads l ON l.id = m.lead_id
   JOIN (SELECT lead_id, MAX(m2.id) mid FROM lead_mensajes m2 JOIN leads l ON l.id = m2.lead_id WHERE l.client_id = ? GROUP BY lead_id) u ON u.mid = m.id`).all(clientId)
   .map(({ contestado_msg_id: c, ...r }) => [r.lead_id, r.rol === 'lead' && c && r.id <= c ? { ...r, rol: 'contestado' } : r]));

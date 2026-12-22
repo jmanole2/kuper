@@ -56,6 +56,30 @@ test('marcar como contestado: deja de salir como no contestado hasta que vuelva 
   assert.doesNotMatch(await get(`/app/leads/${b.id}/chat`), /Marcar como contestado/);
 });
 
+test('aunque conteste el agente: sigue como no contestado hasta que escriba una persona (opción de Equipo)', async () => {
+  const di = (rol, texto) => db.addLeadMessage(c0.id, { telefono: '+525566660000', origen: 'whatsapp' }, { rol, texto });
+  const pend = () => db.ultimosMensajes(c0.id)[id].pendiente;
+  const id = di('lead', 'Hola').id; di('agente', 'Con gusto');
+  assert.equal(pend(), false); // apagada: como siempre
+  assert.equal((await post('/app/equipo/ajustes', { reparto: 'no', sla_min: '15', alertas: '1', bot_pendiente: '1' })).status, 302);
+  const desde = db.getClient(c0.id).config.equipo.bot_pendiente_desde;
+  assert.ok(desde);
+  db.getDb().prepare("UPDATE lead_mensajes SET created_at = datetime('now', '-1 day') WHERE lead_id = ?").run(id);
+  assert.equal(pend(), false); // lo de antes de activarla no se llena de rojos
+  di('lead', '¿Precio?'); di('agente', 'Te paso los precios');
+  assert.equal(pend(), true);
+  assert.match(await get('/app/leads?ver=no_contestados'), /solo contestó el agente/);
+  assert.match(await get(`/app/leads/${id}/chat`), /No contestado · solo contestó el agente/);
+  await post(`/app/leads/${id}/contestado`, {}); assert.equal(pend(), false);
+  di('lead', 'Otra duda'); di('agente', 'Claro'); assert.equal(pend(), true);
+  di('humano', 'Hola, soy Ana'); assert.equal(pend(), false);
+  di('agente', '¿pudiste ver mi mensaje?'); assert.equal(pend(), false);
+  await post('/app/equipo/ajustes', { reparto: 'no', sla_min: '20', bot_pendiente: '1' });
+  assert.equal(db.getClient(c0.id).config.equipo.bot_pendiente_desde, desde); // guardar otra cosa no reinicia la fecha
+  await post('/app/equipo/ajustes', { reparto: 'no', sla_min: '20' });
+  assert.equal(db.getClient(c0.id).config.equipo.bot_pendiente_desde, undefined);
+});
+
 test('no se puede marcar un lead de otra marca', async () => {
   const otra = db.createClient({ slug: 'otra', nombre: 'Otra', perfil: { cliente: 'x', pilares_de_contenido: [{ nombre: 'x' }] }, config: { plan: { servicios: { chat: true } } } });
   const x = db.upsertLead(otra.id, { telefono: '+525544444444', origen: 'whatsapp' });
