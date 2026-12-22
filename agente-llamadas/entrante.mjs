@@ -5,6 +5,8 @@
 //     o "Horario de la IA: solo fuera del horario del equipo" mientras el equipo está en horario).
 // Si el panel no responde, contesta la asistente: nunca se pierde una llamada.
 
+import { nombrar } from './prompt.mjs';
+
 // El número del asesor no va en el repo (es público): numero_transferencia en la demo o TRANSFERIR_<DEMO> en el .env.
 export const variableTransferencia = (clave) => `TRANSFERIR_${String(clave).toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
 export const numeroTransferencia = (cfg, clave, env = process.env) => String(cfg?.numero_transferencia || env[variableTransferencia(clave)] || '').trim();
@@ -20,7 +22,7 @@ export const saludoTransferir = (negocio, aviso = '') => `Hola, gracias por llam
 export function respuestaEntrante({ demo, clave, turno, infoPanel, transferencia }) {
   const transferir = Boolean(transferencia) && turno?.atiende === 'equipo';
   const variables = { modo_llamada: transferir ? 'transferir' : 'atender' };
-  if (transferir) variables.saludo = saludoTransferir(demo.negocio, avisoGrabacion(demo));
+  if (transferir) variables.saludo = nombrar(demo, saludoTransferir(demo.negocio, avisoGrabacion(demo)));
   if (infoPanel) variables.info_panel = infoPanel;
   return { call_inbound: { dynamic_variables: variables, metadata: { origen: `telefono-${clave}`, atiende: transferir ? 'equipo' : 'ia', motivo: turno?.motivo || 'sin_panel' } } };
 }

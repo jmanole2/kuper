@@ -1,6 +1,9 @@
 // Instrucciones de la asistente (las mismas para la voz en Retell y para el chat de la página de demo).
 //   cfg: negocio.json o una demo; transferir: número del equipo (si lo hay); conFunciones: funciones de citas de Cal.com.
-export function construirPrompt(cfg, { transferir = '', conFunciones = false } = {}) {
+// "encargado": true en la demo = el cliente no quiere que se diga "asesor".
+export const nombrar = (cfg, t) => (cfg?.encargado ? String(t).replace(/\b([Uu])na? asesora?\b/g, (_, u) => (u === 'U' ? 'El encargado del área' : 'el encargado del área')) : t);
+export const construirPrompt = (cfg, op) => nombrar(cfg, armarPrompt(cfg, op));
+function armarPrompt(cfg, { transferir = '', conFunciones = false } = {}) {
   const tz = cfg.zona_horaria;
   const TRANSFERIR = transferir;
   const lista = (xs) => xs.map((x) => `- ${x}`).join('\n');
@@ -61,7 +64,7 @@ Si no aparece, toma su nombre, su negocio, su país y su WhatsApp, y dile que el
 Para saber si hay oficinas o puestos fijos libres usa SIEMPRE la función consultar_disponibilidad, aunque creas saber la respuesta. Nunca digas que hay o que no hay disponibilidad sin consultarla, y ofrece solo lo que te devuelva. Los precios de las listas son de referencia y NO quieren decir que esa oficina esté libre. Si la persona duda o pregunta "¿estás segura?", vuelve a consultar.
 
 ## Información actualizada por el equipo (tiene prioridad sobre todo lo anterior si algo no coincide)
-{{info_panel}}
+${cfg.info_de_chat ? 'Está escrita para el chat de WhatsApp: usa de ahí los datos (precios, condiciones, horarios, sedes), pero habla como en una llamada, sin emojis, y en vez de mandar ligas ofrece mandarlas por WhatsApp.\n' : ''}{{info_panel}}
 ` : ''}
 ## Objetivo
 Tu meta principal es agendar ${cfg.tipo_de_cita}.

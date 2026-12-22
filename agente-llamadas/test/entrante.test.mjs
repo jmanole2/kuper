@@ -40,3 +40,11 @@ test('aviso de grabación en el saludo si la demo lo pide', async () => {
   const sin = respuestaEntrante({ demo: { negocio: 'X' }, clave: 'x', turno: { atiende: 'equipo' }, transferencia: '+52' });
   assert.doesNotMatch(sin.call_inbound.dynamic_variables.saludo, /grabada/);
 });
+
+test('Inhouse no dice "asesor": saludo e instrucciones usan "encargado"', async () => {
+  const { construirPrompt } = await import('../prompt.mjs');
+  const demo = JSON.parse((await import('node:fs')).readFileSync(new URL('../demos/inhousework.json', import.meta.url), 'utf8'));
+  const r = respuestaEntrante({ demo, clave: 'inhousework', turno: { atiende: 'equipo' }, transferencia: '+525500000000' });
+  assert.match(r.call_inbound.dynamic_variables.saludo, /con el encargado del área\.$/);
+  assert.doesNotMatch(construirPrompt(demo, { transferir: '1' }).replace('nunca asesor', ''), /asesor(a|es)?(?!\p{L})/iu);
+});

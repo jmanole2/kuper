@@ -16,6 +16,7 @@ import * as marcador from './marcador.mjs';
 import { agentePorNombre as buscarEnRetell } from './agentes.mjs';
 import { numeroTransferencia, respuestaEntrante } from './entrante.mjs';
 import * as chat from './chat.mjs';
+import { nombrar } from './prompt.mjs';
 import * as vtex from './vtex.mjs';
 import * as envios from './envios.mjs';
 import * as cotizador from './cotizador.mjs';
@@ -328,13 +329,14 @@ async function infoDelPanel(demo) {
   try {
     const r = await fetch(`${base}/api/${encodeURIComponent(demo.panel_slug)}/conocimiento`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) });
     const j = r.ok ? await r.json() : null;
-    const texto = j && typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim().slice(0, 14000) : null;
+    const texto = j && typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim().slice(0, 32000) : null;
     infoCache.set(demo.panel_slug, { t: Date.now(), texto });
     return texto;
   } catch { return c?.texto || null; }
 }
 // consultar_disponibilidad: pregunta al panel del cliente qué hay libre en este momento (la usan la voz y el chat).
-async function disponibilidadDe(demo, args = {}) {
+const disponibilidadDe = async (demo, args) => nombrar(demo, await pedirDisponibilidad(demo, args));
+async function pedirDisponibilidad(demo, args = {}) {
   const key = demo && llaveDe(demo.panel_slug), base = String(process.env.PANEL_URL || '').replace(/\/+$/, '');
   if (!demo || !key || !base) return 'No pude revisar el sistema de disponibilidad. No digas que hay o que no hay lugar: ofrece que un asesor lo confirme y toma sus datos.';
   const qs = new URLSearchParams(Object.entries({ sede: args.sede, personas: args.personas, tipo: args.tipo }).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)]));
