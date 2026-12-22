@@ -71,6 +71,9 @@ test('panel abierto: cada quien ve sus avisos una vez; en horario del equipo avi
     assert.deepEqual(await escribe({ telefono: '5577770000' }), []); // contesta la IA
     db.updateClient(c.id, { config: { ...db.getClient(c.id).config, ia_modo: 'fuera_de_horario', horario_equipo: { dias: [0, 1, 2, 3, 4, 5, 6], de: 0, a: 24 } } });
     assert.deepEqual(await escribe({ telefono: '5577770000' }), ['Rosa te escribió']);
+    const antes = push.nuevos(c.id, null).ultimo; // el aviso del agente por el mismo mensaje no vuelve a sonar
+    await fetch(`${base}/api/p/avisos`, { method: 'POST', headers: { Authorization: 'Bearer llave-p', 'Content-Type': 'application/json' }, body: JSON.stringify({ telefono: '5577770000', titulo: 'Te escribió: contéstale desde el panel' }) });
+    assert.equal(push.nuevos(c.id, null, antes).avisos.length, 0);
     assert.equal((await escribe({ usuario: 'ig_123', origen: 'instagram' })).length, 1);
     const nadie = await fetch(`${base}/app/avisos/nuevos`, { redirect: 'manual' }); assert.equal(nadie.status, 302);
   } finally { server.close(); }

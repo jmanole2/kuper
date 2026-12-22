@@ -38,7 +38,10 @@ export function guardar(client, b = {}) {
 
 // No todo aviso es un traspaso: registros, reservas, citas, pedidos y demos solo informan (nadie quedó de escribirles).
 const INFORMA = /^\W*(llamada: agend|nuev[oa]s? (registro|demo|cita|reserva|pedido|venta|lead)|pedido nuevo|sala .*por confirmar|cita (agendada|registrada|confirmada|nueva)|llamada agendada|agend[oó]|cambi[oó] su|listo para diagn|seguimiento acordado para)/i;
-export const esTraspaso = (body = {}) => (typeof body.traspaso === 'boolean' ? body.traspaso : body.origen !== 'web' && !INFORMA.test(String(body.titulo || '')) && !INFORMA.test(String(body.texto || '')));
+// En horario del equipo el agente avisa cada mensaje ("Te escribió: contéstale desde el panel"). También se recuerda, pero si
+// el agente contesta por el equipo (respaldo a los 30 min) queda atendido.
+export const esEspera = (titulo) => /cont[eé]stale desde el panel/i.test(String(titulo || ''));
+export const esTraspaso = (body = {}) => (typeof body.traspaso === 'boolean' ? body.traspaso : esEspera(body.titulo) || body.origen !== 'web' && !INFORMA.test(String(body.titulo || '')) && !INFORMA.test(String(body.texto || '')));
 
 let listo = false;
 const d = () => {
@@ -72,11 +75,18 @@ export const celulares = (clientId) => Object.fromEntries(d().prepare('SELECT id
 export async function abrir(client, lead, titulo = '', { ahora = hooks.ahora(), urgente = false } = {}) {
   if (!lead?.id || !ajustes(client).activo) return null;
   const ya = abierto(client.id, lead.id);
-  if (ya) { d().prepare('UPDATE traspasos SET titulo = ? WHERE id = ?').run(String(titulo || ya.titulo || '').slice(0, 160), ya.id); return ya; }
+  if (ya && (esEspera(titulo) || !titulo)) return ya; // un mensaje más no cambia lo que ya estaba pendiente
+  const avisar = () => whatsapp(client, lead.asignado_id ? db.getUser(lead.asignado_id) : null, [{ ...lead, lead_id: lead.id }]).catch(() => {});
+  if (ya) {
+    const sube = esEspera(ya.titulo); // solo esperaba respuesta y ahora sí es un pase al equipo: cuenta desde este momento
+    d().prepare('UPDATE traspasos SET titulo = ?, creado_at = ?, ultimo_aviso_at = ? WHERE id = ?').run(String(titulo).slice(0, 160), sube ? iso(ahora) : ya.creado_at, sube ? iso(ahora) : ya.ultimo_aviso_at, ya.id);
+    if (urgente || (sube && enHorarioEquipo(client, ahora.getTime()))) await avisar();
+    return abierto(client.id, lead.id);
+  }
   const r = d().prepare('INSERT INTO traspasos (client_id, lead_id, titulo, creado_at, ultimo_aviso_at) VALUES (?, ?, ?, ?, ?)')
     .run(client.id, lead.id, String(titulo || '').slice(0, 160), iso(ahora), iso(ahora));
   // El correo y la notificación del aviso ya salieron (avisos-agente); aquí solo el WhatsApp a quien atiende.
-  if (urgente || enHorarioEquipo(client, ahora.getTime())) await whatsapp(client, lead.asignado_id ? db.getUser(lead.asignado_id) : null, [{ ...lead, lead_id: lead.id }]).catch(() => {});
+  if (urgente || (!esEspera(titulo) && enHorarioEquipo(client, ahora.getTime()))) await avisar();
   return d().prepare('SELECT * FROM traspasos WHERE id = ?').get(r.lastInsertRowid);
 }
 export function cerrar(clientId, leadId, cierre = 'a_mano') {
@@ -87,7 +97,7 @@ function atendido(t) {
   const l = db.getLead(t.client_id, t.lead_id);
   if (!l) return 'borrado';
   if (l.resultado) return 'cerrado';
-  return d().prepare("SELECT 1 FROM lead_mensajes WHERE lead_id = ? AND rol = 'humano' AND datetime(created_at) >= datetime(?) LIMIT 1").get(t.lead_id, t.creado_at) ? 'contestado' : '';
+  return d().prepare("SELECT 1 FROM lead_mensajes WHERE lead_id = ? AND rol IN ('humano', ?) AND datetime(created_at) >= datetime(?) LIMIT 1").get(t.lead_id, esEspera(t.titulo) ? 'agente' : 'humano', t.creado_at) ? 'contestado' : '';
 }
 
 /** Cada minuto: cierra los atendidos y, en horario, vuelve a avisar de los que siguen sin respuesta. */
@@ -110,7 +120,7 @@ export async function revisar(client, { ahora = hooks.ahora() } = {}) {
     for (const t of lista) {
       marcar.run(iso(ahora), t.id);
       const min = Math.round((ahora - utc(t.creado_at)) / 60000);
-      push.avisar(client, { titulo: `🔔 ${nombreDe(t)} sigue esperando (${espera(min)})`, texto: 'El agente le dijo que alguien del equipo le escribiría.', url: `/app/leads/${t.lead_id}/chat`, lead: { id: t.lead_id, asignado_id: t.asignado_id } }).catch(() => {});
+      push.avisar(client, { titulo: `🔔 ${nombreDe(t)} sigue esperando (${espera(min)})`, texto: 'Está esperando que alguien del equipo le conteste.', url: `/app/leads/${t.lead_id}/chat`, lead: { id: t.lead_id, asignado_id: t.asignado_id } }).catch(() => {});
     }
     await correo(client, asesor, lista, ahora).catch((e) => db.logEvent({ clientId: client.id, tipo: 'traspaso_error', detalle: `correo: ${e.message}` }));
     await whatsapp(client, asesor, lista).catch(() => {});
@@ -126,8 +136,8 @@ async function correo(client, asesor, lista, ahora) {
   const filas = lista.map((t) => ({ t, min: Math.round((ahora - utc(t.creado_at)) / 60000) }));
   const asunto = lista.length === 1 ? `🔔 ${nombreDe(lista[0])} sigue esperando respuesta del equipo` : `🔔 ${lista.length} clientes siguen esperando respuesta del equipo`;
   await hooks.send({ to: para, subject: asunto.slice(0, 140),
-    text: `${asesor ? `${asesor.nombre}: ` : ''}el agente les dijo que alguien del equipo les escribiría y nadie les ha contestado.\n\n${filas.map(({ t, min }) => `• ${nombreDe(t)} (${espera(min)}): ${link(t.lead_id)}`).join('\n')}\n\nSe vuelve a avisar cada ${ajustes(client).cada_min} min en horario hasta que alguien les escriba.`,
-    html: `<p>${asesor ? `<b>${esc(asesor.nombre)}</b>: ` : ''}el agente les dijo que alguien del equipo les escribiría y nadie les ha contestado.</p><ul>${filas.map(({ t, min }) => `<li><a href="${esc(link(t.lead_id))}"><b>${esc(nombreDe(t))}</b></a> · esperando ${espera(min)}${t.titulo ? ` · ${esc(t.titulo)}` : ''}</li>`).join('')}</ul><p style="color:#888;font-size:12px">Se vuelve a avisar cada ${ajustes(client).cada_min} min en horario hasta que alguien les escriba desde el panel o se cierre el lead.</p>` });
+    text: `${asesor ? `${asesor.nombre}: ` : ''}están esperando respuesta del equipo y nadie les ha contestado.\n\n${filas.map(({ t, min }) => `• ${nombreDe(t)} (${espera(min)}): ${link(t.lead_id)}`).join('\n')}\n\nSe vuelve a avisar cada ${ajustes(client).cada_min} min en horario hasta que alguien les escriba.`,
+    html: `<p>${asesor ? `<b>${esc(asesor.nombre)}</b>: ` : ''}están esperando respuesta del equipo y nadie les ha contestado.</p><ul>${filas.map(({ t, min }) => `<li><a href="${esc(link(t.lead_id))}"><b>${esc(nombreDe(t))}</b></a> · esperando ${espera(min)}${t.titulo ? ` · ${esc(t.titulo)}` : ''}</li>`).join('')}</ul><p style="color:#888;font-size:12px">Se vuelve a avisar cada ${ajustes(client).cada_min} min en horario hasta que alguien les escriba desde el panel o se cierre el lead.</p>` });
 }
 
 /** WhatsApp a quien atiende (su celular o el general de la marca) con una plantilla aprobada. */

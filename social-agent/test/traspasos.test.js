@@ -132,3 +132,23 @@ test('cliente en la puerta fuera de horario: el WhatsApp sale de inmediato', asy
   await tr.abrir(cl(), nuevoLead('5588880000', 'Grupo'), 'Cliente en la puerta', { ahora: new Date('2026-12-26T16:21:00Z'), urgente: true });
   assert.equal(wa.length, 1);
 });
+
+test('mensaje en horario del equipo: se recuerda, y lo cierra también la respuesta del agente; un pase real sí necesita a una persona', async () => {
+  const espera = 'Te escribió: contéstale desde el panel', lead = nuevoLead('5599991111', 'Yaja');
+  assert.ok(tr.esTraspaso({ titulo: espera }) && tr.esTraspaso({ titulo: 'Nuevo lead: contéstale desde el panel' }));
+  wa.length = 0;
+  const t1 = await tr.abrir(cl(), lead, espera);
+  assert.equal(wa.length, 0); // sin plantilla de cobro por cada mensaje
+  db.addLeadMessage(cl().id, { telefono: '5599991111' }, { rol: 'agente', texto: 'Hola, te ayudo' });
+  await tr.revisar(cl());
+  assert.equal(tr.abierto(cl().id, lead.id), null);
+  const t2 = await tr.abrir(cl(), lead, espera);
+  assert.notEqual(t1.id, t2.id);
+  await tr.abrir(cl(), lead, 'Cliente en la puerta: atiéndelo ya', { urgente: true });
+  assert.equal(wa.length, 1);
+  await tr.abrir(cl(), lead, espera);
+  assert.match(tr.abierto(cl().id, lead.id).titulo, /puerta/);
+  db.addLeadMessage(cl().id, { telefono: '5599991111' }, { rol: 'agente', texto: 'Ya avisé' });
+  await tr.revisar(cl());
+  assert.ok(tr.abierto(cl().id, lead.id));
+});

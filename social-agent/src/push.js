@@ -52,6 +52,9 @@ export function nuevos(clientId, userId, desde = null) {
     AND created_at >= datetime('now', '-15 minutes') ORDER BY id DESC LIMIT 4`).all(clientId, Number(desde) || 0, userId ?? null, userId ?? null);
   return { ultimo, avisos: filas.reverse().map((a) => ({ ...a, urgente: !!a.urgente })) };
 }
+/** ¿Ya se avisó de este lead hace un momento? (para no sonar dos veces por el mismo mensaje) */
+export const reciente = (clientId, leadId, seg = 60, titulo = '%') => !!d().prepare("SELECT 1 FROM avisos_panel WHERE client_id = ? AND url = ? AND titulo LIKE ? AND created_at >= datetime('now', ?) LIMIT 1")
+  .get(clientId, `/app/leads/${leadId}/chat`, titulo, `-${Number(seg)} seconds`);
 export const cuantas = (userId) => d().prepare('SELECT COUNT(*) n FROM push_subs WHERE user_id = ?').get(userId).n;
 
 /**

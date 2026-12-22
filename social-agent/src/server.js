@@ -257,7 +257,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
         const dig = String(telefono || '').replace(/\D/g, '').slice(-10);
         const l = dig ? db.getDb().prepare("SELECT * FROM leads WHERE client_id = ? AND telefono LIKE ? ORDER BY updated_at DESC LIMIT 1").get(req.client.id, `%${dig}`) : db.getLead(req.client.id, guardado.id);
         const leToca = l && (l.control === 'humano' || (embudo.horarioIA(req.client).modo === 'fuera_de_horario' && embudo.enHorarioEquipo(req.client)) || (traspasos.ajustes(req.client).activo && traspasos.abierto(req.client.id, l.id)));
-        if (leToca) push.avisar(req.client, { titulo: `${l.nombre || l.telefono || l.usuario || 'Un cliente'} te escribió`, texto: String(texto || '').slice(0, 140), url: `/app/leads/${l.id}/chat`, lead: l }).catch(() => {});
+        if (leToca && !push.reciente(req.client.id, l.id, 15, 'Nuevo lead%')) push.avisar(req.client, { titulo: `${l.nombre || l.telefono || l.usuario || 'Un cliente'} te escribió`, texto: String(texto || '').slice(0, 140), url: `/app/leads/${l.id}/chat`, lead: l }).catch(() => {});
       }
       res.json({ ok: true });
     }

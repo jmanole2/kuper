@@ -748,7 +748,7 @@ export function leadChatPage(client, lead, mensajes, { back = null, sideBar = nu
     <form method="post" action="${base}/contestado" class="inline"><button class="btn-ghost" title="La conversación ya terminó: deja de salir como no contestada hasta que el contacto vuelva a escribir">✓ Marcar como contestado</button></form>
   </div>` : ''}
   ${base && traspaso ? html`<div class="ctl">
-    <span class="badge" style="color:#fbbf24" title="${traspaso.titulo || ''}">🔔 El agente lo pasó al equipo · ${fmtChat(traspaso.creado_at)}${traspaso.avisos > 1 ? ` · ${traspaso.avisos} avisos` : ''}</span>
+    <span class="badge" style="color:#fbbf24" title="${traspaso.titulo || ''}">🔔 ${/cont[eé]stale desde el panel/i.test(traspaso.titulo || '') ? 'Espera respuesta del equipo' : 'El agente lo pasó al equipo'} · ${fmtChat(traspaso.creado_at)}${traspaso.avisos > 1 ? ` · ${traspaso.avisos} avisos` : ''}</span>
     <form method="post" action="${base}/traspaso/cerrar" class="inline"><button class="btn-ghost" title="Ya se atendió por otro medio (llamada, en persona): deja de mandar recordatorios. Si le escribes desde aquí se cierra solo.">✓ Ya lo atendí</button></form>
   </div>` : ''}
   <div class="card chat" id="chat">${raw(chatBurbujas(mensajes, { docs, base: base || '' }))}</div>

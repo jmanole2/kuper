@@ -41,7 +41,8 @@ export async function recibir(client, body = {}, { delAgente = false } = {}) {
   } catch { /* aviso sin teléfono ni usuario: solo se manda el correo */ }
   if (lead && delAgente && traspasos.esTraspaso(body)) traspasos.abrir(client, lead, titulo, { urgente: /en la puerta/i.test(`${titulo} ${texto}`) }).catch((e) => console.error('[traspasos]', e.message)); // se recuerda hasta que alguien conteste
   db.logEvent({ clientId: client.id, tipo: 'aviso_agente', detalle: `${titulo}${lead?.nombre ? ` · ${lead.nombre}` : ''}` });
-  push.avisar(client, { titulo: `${body.urgente ? '🔴 ' : ''}${titulo}`, texto: `${lead?.nombre || body.nombre || ''} ${texto}`.trim(), url: lead ? `/app/leads/${lead.id}/chat` : '/app/leads', lead, urgente: body.urgente === true || /en la puerta/i.test(`${titulo} ${texto}`) }).catch(() => {});
+  // "Te escribió: contéstale…" llega junto con el mensaje, que ya avisó: no suena dos veces.
+  if (!(lead && traspasos.esEspera(titulo) && push.reciente(client.id, lead.id))) push.avisar(client, { titulo: `${body.urgente ? '🔴 ' : ''}${titulo}`, texto: `${lead?.nombre || body.nombre || ''} ${texto}`.trim(), url: lead ? `/app/leads/${lead.id}/chat` : '/app/leads', lead, urgente: body.urgente === true || /en la puerta/i.test(`${titulo} ${texto}`) }).catch(() => {});
 
   // Si el lead tiene asesor, el correo le llega a él (y al correo de avisos del cliente).
   const asesor = lead?.asignado_id ? db.getUser(lead.asignado_id) : null;
