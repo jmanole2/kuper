@@ -29,9 +29,35 @@ function db(): PDO
 /** Ejecuta una consulta preparada y devuelve el statement. */
 function q(string $sql, array $params = []): PDOStatement
 {
-    $st = db()->prepare($sql);
-    $st->execute($params);
+    try {
+        $st = db()->prepare($sql);
+        $st->execute($params);
+    } catch (PDOException $e) {
+        // 42S02 = tabla inexistente: la base está conectada pero aún no se instaló el esquema.
+        if ($e->getCode() === '42S02' && !tablas_instaladas()) falta_instalar();
+        throw $e;
+    }
     return $st;
+}
+
+/** ¿Existe el esquema del sitio en la base? */
+function tablas_instaladas(): bool
+{
+    return (bool)db()->query("SHOW TABLES LIKE 'usuarios'")->fetchColumn();
+}
+
+/** Base vacía: el admin va al instalador; el sitio público muestra mantenimiento. */
+function falta_instalar(): never
+{
+    if (str_starts_with($_SERVER['SCRIPT_NAME'] ?? '', '/admin/')) {
+        header('Location: /admin/instalar.php', true, 302);
+        exit;
+    }
+    http_response_code(503);
+    header('Retry-After: 600');
+    exit(ENTORNO === 'desarrollo'
+        ? 'La base de datos está vacía. Entra a /admin/instalar.php para crear las tablas.'
+        : 'Sitio en mantenimiento. Intenta en unos minutos.');
 }
 
 function fila(string $sql, array $params = []): ?array
