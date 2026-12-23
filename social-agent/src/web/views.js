@@ -301,6 +301,33 @@ function ajenasUI(client, base, urlLeads, campanaSel, verAjenas) {
     : html`<p class="muted small" style="margin:0 0 10px">¿Llegan leads de una campaña que no es tuya? Da clic en esa campaña aquí abajo y márcala como “No es nuestra”.</p>`;
   return html`${marcar}${lista.length ? html`<p class="small" style="margin:0 0 10px"><a href="${urlLeads}${sep}ajenas=1">Ver campañas que no son tuyas (${lista.length})</a></p>` : ''}`;
 }
+// Leads en celular: lista de chats (foto, nombre, último mensaje y hora) en vez de la tabla ancha.
+const LDS_CSS = `.lds .ldc,.lds .fbtn,.lds .busca{display:none}
+@media (max-width:760px){.app main:has(.lds) .kh{display:none}.lds{display:flex;flex-direction:column}.lds>*{order:1}.lds:not(.sel)>.pie{order:3}.lds .tabla{display:none}.lds .ldc{display:block;order:2;margin:0 -16px 16px;border-top:1px solid var(--line)}
+.lds .filt{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;gap:8px!important;margin-bottom:10px!important;align-items:center!important}.lds .filt .pills{width:auto!important;flex:1;flex-wrap:nowrap;gap:6px}.lds .filt .pills a{padding:8px 12px;font-size:13px;white-space:nowrap}
+.lds .fbtn{display:inline-flex;padding:8px 13px;font-size:13px}.lds .busca{display:block;order:-1;flex:0 0 100%;border-radius:99px;padding:10px 16px}.lds .filt .fx{display:none}.lds .filt.abre .fx{display:block;flex:1 1 40%!important;min-width:0!important}.lds .filt.abre .fx.todo{flex-basis:100%!important}.lds .filt .fx input,.lds .filt .fx select{width:100%!important;margin-top:4px}
+.lds .kpis{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:2px 16px}.lds .kpis::-webkit-scrollbar{display:none}.lds .kpis .kpi{flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;min-width:0;box-shadow:none}.lds .kpis .kpi b{font-size:14px;font-weight:600;letter-spacing:0;line-height:1.2}}
+.ldc a{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.ldc a:active{background:var(--card2)}.ldc a[hidden]{display:none}
+.ldc .av{grid-row:1/3;position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--card2);font-weight:600;font-size:15px}.ldc .av img{width:48px;height:48px;border-radius:50%;object-fit:cover}.ldc .av i{position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;border-radius:50%;border:2px solid var(--bg)}
+.ldc b,.ldc .m{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ldc b{font-size:16px;font-weight:500}.ldc time{font-size:12px;color:var(--muted);text-align:right}.ldc .m{font-size:14px;color:var(--muted)}.ldc .e{justify-self:end;display:flex;align-items:center;gap:6px;font-size:11px;max-width:110px;white-space:nowrap}.ldc .e span{overflow:hidden;text-overflow:ellipsis}.ldc .e i{flex:none;width:10px;height:10px;border-radius:50%;background:#f87171}
+.ldc .no b{font-weight:700}.ldc .no .m{color:var(--ink)}.ldc .no time{color:#f87171}html[data-tema=claro] .ldc .e span{filter:brightness(.62) saturate(1.5)}`;
+const diaTz = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(d);
+/** Hora si es de hoy, "Ayer", o el día. */
+export function horaChat(sql, ahora = new Date()) {
+  const d = new Date(String(sql).replace(' ', 'T') + 'Z'), f = (o) => new Intl.DateTimeFormat('es-MX', { timeZone: config.timezone, ...o }).format(d);
+  const dias = Math.round((Date.parse(diaTz(ahora)) - Date.parse(diaTz(d))) / 864e5);
+  return dias <= 0 ? f({ hour: 'numeric', minute: '2-digit' }) : dias === 1 ? 'Ayer' : dias < 7 ? f({ weekday: 'long' }) : f({ day: 'numeric', month: 'short', ...(dias > 300 ? { year: '2-digit' } : {}) });
+}
+function listaChats(client, leads, base, ultimos) {
+  return html`<div class="ldc">${leads.map((l) => { const u = ultimos[l.id], e = etapaDe(client, l), n = l.nombre || (l.usuario ? '@' + l.usuario : l.telefono || l.email || 'Sin nombre');
+    const ini = n.replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 2).map((x) => [...x][0] || '').join('').toUpperCase() || '?';
+    return html`<a href="${base}/leads/${l.id}/chat" class="${u?.pendiente ? 'no' : ''}" data-b="${[l.nombre, l.usuario, l.telefono, l.email, l.empresa].filter(Boolean).join(' ')}"><span class="av">${l.foto ? html`<img src="/media/${l.foto}" alt="" loading="lazy">` : ini}<i style="background:${ORIGEN_COL[l.origen] || '#93b4ff'}" title="${ORIGEN_TXT[l.origen] || l.origen}"></i></span>
+      <b>${n}</b><time>${horaChat(l.actividad_at || l.updated_at)}</time><span class="m">${u?.texto ? `${u.rol === 'agente' ? 'IA: ' : u.rol === 'humano' ? 'Equipo: ' : ''}${u.texto}` : l.nota || l.telefono || ''}</span>
+      <span class="e"><span style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${u?.pendiente ? html`<i title="No contestado"></i>` : ''}</span></a>`; })}<p class="muted small" id="ldc-0" hidden style="padding:16px;margin:0">Nadie con ese nombre o teléfono en esta lista.</p></div>`;
+}
+const LDS_JS = `<script>(function(){var f=document.querySelector('.lds .filt');if(!f)return;f.querySelector('.fbtn').onclick=function(){this.setAttribute('aria-expanded',f.classList.toggle('abre'))};
+var q=f.querySelector('.busca'),v=document.getElementById('ldc-0'),n=function(s){return s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()},L=[].map.call(document.querySelectorAll('.ldc a'),function(a){var t=n(a.dataset.b);return[a,t,t.replace(/\\D/g,'')]});
+q.oninput=function(){var t=n(q.value.trim()),d=/^[\\d\\s()+-]+$/.test(t)?t.replace(/\\D/g,''):'',k=0;L.forEach(function(x){var ok=!t||x[1].indexOf(t)>=0||(d&&x[2].indexOf(d)>=0);x[0].hidden=!ok;if(ok)k++});if(v)v.hidden=!!k||!t};q.onkeydown=function(e){if(e.key==='Enter')e.preventDefault()};})()</script>`;
 export function leadsSection(client, leads, chats, base, { campanaSel = '', urlLeads = `${base}/leads`, verAjenas = false, aviso = '', filtros = null, ultimos = {}, enChats = null } = {}) {
   // Filtros de la lista (panel del cliente): no contestados, fechas, etapa y palabra exacta en las conversaciones.
   const fl = filtros || {};
@@ -314,17 +341,18 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
     if (fl.etapa) leads = leads.filter((l) => `${embudoDe(client, l).id}/${etapaDe(client, l).id}` === fl.etapa);
     if (enChats) leads = leads.filter((l) => enChats.has(l.id));
   }
-  const filtrosUI = filtros ? html`<form method="get" action="${urlLeads}" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;padding:12px 14px">
+  const filtrosUI = filtros ? html`<form method="get" action="${urlLeads}" class="card filt" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;padding:12px 14px">
+    <input type="search" class="busca" placeholder="Buscar nombre o teléfono" aria-label="Buscar nombre o teléfono" autocomplete="off">
     ${campanaSel ? html`<input type="hidden" name="campana" value="${campanaSel}">` : ''}${LEAD_ESTADOS[fl.est] ? html`<input type="hidden" name="est" value="${fl.est}">` : ''}
     <div class="pills" style="width:100%;margin:0">${[['', 'Todos'], ...(fl.yo ? [['mios', 'Míos']] : []), ['no_contestados', 'No leídos']].map(([v, t]) => {
       const q = new URLSearchParams(Object.entries({ ...fl, yo: '', estado: '', ver: v, campana: campanaSel }).filter(([k, x]) => x && k !== 'yo' && k !== 'estado'));
-      return html`<a class="${(fl.estado || '') === v ? 'on' : ''}" href="${urlLeads}${q.toString() ? `?${q}` : ''}">${t}</a>`; })}</div>
+      return html`<a class="${(fl.estado || '') === v ? 'on' : ''}" href="${urlLeads}${q.toString() ? `?${q}` : ''}">${t}</a>`; })}</div><button type="button" class="btn-ghost fbtn" aria-expanded="false">Filtros${fl.desde || fl.hasta || fl.etapa || fl.t ? ' •' : ''}</button>
     <input type="hidden" name="ver" value="${fl.estado || ''}">
-    <label class="small muted" style="margin:0">Llegó desde<input type="date" name="desde" value="${fl.desde || ''}" style="width:auto"></label>
-    <label class="small muted" style="margin:0">Hasta<input type="date" name="hasta" value="${fl.hasta || ''}" style="width:auto"></label>
-    <label class="small muted" style="margin:0">Etapa<select name="etapa" style="width:auto"><option value="">Todas</option>${embudosDe(client).map((emb) => html`<optgroup label="${emb.nombre}">${emb.etapas.map((x) => html`<option value="${emb.id}/${x.id}" ${raw(fl.etapa === `${emb.id}/${x.id}` ? 'selected' : '')}>${x.nombre}</option>`)}</optgroup>`)}</select></label>
-    <label class="small muted" style="margin:0;flex:1;min-width:200px">Buscar en conversaciones (palabra exacta)<input name="t" value="${fl.t || ''}" placeholder="ej. factura, Polanco, cotización"></label>
-    <button class="btn-accent">Filtrar</button>${Object.entries(fl).some(([k, v]) => k !== 'yo' && v) ? html`<a class="btn btn-ghost" href="${urlLeads}">Limpiar</a>` : ''}
+    <label class="small muted fx" style="margin:0">Llegó desde<input type="date" name="desde" value="${fl.desde || ''}" style="width:auto"></label>
+    <label class="small muted fx" style="margin:0">Hasta<input type="date" name="hasta" value="${fl.hasta || ''}" style="width:auto"></label>
+    <label class="small muted fx" style="margin:0">Etapa<select name="etapa" style="width:auto"><option value="">Todas</option>${embudosDe(client).map((emb) => html`<optgroup label="${emb.nombre}">${emb.etapas.map((x) => html`<option value="${emb.id}/${x.id}" ${raw(fl.etapa === `${emb.id}/${x.id}` ? 'selected' : '')}>${x.nombre}</option>`)}</optgroup>`)}</select></label>
+    <label class="small muted fx todo" style="margin:0;flex:1;min-width:200px">Buscar en conversaciones (palabra exacta)<input name="t" value="${fl.t || ''}" placeholder="ej. factura, Polanco, cotización"></label>
+    <button class="btn-accent fx todo">Filtrar</button>${Object.entries(fl).some(([k, v]) => k !== 'yo' && v) ? html`<a class="btn btn-ghost" href="${urlLeads}">Limpiar</a>` : ''}
     <span class="muted small" style="width:100%">${leads.length.toLocaleString('es-MX')} contactos${fl.estado === 'no_contestados' ? ' sin contestar' : fl.estado === 'mios' ? ' asignados a ti' : ''}</span></form>` : '';
   // Campañas de Meta de las que llegaron los leads (con cuántos cada una), para filtrar y descargar.
   const conteo = {};
@@ -337,21 +365,22 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   const leadsVista = estSel ? leads.filter((l) => l.estado === estSel) : leads;
   const urlConEstado = (k) => { const u = new URLSearchParams(); if (campanaSel) u.set('campana', campanaSel); if (verAjenas) u.set('ajenas', '1'); for (const [c, v] of [['ver', fl.estado], ['desde', fl.desde], ['hasta', fl.hasta], ['etapa', fl.etapa], ['t', fl.t], ['est', k]]) if (v) u.set(c, v);
     const q = u.toString(); return `${urlLeads.split('?')[0]}${q ? `?${q}` : ''}`; };
-  return html`${aviso ? html`<div class="okmsg">${aviso}</div>` : ''}${ajenasUI(client, base, urlLeads, campanaSel, verAjenas)}${filtrosUI}<div class="row spread" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
+  const chatsUI = filtros && base; // panel de la marca: en celular va la lista de chats
+  return html`${chatsUI ? raw(`<style>${LDS_CSS}</style><div class="lds${campanaSel || verAjenas ? ' sel' : ''}">`) : ''}${aviso ? html`<div class="okmsg">${aviso}</div>` : ''}<div class="pie">${ajenasUI(client, base, urlLeads, campanaSel, verAjenas)}</div>${filtrosUI}<div class="row spread pie" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
     <div class="pills" style="margin:0">${campanas.length > 1 || campanaSel ? html`<a class="${campanaSel ? '' : 'on'}" href="${urlLeads}">Todas <em>${Object.values(conteo).reduce((a, b) => a + b, 0)}</em></a>${campanas.map(([c, n]) => html`<a class="${c === campanaSel ? 'on' : ''}" href="${urlLeads}${sep}campana=${encodeURIComponent(c)}">${c} <em>${n}</em></a>`)}` : ''}</div>
     ${leads.length ? html`<a class="btn btn-warn" href="${base}/leads.csv${campanaSel ? `?campana=${encodeURIComponent(campanaSel)}` : ''}">Descargar CSV</a>` : ''}
   </div>
   ${kpis(Object.entries(LEAD_ESTADOS).map(([k, l], i) => [leads.filter((x) => x.estado === k).length, l, ['#93b4ff', '#fbbf24', '#c6ff3d', '#4ade80', '#f87171'][i], k === 'nuevo' && leads.some((x) => x.estado === 'nuevo'),
     filtros ? urlConEstado(k === estSel ? '' : k) : null, k === estSel]))}
   ${estSel ? html`<p class="small" style="margin:-4px 0 10px">Mostrando solo <b>${LEAD_ESTADOS[estSel]}</b> (${leadsVista.length}) · <a href="${urlConEstado('')}">Ver todos</a></p>` : ''}
-  ${(leads = leadsVista, leads.length) ? html`<div class="card" style="padding:8px 14px;overflow-x:auto"><table>
+  ${(leads = leadsVista, leads.length) ? html`${chatsUI ? listaChats(client, leads, base, ultimos) : ''}<div class="card tabla" style="padding:8px 14px;overflow-x:auto"><table>
     <tr><th class="small muted">Contacto</th><th class="small muted">Origen</th><th class="small muted">Campaña</th><th class="small muted">Nota</th><th class="small muted">Cita</th><th class="small muted">Actualizado</th><th class="small muted">${filtros ? 'Etapa' : 'Estado'}</th></tr>
     ${leads.map((l) => html`<tr><td>${l.foto ? html`<img src="/media/${l.foto}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">` : ''}${base ? html`<a href="${base}/leads/${l.id}/chat" style="color:inherit;text-decoration:none"><strong>${l.nombre || (l.usuario ? '@' + l.usuario : l.telefono || l.email)}</strong></a>` : html`<strong>${l.nombre || (l.usuario ? '@' + l.usuario : l.telefono || l.email)}</strong>`}${l.empresa || l.giro ? html`<div class="muted small">${[l.empresa, l.giro].filter(Boolean).join(' · ')}</div>` : ''}<div class="muted small">${[l.telefono, l.usuario && l.nombre ? '@' + l.usuario : '', l.email].filter(Boolean).join(' · ')}</div>${chats[l.id] ? html`<a class="small" href="${base}/leads/${l.id}/chat" style="color:var(--accent)">Ver chat (${chats[l.id]})</a>` : ''}${l.control === 'humano' ? html` <span class="badge" style="color:#93b4ff">Atiende una persona</span>` : ''}</td>
       <td><span class="badge" style="color:${ORIGEN_COL[l.origen] || '#93b4ff'}">${ORIGEN_TXT[l.origen] || l.origen}</span></td>
       <td class="small">${etiquetaCampana(l) === 'Orgánico' ? html`<span class="muted">Orgánico</span>` : html`<b>${etiquetaCampana(l)}</b>${l.campana && l.anuncio ? html`<div class="muted">${l.conjunto ? `${l.conjunto} · ` : ''}${l.anuncio}</div>` : ''}`}</td>
       <td class="small">${l.nota || ''}</td><td class="small">${l.cita_inicio ? fmtDate(l.cita_inicio) : '—'}</td><td class="small muted">${fmtDate((l.actividad_at || l.updated_at).replace(' ', 'T') + 'Z')}</td>
       <td>${filtros ? (() => { const e = etapaDe(client, l); return html`<span class="badge" style="color:${colorTipo(e.tipo)}">${e.nombre}</span>${noContestado(l) ? html`<div class="small" style="color:#f87171;margin-top:4px">No contestado${ultimos[l.id].por_bot ? ' · solo contestó el agente' : ''}</div><form method="post" action="${base}/leads/${l.id}/contestado" style="margin-top:4px"><input type="hidden" name="volver" value="lista"><button class="btn-ghost" style="padding:3px 9px;font-size:12px" title="La conversación ya terminó: deja de salir como no contestada hasta que vuelva a escribir">✓ Contestado</button></form>` : ''}`; })() : html`<form method="post" action="${base}/leads/${l.id}"><select name="estado" onchange="this.form.submit()" style="padding:6px 10px;width:auto">${Object.entries(LEAD_ESTADOS).map(([k, lab]) => html`<option value="${k}" ${raw(k === l.estado ? 'selected' : '')}>${lab}</option>`)}</select></form>`}</td></tr>`)}
-  </table></div>` : html`<div class="card muted">Todavía no hay leads. Llegan solos cuando alguien comenta la palabra clave en Instagram, le escribe al agente de WhatsApp o habla con el agente de llamadas.</div>`}`;
+  </table></div>` : html`<div class="card muted">Todavía no hay leads. Llegan solos cuando alguien comenta la palabra clave en Instagram, le escribe al agente de WhatsApp o habla con el agente de llamadas.</div>`}${chatsUI ? raw(`</div>${LDS_JS}`) : ''}`;
 }
 
 export function citasSection({ citas, citasError, agendaCfg, saEmail, admin = false, todo = false, url = '' }) {
