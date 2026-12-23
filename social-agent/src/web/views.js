@@ -835,7 +835,7 @@ export function usersPage(users, clients, { error = '', creado = null, filtro = 
     <p style="font-size:18px;margin:6px 0">Entra a <strong>${config.publicBaseUrl}/entrar</strong><br>Correo: <strong>${creado.email}</strong><br>Contraseña: <strong style="font-family:ui-monospace,Menlo,monospace;color:#c9f53a">${creado.password}</strong></p>
     <p class="muted small">Al entrar puede cambiarla en "Mi cuenta".</p></div>` : ''}
   <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start" class="usr">
-  <style>@media (max-width:900px){.usr{grid-template-columns:1fr!important}}</style>
+  <style>@media (max-width:900px){.usr{grid-template-columns:minmax(0,1fr)!important}}</style>
   <div class="card" style="padding:8px 14px;overflow-x:auto"><table>
     <tr><th>Usuario</th><th>Rol</th><th>Último acceso</th><th>Acciones</th></tr>
     ${lista.map((u) => html`<tr><td><strong>${u.nombre}</strong><div class="muted small">${u.email}</div></td>
@@ -1301,7 +1301,7 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
         <p class="muted small" style="margin:4px 0 0">${p ? 'La asistente solo saluda y transfiere al número de tu equipo.' : `${hl.modo === 'igual' ? 'Sigue el horario de WhatsApp (en Horarios, abajo).' : 'Sigue su propio horario de llamadas (en Horarios, abajo).'} Ahora mismo: ${turnoLlamadas(client).atiende === 'ia' ? 'contesta la asistente' : 'pasa a tu equipo'}. Si la pausas, desde la siguiente llamada todas pasan a tu equipo.`}</p></div>
       <button class="${p ? 'btn-accent' : 'btn-warn'}" onclick="return confirm('${p ? '¿Reanudar las llamadas?' : '¿Pausar las llamadas? Todas pasarán a tu equipo.'}')">${p ? 'Reanudar llamadas' : 'Pausar llamadas'}</button></form>`; })() : ''}
   <form method="post" action="${base}/agente" style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);align-items:start" class="kn">
-    <style>@media (max-width:900px){.kn{grid-template-columns:1fr!important}}</style>
+    <style>@media (max-width:900px){.kn{grid-template-columns:minmax(0,1fr)!important}}</style>
     <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span class="mono">Información para tu agente</span><a class="btn btn-warn" style="padding:6px 12px;font-size:13px" href="${base}/agente/probar">Probar agente</a></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:14px">
         <input name="url" placeholder="¿Tienes página web? Escríbela (ej. tumarca.com)" style="flex:1;min-width:220px">
@@ -1343,7 +1343,7 @@ export function conocimientoPage(client, k, versiones, { base, app = false, ok =
     ${lista.length ? html`<div style="display:grid;gap:8px;margin-bottom:12px">${lista.map((a) => html`<form method="post" action="${base}/agente/avisos/${a.id}/quitar" style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04)">
       <div><div>${a.texto}</div><div class="muted small">${vig.has(a.id) ? `Vigente hasta el ${a.hasta}` : `Venció el ${a.hasta}`}</div></div><button class="btn-warn" style="padding:6px 12px;font-size:13px">Quitar</button></form>`)}</div>` : ''}
     <form method="post" action="${base}/agente/avisos" style="display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px;align-items:end" class="av">
-      <style>@media (max-width:700px){.av{grid-template-columns:1fr!important}}</style>
+      <style>@media (max-width:700px){.av{grid-template-columns:minmax(0,1fr)!important}}</style>
       <div><label>Aviso</label><input name="texto" maxlength="500" required placeholder="Ej.: Este fin de semana 2x1 en hamburguesas clásicas"></div>
       <div><label>Vale hasta</label><input name="hasta" type="date" min="${hoy}" required></div>
       <button class="btn-accent">Agregar</button></form></div>`; })()}
@@ -1648,7 +1648,7 @@ export function comentariosPage(client, { lista = [], resumen = {}, aj = {}, bas
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     ${!credsOk ? html`<div class="err">Falta conectar la página de Facebook e Instagram de esta marca (token de la página). Kuper lo configura.</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start" class="cm">
-      <style>@media (max-width:900px){.cm{grid-template-columns:1fr!important}}</style>
+      <style>@media (max-width:900px){.cm{grid-template-columns:minmax(0,1fr)!important}}</style>
       <div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${filtros.map(([k, t]) => html`<a class="${filtro === k ? 'btn-accent' : 'btn-warn'}" style="text-decoration:none;padding:8px 14px;border-radius:99px" href="${base}/comentarios${k ? `?f=${k}` : ''}">${t}</a>`)}</div>
         ${lista.length ? lista.map(tarjeta) : html`<div class="card muted">${aj.activo ? 'Todavía no hay comentarios nuevos. Los comentarios que ya existían antes de activarlo no se contestan.' : 'Cuando lo actives, aquí verás cada comentario y lo que contestó la IA.'}</div>`}
@@ -1728,7 +1728,7 @@ export function difusionPage(client, { recordatorios: rec = {}, recRecientes = [
     ${todas !== null ? (() => { const EST = { APPROVED: ['Aprobada', '#4ade80'], PENDING: ['En revisión', '#fbbf24'], IN_APPEAL: ['En revisión', '#fbbf24'], REJECTED: ['Rechazada', '#f87171'], PAUSED: ['Pausada', '#a39d93'], DISABLED: ['Desactivada', '#a39d93'] };
       const pf = plantillaForm || {};
       return html`<div id="plantillas" style="display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(320px,1fr);align-items:start;margin-bottom:18px" class="pl2">
-      <style>@media (max-width:980px){.pl2{grid-template-columns:1fr!important}} .pl2 input,.pl2 select,.pl2 textarea{width:100%}</style>
+      <style>@media (max-width:980px){.pl2{grid-template-columns:minmax(0,1fr)!important}} .pl2 input,.pl2 select,.pl2 textarea{width:100%}</style>
       <div class="card"><span class="mono">Tus plantillas de WhatsApp</span>
         ${todas.length ? todas.map((t) => { const [e, col] = EST[t.estado] || [t.estado, '#a39d93'];
           return html`<div style="border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${t.nombre}</b><span style="display:flex;gap:6px;align-items:center"><span class="badge" style="color:${col}">${e}</span>
@@ -1754,7 +1754,7 @@ export function difusionPage(client, { recordatorios: rec = {}, recRecientes = [
           t.addEventListener('input',pinta);pinta();})();</script>`)}
       </form></div>`; })() : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr);align-items:start" class="df">
-      <style>@media (max-width:980px){.df{grid-template-columns:1fr!important}} .df select,.df input:not([type=checkbox]){width:100%}</style>
+      <style>@media (max-width:980px){.df{grid-template-columns:minmax(0,1fr)!important}} .df select,.df input:not([type=checkbox]){width:100%}</style>
       <div>${campanas.length ? campanas.map(camp) : html`<div class="card muted">Aún no hay campañas. Crea la primera con el formulario.</div>`}
         <form class="card" method="post" action="${base}/difusion/recordatorios" style="display:grid;gap:10px;margin-top:6px">
           <span class="mono">Automático · recordatorio de cita</span>
@@ -1828,7 +1828,7 @@ export function cuponesPage(client, { aj = {}, lista = [], resumen = {}, consult
       note: ['Últimos 30 días', `${resumen.dados || 0} dados · ${resumen.canjeados || 0} canjeados (${resumen.tasa || 0} %)`] })}
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start" class="cu">
-      <style>@media (max-width:980px){.cu{grid-template-columns:1fr!important}} .cu input,.cu textarea{width:100%}</style>
+      <style>@media (max-width:980px){.cu{grid-template-columns:minmax(0,1fr)!important}} .cu input,.cu textarea{width:100%}</style>
       <div>
         <form class="card" method="get" action="${base}/cupones">
           <span class="mono">Canjear en sucursal</span>
@@ -1874,7 +1874,7 @@ export function carritosPage(client, { aj = {}, haySecreto = false, lista = [], 
       note: ['Últimos 30 días', `${resumen.abandonados || 0} carritos · ${resumen.recuperados || 0} recuperados · ${mxn(resumen.dinero)}${resumen.tasa !== null && resumen.tasa !== undefined ? ` · ${resumen.tasa}%` : ''}`] })}
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);align-items:start" class="ct">
-      <style>@media (max-width:980px){.ct{grid-template-columns:1fr!important}} .ct input,.ct select{width:100%}</style>
+      <style>@media (max-width:980px){.ct{grid-template-columns:minmax(0,1fr)!important}} .ct input,.ct select{width:100%}</style>
       <div class="card" style="overflow-x:auto"><span class="mono">Carritos</span>
         ${lista.length ? html`<table style="margin-top:8px;font-size:14px">${lista.map((x) => { const [t, col] = COL[x.estado] || [x.estado, '#a39d93'];
           return html`<tr><td><b>${x.nombre || x.telefono || x.email || 'Sin datos'}</b><div class="muted small">${fecha(x.created_at)} · ${x.productos || ''}${x.error ? ` · ${x.error}` : ''}</div></td>
@@ -1922,7 +1922,7 @@ export function anunciosPage(client, { rend, aj = {}, listo = false, ia = null, 
         : html`<p class="muted small">Sin anuncios con datos en este periodo. Los leads se ligan a su anuncio cuando escriben desde un anuncio de clic a WhatsApp, Instagram o Messenger.</p>`}
       <p class="muted small" style="margin:10px 0 0">"Conversan" = leads que escribieron más de un mensaje. Las ventas son los leads marcados como Vendido (o que pagaron un link). ${rend.con_cuenta ? '' : 'Sin la cuenta publicitaria solo se ven los anuncios que ya trajeron leads; con ella también ves los que gastan sin traer nada.'}</p></div>
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start" class="an2">
-      <style>@media (max-width:980px){.an2{grid-template-columns:1fr!important}} .an2 input,.an2 select{width:100%}</style>
+      <style>@media (max-width:980px){.an2{grid-template-columns:minmax(0,1fr)!important}} .an2 input,.an2 select{width:100%}</style>
       <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="mono">Recomendaciones de la IA</span>
         <form method="post" action="${base}/anuncios/recomendar"><input type="hidden" name="dias" value="${rend.dias}"><button class="btn-accent" style="padding:7px 14px;font-size:13px" onclick="this.textContent='Revisando…'">${ia ? 'Volver a revisar' : 'Revisar mis anuncios'}</button></form></div>
         ${ia ? html`<p style="margin:10px 0">${ia.resumen}</p>
@@ -1954,7 +1954,7 @@ export function probarAgentePage(client, { preguntas = [], ultimo = null, conect
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     ${conectado ? '' : html`<div class="err">Esta marca todavía no tiene su agente conectado al panel; la prueba no puede contestar.</div>`}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr);align-items:start" class="pa">
-      <style>@media (max-width:980px){.pa{grid-template-columns:1fr!important}} .pa input,.pa textarea{width:100%}</style>
+      <style>@media (max-width:980px){.pa{grid-template-columns:minmax(0,1fr)!important}} .pa input,.pa textarea{width:100%}</style>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono">Chat de prueba</span><button type="button" class="btn-warn" id="pr-nuevo" style="padding:6px 12px;font-size:13px">Empezar de nuevo</button></div>
         <div id="pr-msgs" style="display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:60vh;overflow-y:auto;padding:10px 2px"></div>
         <form id="pr-form" style="display:flex;gap:8px" autocomplete="off"><input id="pr-q" maxlength="1500" placeholder="Escribe como cliente… (ej. ¿cuánto cuesta?)" style="flex:1"><button class="btn-accent" id="pr-btn">Enviar</button></form>
@@ -1997,7 +1997,7 @@ export function correoPage(client, { aj = {}, cuenta = null, lista = [], resumen
       note: ['Últimos 30 días', `${resumen.recibidos || 0} recibidos · ${resumen.respondidos || 0} contestados · ${resumen.por_aprobar || 0} por aprobar`] })}
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start" class="cr">
-      <style>@media (max-width:980px){.cr{grid-template-columns:1fr!important}} .cr input,.cr select,.cr textarea{width:100%}</style>
+      <style>@media (max-width:980px){.cr{grid-template-columns:minmax(0,1fr)!important}} .cr input,.cr select,.cr textarea{width:100%}</style>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="mono">Correos</span>
         <div class="pills" style="margin:0">${[['', 'Todos'], ['borrador', 'Por aprobar'], ['respondido', 'Contestados'], ['error', 'Con error']].map(([k, t]) => html`<a class="${filtro === k ? 'on' : ''}" href="${base}/correo${k ? `?f=${k}` : ''}">${t}</a>`)}</div></div>
         ${lista.length ? lista.map((c) => { const [t, col] = COL[c.estado] || [c.estado, '#a39d93'];
@@ -2046,7 +2046,7 @@ export function cobrosPage(client, { aj = {}, conv = {}, hayToken = false, hayCa
       note: ['Últimos 30 días', `${resumen.links || 0} links · ${resumen.pagados || 0} pagados · ${mxn(resumen.total)}`] })}
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr);align-items:start" class="cb">
-      <style>@media (max-width:980px){.cb{grid-template-columns:1fr!important}} .cb input,.cb select{width:100%}</style>
+      <style>@media (max-width:980px){.cb{grid-template-columns:minmax(0,1fr)!important}} .cb input,.cb select{width:100%}</style>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mono">Links de pago</span>
         ${hayToken ? html`<form method="post" action="${base}/cobros/revisar"><button class="btn-warn" style="padding:6px 12px;font-size:13px">Revisar pagos ahora</button></form>` : ''}</div>
         ${lista.length ? html`<table style="margin-top:8px;font-size:14px">${lista.map((c) => { const [t, col] = COL[c.status] || [c.status, '#a39d93'];
@@ -2085,7 +2085,7 @@ export function equipoPage(client, { aj = {}, filas = [], esperando = [], csat =
     ${esperando.length ? html`<div class="card" style="border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.06);margin-bottom:16px"><span class="mono" style="color:#f87171">Esperando respuesta del equipo</span>
       ${esperando.map((l) => html`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0"><a href="${base}/leads/${l.id}/chat"><b>${l.nombre || l.telefono}</b></a><span class="small muted">desde ${new Date(`${l.espera_desde.replace(' ', 'T')}Z`).toLocaleTimeString('es-MX', { timeZone: config.timezone, hour: 'numeric', minute: '2-digit' })}</span></div>`)}</div>` : ''}
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start" class="eq">
-      <style>@media (max-width:980px){.eq{grid-template-columns:1fr!important}} .eq input,.eq select,.eq textarea{width:100%}</style>
+      <style>@media (max-width:980px){.eq{grid-template-columns:minmax(0,1fr)!important}} .eq input,.eq select,.eq textarea{width:100%}</style>
       <div class="card" style="overflow-x:auto"><span class="mono">Rendimiento (30 días)</span>
         ${filas.length ? html`<table style="margin-top:8px;font-size:14px"><tr><th>Asesor</th><th>Abiertos</th><th>Esperando</th><th>Respuesta (mediana)</th><th>A tiempo</th><th>Vendidos</th><th>Satisfacción</th><th>Celular para avisos</th><th></th></tr>
           ${filas.map((f) => html`<tr><td><b>${f.nombre}</b>${f.disponible ? '' : html`<div class="small" style="color:#fbbf24">No disponible</div>`}</td><td>${f.abiertos}</td>
@@ -2222,7 +2222,7 @@ export function catalogoPage(client, { productos = [], aj = {}, api = '', fuente
     ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
     <p><a href="${base}/pedidos">← Pedidos</a></p>
     <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start" class="ct">
-      <style>@media (max-width:980px){.ct{grid-template-columns:1fr!important}} .ct input,.ct select,.ct textarea{width:100%}</style>
+      <style>@media (max-width:980px){.ct{grid-template-columns:minmax(0,1fr)!important}} .ct input,.ct select,.ct textarea{width:100%}</style>
       <div class="card" style="overflow-x:auto"><span class="mono">Productos</span>
         ${productos.length ? html`<table style="margin-top:8px;font-size:14px">${productos.map((p) => html`<tr style="vertical-align:top;${p.disponible ? '' : 'opacity:.55'}">
           <td style="width:48px">${p.foto ? html`<img src="${p.foto}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : ''}</td>
