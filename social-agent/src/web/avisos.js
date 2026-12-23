@@ -21,7 +21,7 @@ var $=function(i){return document.getElementById(i)},b=$('k-av'),p=$('k-avp'),es
 var lee=function(s,k){try{return s.getItem(k)}catch(e){return null}},pon=function(s,k,v){try{s.setItem(k,v)}catch(e){}};
 var son=function(){return lee(localStorage,'k-son')!=='0'};
 var SW='serviceWorker' in navigator,PUSH=SW&&'PushManager' in window&&'Notification' in window;
-function lugar(){var t=$('k-tema');b.style.right=(t&&t.offsetWidth?(parseFloat(t.style.right)||18)+t.offsetWidth+10:18)+'px';}
+function lugar(){var t=$('k-tema');b.style.right=(t&&t.offsetWidth?(parseFloat(t.style.right)||18)+t.offsetWidth+(innerWidth<=760?8:10):18)+'px';}
 lugar();addEventListener('load',function(){setTimeout(lugar,0)});addEventListener('resize',function(){setTimeout(lugar,0)});
 // El navegador solo deja sonar después del primer clic en la página.
 function audio(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();}catch(e){}return ctx;}
