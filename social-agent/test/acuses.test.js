@@ -79,3 +79,13 @@ test('la página se ve con los datos guardados', async () => {
   const V = await import('../src/web/views.js'), c = db.getClient(nuevo());
   const h = String(V.acusesPage(c, { aj: A.ajustes(c), wa: { conectado: false }, NOMBRES: A.NOMBRES })); assert.match(h, /Ana Ruiz \| 525511110001 \| cliente/); assert.doesNotMatch(h, /undefined|\[object/);
 });
+test('reenvío: a Jon le llega lo de los clientes, no lo de socios ni lo de quien no está en la lista; los nombres van sin apellido', async () => {
+  const id = nuevo({ reenviar: '1', contactos: 'Karla Red One | +52 55 1111 0001 | cliente\nJoss (la fabrica) | 5511110004 | cliente\nBeto | 5511110002 | socio\nJonathan | +52 55 1111 0003 | socio' });
+  llega(id, JON, 'x', T('10:00')); llega(id, ANA, 'cambias el logo? password: abc123', T('21:00')); llega(id, '525511110004', 'hola', T('21:00')); llega(id, '525511110002', 'hola', T('21:00')); llega(id, '525500001111', 'amigo', T('21:00'));
+  await rev(id, T('21:11'));
+  const jon = wa.filter((x) => x[0] === JON); assert.equal(jon.length, 2); assert.match(jon[0][1], /Aviso automático.*Karla Red One[^]*cambias el logo/); assert.doesNotMatch(jon[0][1], /abc123/);
+  const a = wa.find((x) => x[0] === '525511110001')[1]; assert.match(a, /Karla/); assert.doesNotMatch(a, /Red One/); assert.match(wa.find((x) => x[0] === '525511110004')[1], /Joss,/); assert.equal(wa.length, 5);
+  llega(id, ANA, 'y el banner', T('22:00')); await rev(id, T('22:11')); assert.equal(wa.length, 6); assert.doesNotMatch(wa[5][1], /cambias el logo/); // lo nuevo llega a Jon, sin otro acuse
+  assert.equal(A.juntar(db.getClient(id), '2026-12-22').filter((x) => x.reenviado).length, 2);
+  const sin = nuevo({ reenviar: '1' }); llega(sin, ANA, 'hola', T('21:00')); await rev(sin, T('21:11')); assert.deepEqual(wa.map((x) => x[0]), ['525511110001']); // sin ventana solo el acuse
+});

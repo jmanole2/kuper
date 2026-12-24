@@ -7,7 +7,7 @@
 // El número se conecta con el botón "Conectar WhatsApp" del panel (coexistencia): esta marca usa como "agente" al propio
 // panel (/acuses/<slug>). De quien no está en la lista no se guarda nada, y no se pide el historial ni los contactos.
 //
-// client.config.acuses = { modo: apagado|ensayo|encendido, de, a, espera, resumen: 'HH:MM', email, contactos: [{ nombre, telefono, tipo }], urgencias: { nombre, telefono }, frases }
+// client.config.acuses = { modo: apagado|ensayo|encendido, de, a, espera, resumen: 'HH:MM', email, contactos: [{ nombre, telefono, tipo }], urgencias: { nombre, telefono }, reenviar, frases }
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import * as db from './db.js';
@@ -48,7 +48,7 @@ function d() {
 export function ajustes(client) {
   const a = client?.config?.acuses || {};
   return { modo: MODOS.includes(a.modo) ? a.modo : 'apagado', de: entero(a.de, 12, 23, 19), a: entero(a.a, 1, 11, 9), espera: entero(a.espera, 1, 60, 10), resumen: /^\d\d:\d\d$/.test(a.resumen || '') ? a.resumen : '08:30', email: String(a.email || ''),
-    contactos: Array.isArray(a.contactos) ? a.contactos : [], urgencias: { nombre: String(a.urgencias?.nombre || ''), telefono: String(a.urgencias?.telefono || '') }, frases: { ...FRASES, ...(a.frases || {}) } };
+    contactos: Array.isArray(a.contactos) ? a.contactos : [], urgencias: { nombre: String(a.urgencias?.nombre || ''), telefono: String(a.urgencias?.telefono || '') }, reenviar: a.reenviar === true, frases: { ...FRASES, ...(a.frases || {}) } };
 }
 export const activo = (client) => ajustes(client).modo !== 'apagado';
 
@@ -81,7 +81,7 @@ export function guardar(client, b = {}) {
     if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Pon tu correo: ahí llegan el resumen de la mañana y las urgencias.');
   }
   if (modo === 'encendido' && !db.clientCredentials(client).whatsapp?.phone_id) throw new Error('Primero conecta tu WhatsApp. Mientras, puedes guardarlo apagado.');
-  db.updateClient(client.id, { config: { ...client.config, acuses: { modo, de: entero(b.de, 12, 23, 19), a: entero(b.a, 1, 11, 9), espera: entero(b.espera, 1, 60, 10), resumen: /^\d\d:\d\d$/.test(b.resumen || '') ? b.resumen : '08:30', email, contactos, urgencias: { nombre: urg, telefono: urgTel }, frases } } });
+  db.updateClient(client.id, { config: { ...client.config, acuses: { modo, de: entero(b.de, 12, 23, 19), a: entero(b.a, 1, 11, 9), espera: entero(b.espera, 1, 60, 10), resumen: /^\d\d:\d\d$/.test(b.resumen || '') ? b.resumen : '08:30', email, contactos, urgencias: { nombre: urg, telefono: urgTel }, reenviar: b.reenviar === '1' && Boolean(urgTel), frases } } });
 }
 
 // ------------------------------------------------------------ horario
@@ -175,6 +175,9 @@ const fila = (client, tel, noche) => {
   return d().prepare('SELECT * FROM acuses_noches WHERE client_id = ? AND telefono = ? AND noche = ?').get(client.id, tel, noche);
 };
 
+/** WhatsApp solo deja escribirle libremente a quien escribió en las últimas 24 horas. */
+const ventanaAbierta = (client, aj, t) => Boolean(aj.urgencias.telefono) && t - Number(db.kvGet(claveUltimo(client.id, aj.urgencias.telefono)) || 0) <= 23.5 * HORA;
+
 async function atender(client, aj, c, noche, ahora) {
   const ms = pendientes(client, c.telefono, noche); if (!ms.length) return null;
   const f = fila(client, c.telefono, noche), nuevos = ms.filter((m) => m.id > f.visto_id);
@@ -193,12 +196,17 @@ async function atender(client, aj, c, noche, ahora) {
   // Se marca antes de mandar: si algo falla a medias, nunca se repite un mensaje.
   d().prepare('UPDATE acuses_noches SET visto_id = ?, resumen = ?, sugerencia = ?, acuse = MAX(acuse, ?), urgente = MAX(urgente, ?), bot = MAX(bot, ?) WHERE client_id = ? AND telefono = ? AND noche = ?')
     .run(nuevos.at(-1).id, x.resumen, x.sugerencia, que ? 1 : 0, x.categoria === 'urgente' ? 1 : 0, que === 'bot' ? 1 : 0, client.id, c.telefono, noche);
-  if (!que) return { categoria: x.categoria, respuesta: '' };
   const ensayo = aj.modo !== 'encendido';
+  // Lo que escriben los clientes también le llega a esa persona (lo urgente va aparte, abajo).
+  if (aj.reenviar && !ensayo && c.tipo === 'cliente' && x.categoria !== 'nada' && que !== 'urgente' && !esElDeUrgencias && ventanaAbierta(client, aj, t)) {
+    try { await mandar(client, aj.urgencias.telefono, `Aviso automático: escribió ${c.nombre} (+${c.telefono})\n${x.resumen}\n\n"${nuevos.map((m) => m.texto).join(' / ').slice(0, 900)}"`, 'reenvio', noche, ahora); }
+    catch (e) { db.logEvent({ clientId: client.id, tipo: 'acuses_error', detalle: `No se le reenvió a ${aj.urgencias.nombre} lo de ${c.nombre}: ${e.message}` }); }
+  }
+  if (!que) return { categoria: x.categoria, respuesta: '' };
   if (que === 'urgente') {
     let paso = false, porque = '';
     if (pasar && !ensayo) {
-      if (t - Number(db.kvGet(claveUltimo(client.id, aj.urgencias.telefono)) || 0) > 23.5 * HORA) porque = `${aj.urgencias.nombre} no ha escrito en 24 horas y WhatsApp no deja mandarle.`;
+      if (!ventanaAbierta(client, aj, t)) porque = `${aj.urgencias.nombre} no ha escrito en 24 horas y WhatsApp no deja mandarle.`;
       else try { await mandar(client, aj.urgencias.telefono, `Aviso automático de urgencia\n${c.nombre} (+${c.telefono}): ${x.resumen}\n\n"${ms.map((m) => m.texto).join(' / ').slice(0, 600)}"`, 'urgencia', noche, ahora); paso = true; } catch (e) { porque = e.message; }
     }
     if (!ensayo) await alertar(client, `Urgente: ${c.nombre}`, `${x.resumen}\n\n${paso ? `Ya se lo pasé a ${aj.urgencias.nombre}.` : `NO se le pasó a nadie más${porque ? `: ${porque}` : '.'}`}`);
@@ -219,14 +227,14 @@ export function juntar(client, noche) {
   return aj.contactos.map((c) => {
     const ms = pendientes(client, c.telefono, noche); if (!ms.length) return null;
     const f = fila(client, c.telefono, noche);
-    return { ...c, urgente: !!f.urgente, resumen: f.resumen || '', sugerencia: f.sugerencia || '', respuesta: f.respuesta || '', mensajes: ms.map((m) => m.texto) };
+    return { ...c, urgente: !!f.urgente, resumen: f.resumen || '', sugerencia: f.sugerencia || '', respuesta: f.respuesta || '', reenviado: !!d().prepare("SELECT 1 FROM acuses_mensajes WHERE client_id = ? AND noche = ? AND rol IN ('reenvio', 'urgencia') AND instr(texto, ?) > 0").get(client.id, noche, `(+${c.telefono})`), mensajes: ms.map((m) => m.texto) };
   }).filter(Boolean).sort((a, b) => b.urgente - a.urgente);
 }
 export function correoResumen(client, noche, lista) {
-  const ensayo = ajustes(client).modo !== 'encendido';
+  const aj = ajustes(client), ensayo = aj.modo !== 'encendido';
   const uno = (x) => `<div style="margin:0 0 18px;padding:14px;border:1px solid #ddd;border-radius:10px"><b>${x.urgente ? 'URGENTE · ' : ''}${esc(x.nombre)}</b>${x.resumen ? `<br>${esc(x.resumen)}` : ''}
     <p style="color:#555;margin:8px 0">${x.mensajes.map((m) => `"${esc(m)}"`).join('<br>')}</p>${x.respuesta ? `<p style="margin:8px 0">${ensayo ? 'Le habría contestado' : 'Le contesté'}: ${esc(x.respuesta).replace(/\n/g, ' / ')}</p>` : ''}
-    ${x.sugerencia ? `<p style="margin:8px 0">Podrías contestar: <i>${esc(x.sugerencia)}</i></p>` : ''}<a href="https://wa.me/${x.telefono}${x.sugerencia ? `?text=${encodeURIComponent(x.sugerencia)}` : ''}">Abrir su chat</a></div>`;
+    ${x.reenviado ? `<p style="margin:8px 0">También se lo pasé a ${esc(aj.urgencias.nombre)}.</p>` : ''}${x.sugerencia ? `<p style="margin:8px 0">Podrías contestar: <i>${esc(x.sugerencia)}</i></p>` : ''}<a href="https://wa.me/${x.telefono}${x.sugerencia ? `?text=${encodeURIComponent(x.sugerencia)}` : ''}">Abrir su chat</a></div>`;
   return { subject: `${ensayo ? '[Ensayo] ' : ''}Anoche te escribieron ${lista.length} ${lista.length === 1 ? 'persona' : 'personas'}`, html: `<div style="font-family:Arial,sans-serif;max-width:600px">${lista.map(uno).join('')}</div>` };
 }
 async function resumenManana(client, aj, ahora) {

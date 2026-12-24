@@ -2185,6 +2185,7 @@ export function acusesPage(client, { aj, wa, NOMBRES, ok = '', error = '', borra
       <div><label>Tu correo (resumen y urgencias)</label><input type="email" name="email" value="${v('email', aj.email)}"></div>
       <div><label>A quién sí le contesta. Uno por línea: Nombre | teléfono | cliente o socio</label><textarea name="contactos" rows="7" placeholder="Ana | 55 1234 5678 | cliente">${contactos}</textarea></div>
       <div class="row" style="flex-wrap:wrap"><div><label>Urgencias: nombre</label><input name="urg_nombre" value="${v('urg_nombre', aj.urgencias.nombre)}"></div><div><label>Urgencias: teléfono</label><input name="urg_telefono" value="${v('urg_telefono', aj.urgencias.telefono)}"></div></div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reenviar" value="1" style="width:auto" ${(borrador ? b.reenviar === '1' : aj.reenviar) ? 'checked' : ''}> Pasarle también lo que escriban los clientes aunque no sea urgente</label>
       <p class="muted small" style="margin:0">Tus frases: una por línea, se van turnando cada noche. {nombre} es la persona y {urgencias} es quien recibe las urgencias.</p>
       ${Object.entries(NOMBRES).map(([k, t]) => html`<div><label>${t}</label><textarea name="f_${k}" rows="2">${v(`f_${k}`, aj.frases[k].join('\n'))}</textarea></div>`)}
       <button class="btn-accent" style="justify-self:start">Guardar</button>
