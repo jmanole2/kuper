@@ -996,7 +996,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   admin.post('/clientes/:cid/acuses/probar', async (req, res) => {
     const texto = String(req.body.texto || '').trim().slice(0, 1000), c = { nombre: 'Ana', telefono: '525500000000', tipo: req.body.tipo === 'socio' ? 'socio' : 'cliente' };
     if (!texto) return verAcuses(req, res, { error: 'Escribe un mensaje para probar.' });
-    try { const r = await acuses.clasificar(c, [texto]); verAcuses(req, res, { prueba: { texto, tipo: c.tipo, ...r, respuesta: r.categoria === 'nada' ? '' : acuses.frase(acuses.ajustes(req.client), c, r.categoria) } }); }
+    try { const r = await acuses.clasificar(c, [texto]); verAcuses(req, res, { prueba: { texto, tipo: c.tipo, ...r, respuesta: r.categoria === 'nada' ? '' : acuses.frase(acuses.ajustes(req.client), c, r.categoria, '', r.tema) } }); }
     catch (e) { verAcuses(req, res, { error: `No pude probarlo: ${e.message}` }); }
   });
   admin.get('/clientes/:cid', async (req, res, next) => {

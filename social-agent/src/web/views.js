@@ -2186,8 +2186,8 @@ export function acusesPage(client, { aj, wa, NOMBRES, ok = '', error = '', borra
       <div><label>A quién sí le contesta. Uno por línea: Nombre | teléfono | cliente, socio o amigo (cliente con quien hablas como amigo)</label><textarea name="contactos" rows="7" placeholder="Ana | 55 1234 5678 | cliente">${contactos}</textarea></div>
       <div class="row" style="flex-wrap:wrap"><div><label>Urgencias: nombre</label><input name="urg_nombre" value="${v('urg_nombre', aj.urgencias.nombre)}"></div><div><label>Urgencias: teléfono</label><input name="urg_telefono" value="${v('urg_telefono', aj.urgencias.telefono)}"></div></div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reenviar" value="1" style="width:auto" ${(borrador ? b.reenviar === '1' : aj.reenviar) ? 'checked' : ''}> Pasarle también lo que escriban los clientes aunque no sea urgente</label>
-      <p class="muted small" style="margin:0">Tus frases: una por línea, se van turnando cada noche. {nombre} es la persona y {urgencias} es quien recibe las urgencias.</p>
-      ${Object.entries(NOMBRES).map(([k, t]) => html`<div><label>${t}</label><textarea name="f_${k}" rows="2">${v(`f_${k}`, aj.frases[k].join('\n'))}</textarea></div>`)}
+      <p class="muted small" style="margin:0">Tus frases: una por línea, se van turnando cada noche. {nombre} es la persona y {urgencias} es quien recibe las urgencias. {tema} es de qué se trata ("lo del logo"): si no queda claro, usa una frase sin {tema}.</p>
+      ${Object.entries(NOMBRES).map(([k, t]) => html`<div><label>${t}</label><textarea name="f_${k}" rows="${Math.min(8, aj.frases[k].length + 1)}">${v(`f_${k}`, aj.frases[k].join('\n'))}</textarea></div>`)}
       <button class="btn-accent" style="justify-self:start">Guardar</button>
     </form>
     <form method="post" action="${base}/acuses/probar" class="card" style="display:grid;gap:10px"><b>Probar</b><span class="muted small">No le manda nada a nadie. Usa las frases guardadas.</span>

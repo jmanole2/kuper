@@ -38,7 +38,7 @@ if (op.has('--probar')) {
   const casos = [['cliente', 'Hola! me ayudas a cambiar el logo de la página porfa?'], ['cliente', 'Oye se cayó la página y ahorita está corriendo la campaña'], ['cliente', 'Hola cómo vas con el demo?'], ['cliente', 'Mil gracias!! 🙏'],
     ['cliente', 'Te paso los accesos del wordpress'], ['cliente', 'oye estoy hablando contigo o con un bot?'], ['socio', 'amigo cuánto les cobramos por lo de las llamadas?']];
   console.log('\nPruebas con la IA real (no se manda nada):');
-  const rs = await Promise.all(casos.map(async ([tipo, t]) => { const p = { nombre: 'Ana', telefono: '525500000000', tipo }; try { const r = await acuses.clasificar(p, [t]); return `${r.categoria.toUpperCase()} → ${r.categoria === 'nada' ? '(no contesta)' : acuses.frase(aj, p, r.categoria)}`; } catch (e) { return `ERROR: ${e.message}`; } }));
+  const rs = await Promise.all(casos.map(async ([tipo, t]) => { const p = { nombre: 'Ana', telefono: '525500000000', tipo }; try { const r = await acuses.clasificar(p, [t]); return `${r.categoria.toUpperCase()} → ${r.categoria === 'nada' ? '(no contesta)' : acuses.frase(aj, p, r.categoria, '', r.tema)}`; } catch (e) { return `ERROR: ${e.message}`; } }));
   casos.forEach(([tipo, t], i) => console.log(`  [${tipo}] ${t}\n      ${rs[i]}`));
 }
 console.log(`\nPágina: ${config.publicBaseUrl}/admin/clientes/${c.id}/acuses\nConectar WhatsApp (todavía no): ${config.publicBaseUrl}/admin/clientes/${c.id}/agente`);

@@ -94,3 +94,15 @@ test('amigo: frases de socio, pero lo que escribe sí se le pasa a Jon como lo d
   llega(id, JON, 'x', T('10:00')); llega(id, ANA, 'me ayudas con algo', T('21:00')); await rev(id, T('21:11'));
   assert.deepEqual(wa.map((x) => x[0]), [JON, '525511110001']); assert.ok(A.FRASES.socio_pide.includes(wa[1][1]));
 });
+test('el tema entra en la frase; si es raro o no hay, va una frase sin tema', async () => {
+  const aj = A.ajustes(db.getClient(nuevo())), c = aj.contactos[0], ia = A.hooks.ia;
+  for (let i = 1; i < 9; i++) { const nn = `2026-12-0${i}`; assert.match(A.frase(aj, c, 'pide', nn, 'lo del logo'), /Ana.* lo del logo /); assert.doesNotMatch(A.frase(aj, c, 'pide', nn), /[{}]|undefined/); }
+  assert.equal(A.frase(aj, c, 'archivo', '', 'lo del logo'), 'De lujo Ana, ya lo recibí, lo reviso y te aviso');
+  assert.equal(A.limpiarTema('Lo de la cotización de Tressor.'), 'lo de la cotización de Tressor');
+  for (const t of ['', null, 'el logo', 'lo de https://x.mx', 'lo de $500', 'lo del logo, ya quedó', 'lo de uno dos tres cuatro cinco seis siete ocho']) assert.equal(A.limpiarTema(t), '');
+  const id = nuevo(); A.hooks.ia = async () => ({ data: { categoria: 'pide', tema: 'lo del logo', resumen: 'r', sugerencia: 's' } });
+  llega(id, ANA, 'me cambias el logo?', T('21:00')); await rev(id, T('21:11')); A.hooks.ia = ia; assert.match(wa[0][1], /lo del logo/);
+  assert.throws(() => A.guardar(db.getClient(id), { ...FORM, f_cliente_pide: 'va {tema}' }), /sin \{tema\}/);
+  A.guardar(db.getClient(id), { ...FORM, f_socio_pide: 'va va amigo, lo checo\nok ok lo reviso', f_cliente_pide: 'mía' });
+  const n2 = A.ajustes(db.getClient(id)).frases; assert.deepEqual(n2.socio_pide, A.FRASES.socio_pide); assert.deepEqual(n2.cliente_pide, ['mía']);
+});
