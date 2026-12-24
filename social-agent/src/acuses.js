@@ -27,7 +27,7 @@ export const FRASES = {
   socio_urgente: ['va va, ahorita se lo paso a {urgencias}'],
   bot: ['Hola {nombre}, esta es mi respuesta automática de la noche, yo leo tu mensaje en la mañana'],
 };
-export const NOMBRES = { cliente_pide: 'Cliente: pide algo', cliente_archivo: 'Cliente: manda archivo o accesos', cliente_urgente: 'Cliente: urgente', socio_pide: 'Socio: pide algo', socio_archivo: 'Socio: manda archivo', socio_urgente: 'Socio: urgente', bot: 'Si preguntan si es un bot (tiene que decir que es automática)' };
+export const NOMBRES = { cliente_pide: 'Cliente: pide algo', cliente_archivo: 'Cliente: manda archivo o accesos', cliente_urgente: 'Cliente: urgente', socio_pide: 'Socio o amigo: pide algo', socio_archivo: 'Socio o amigo: manda archivo', socio_urgente: 'Socio o amigo: urgente', bot: 'Si preguntan si es un bot (tiene que decir que es automática)' };
 const MIN = 60000, HORA = 60 * MIN, GUARDAR_DIAS = 14;
 const iso = (t) => new Date(t).toISOString();
 const digitos = (s) => String(s || '').replace(/\D/g, '');
@@ -52,14 +52,14 @@ export function ajustes(client) {
 }
 export const activo = (client) => ajustes(client).modo !== 'apagado';
 
-/** "Nombre | 55 1234 5678 | cliente" por línea. */
+/** "Nombre | 55 1234 5678 | cliente" por línea. "amigo" es un cliente al que se le habla con las frases de socio. */
 export function leerContactos(txt) {
   const vistos = new Set();
   return String(txt || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
     const [nombre, telefono, tipo = 'cliente'] = l.split('|').map((x) => x.trim());
     let t = digitos(telefono); if (t.length === 10) t = `52${t}`;
     if (!nombre || t.length < 11 || t.length > 15) throw new Error(`Revisa esta línea de contactos: "${l.slice(0, 80)}". Va así: Nombre | 55 1234 5678 | cliente`);
-    if (!/^(cliente|socio)$/i.test(tipo)) throw new Error(`"${nombre}": al final pon cliente o socio.`);
+    if (!/^(cliente|socio|amigo)$/i.test(tipo)) throw new Error(`"${nombre}": al final pon cliente, socio o amigo.`);
     if (vistos.has(cola(t))) throw new Error(`El número de "${nombre}" está repetido.`);
     vistos.add(cola(t));
     return { nombre: nombre.slice(0, 40), telefono: t, tipo: tipo.toLowerCase() };
@@ -145,7 +145,7 @@ export async function clasificar(contacto, textos) {
   return { categoria: x.categoria, resumen: String(x.resumen || '').replace(/\s+/g, ' ').trim().slice(0, 200), sugerencia: String(x.sugerencia || '').trim().slice(0, 500) };
 }
 export function frase(aj, contacto, categoria, noche = '') {
-  const op = aj.frases[categoria === 'bot' ? 'bot' : `${contacto.tipo}_${categoria}`] || [];
+  const op = aj.frases[categoria === 'bot' ? 'bot' : `${contacto.tipo === 'cliente' ? 'cliente' : 'socio'}_${categoria}`] || [];
   if (!op.length) return '';
   const i = (Math.floor(Date.parse(`${noche || '2026-01-01'}T00:00:00Z`) / (24 * HORA)) + Number(contacto.telefono.slice(-1))) % op.length; // cambia cada noche
   return op[i].replaceAll('{nombre}', contacto.nombre.split(/\s+/)[0]).replaceAll('{urgencias}', aj.urgencias.nombre);
@@ -198,7 +198,7 @@ async function atender(client, aj, c, noche, ahora) {
     .run(nuevos.at(-1).id, x.resumen, x.sugerencia, que ? 1 : 0, x.categoria === 'urgente' ? 1 : 0, que === 'bot' ? 1 : 0, client.id, c.telefono, noche);
   const ensayo = aj.modo !== 'encendido';
   // Lo que escriben los clientes también le llega a esa persona (lo urgente va aparte, abajo).
-  if (aj.reenviar && !ensayo && c.tipo === 'cliente' && x.categoria !== 'nada' && que !== 'urgente' && !esElDeUrgencias && ventanaAbierta(client, aj, t)) {
+  if (aj.reenviar && !ensayo && c.tipo !== 'socio' && x.categoria !== 'nada' && que !== 'urgente' && !esElDeUrgencias && ventanaAbierta(client, aj, t)) {
     try { await mandar(client, aj.urgencias.telefono, `Aviso automático: escribió ${c.nombre} (+${c.telefono})\n${x.resumen}\n\n"${nuevos.map((m) => m.texto).join(' / ').slice(0, 900)}"`, 'reenvio', noche, ahora); }
     catch (e) { db.logEvent({ clientId: client.id, tipo: 'acuses_error', detalle: `No se le reenvió a ${aj.urgencias.nombre} lo de ${c.nombre}: ${e.message}` }); }
   }

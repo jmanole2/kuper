@@ -89,3 +89,8 @@ test('reenvío: a Jon le llega lo de los clientes, no lo de socios ni lo de quie
   assert.equal(A.juntar(db.getClient(id), '2026-12-22').filter((x) => x.reenviado).length, 2);
   const sin = nuevo({ reenviar: '1' }); llega(sin, ANA, 'hola', T('21:00')); await rev(sin, T('21:11')); assert.deepEqual(wa.map((x) => x[0]), ['525511110001']); // sin ventana solo el acuse
 });
+test('amigo: frases de socio, pero lo que escribe sí se le pasa a Jon como lo de un cliente', async () => {
+  const id = nuevo({ reenviar: '1', contactos: 'Ana Ruiz | 5511110001 | amigo\nJon | 5511110003 | socio' });
+  llega(id, JON, 'x', T('10:00')); llega(id, ANA, 'me ayudas con algo', T('21:00')); await rev(id, T('21:11'));
+  assert.deepEqual(wa.map((x) => x[0]), [JON, '525511110001']); assert.ok(A.FRASES.socio_pide.includes(wa[1][1]));
+});
