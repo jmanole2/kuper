@@ -2170,6 +2170,32 @@ export function resumenDiarioPage(client, { r = null, aj = {}, base, app = false
   return page({ title: `Resumen · ${client.nombre}`, side: app ? sideApp('equipo', client) : side('clientes'), body });
 }
 
+// ------------------------------------------------------------ acuses de noche (solo admin)
+export function acusesPage(client, { aj, wa, NOMBRES, ok = '', error = '', borrador = null, prueba = null }) {
+  const base = `/admin/clientes/${client.id}`, b = borrador || {};
+  const v = (k, x) => b[k] ?? x;
+  const contactos = v('contactos', aj.contactos.map((c) => `${c.nombre} | ${c.telefono} | ${c.tipo}`).join('\n'));
+  const modo = v('modo', aj.modo), num = (k, x, min, max) => html`<input type="number" name="${k}" value="${v(k, x)}" min="${min}" max="${max}" style="max-width:110px">`;
+  const body = html`${hero({ kicker: 'Acuses de noche', title: 'Mientras descansas', letra: client.nombre, sub: 'Manda un acuse corto con tus frases, pasa lo urgente y te deja la lista en la mañana. No platica ni promete nada.' })}
+    ${ok ? html`<div class="okmsg">${ok}</div>` : ''}${error ? html`<div class="err">${error}</div>` : ''}
+    <div class="card" style="margin-bottom:16px"><b>Tu WhatsApp:</b> ${wa.conectado ? `conectado (${wa.numero})` : html`sin conectar. <a href="${base}/agente">Conectarlo →</a>`}</div>
+    <form method="post" action="${base}/acuses" class="card" style="margin-bottom:16px;display:grid;gap:12px">
+      <div><label>Estado</label><select name="modo">${[['apagado', 'Apagado'], ['ensayo', 'Ensayo: no manda nada, te dice en la mañana qué habría contestado'], ['encendido', 'Encendido']].map(([k, t]) => html`<option value="${k}" ${modo === k ? 'selected' : ''}>${t}</option>`)}</select></div>
+      <div class="row" style="flex-wrap:wrap"><div><label>Desde (hora)</label>${num('de', aj.de, 12, 23)}</div><div><label>Hasta (hora)</label>${num('a', aj.a, 1, 11)}</div><div><label>Espera (minutos)</label>${num('espera', aj.espera, 1, 60)}</div><div><label>Resumen</label><input type="time" name="resumen" value="${v('resumen', aj.resumen)}"></div></div>
+      <div><label>Tu correo (resumen y urgencias)</label><input type="email" name="email" value="${v('email', aj.email)}"></div>
+      <div><label>A quién sí le contesta. Uno por línea: Nombre | teléfono | cliente o socio</label><textarea name="contactos" rows="7" placeholder="Ana | 55 1234 5678 | cliente">${contactos}</textarea></div>
+      <div class="row" style="flex-wrap:wrap"><div><label>Urgencias: nombre</label><input name="urg_nombre" value="${v('urg_nombre', aj.urgencias.nombre)}"></div><div><label>Urgencias: teléfono</label><input name="urg_telefono" value="${v('urg_telefono', aj.urgencias.telefono)}"></div></div>
+      <p class="muted small" style="margin:0">Tus frases: una por línea, se van turnando cada noche. {nombre} es la persona y {urgencias} es quien recibe las urgencias.</p>
+      ${Object.entries(NOMBRES).map(([k, t]) => html`<div><label>${t}</label><textarea name="f_${k}" rows="2">${v(`f_${k}`, aj.frases[k].join('\n'))}</textarea></div>`)}
+      <button class="btn-accent" style="justify-self:start">Guardar</button>
+    </form>
+    <form method="post" action="${base}/acuses/probar" class="card" style="display:grid;gap:10px"><b>Probar</b><span class="muted small">No le manda nada a nadie. Usa las frases guardadas.</span>
+      <textarea name="texto" rows="3" placeholder="Oye, se cayó la página y hoy sale la campaña">${prueba?.texto || ''}</textarea>
+      <select name="tipo"><option value="cliente">Lo escribe un cliente</option><option value="socio" ${prueba?.tipo === 'socio' ? 'selected' : ''}>Lo escribe un socio</option></select><button class="btn-warn" style="justify-self:start">Probar</button>
+      ${prueba ? html`<div><b>Lo tomó como:</b> ${prueba.categoria}<br><b>Contestaría:</b> ${prueba.respuesta || 'nada'}<br><b>En tu resumen:</b> ${prueba.resumen}<br><b>Te sugeriría:</b> ${prueba.sugerencia || 'nada'}</div>` : ''}</form>`;
+  return page({ title: `Acuses · ${client.nombre}`, side: side('clientes'), body });
+}
+
 // ------------------------------------------------------------ asistente del panel
 export function asistentePage(client, { base, app = false }) {
   const ejemplos = ['¿Cuántos leads llegaron esta semana y de qué país?', '¿Quién está esperando respuesta ahorita?', '¿Cuáles son los 5 leads más cerca de comprar?', 'Asigna a Ana los leads nuevos sin asesor', 'Marca como urgentes los que llevan más de 2 días esperando'];

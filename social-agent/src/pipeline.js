@@ -25,6 +25,7 @@ import * as equipo from './equipo.js';
 import * as traspasos from './traspasos.js';
 import * as resumenDiario from './resumen-diario.js';
 import * as avisosReserva from './avisos-reserva.js';
+import * as acuses from './acuses.js';
 import { tiene } from './plan.js';
 import { recolectarSiToca, enviarReporteSiToca } from './metricas.js';
 import { reporteCorreo } from './web/reporte.js';
@@ -493,7 +494,7 @@ const cobrosPausa = new Map();
 const correoPausa = new Map();
 const carritoPausa = new Map(); const fuentePausa = new Map();
 const slaPausa = new Map();
-const traspasoPausa = new Map(), resumenPausa = new Map(), reservaPausa = new Map();
+const acusesPausa = new Map(), traspasoPausa = new Map(), resumenPausa = new Map(), reservaPausa = new Map();
 /** Al guardar los ajustes de comentarios, revisa de inmediato. */
 export const resetComentariosPausa = (clientId) => comPausa.delete(clientId);
 /** Al guardar credenciales nuevas, la palabra clave vuelve a intentar de inmediato. */
@@ -527,6 +528,10 @@ export async function tick(now = new Date()) {
     if (tiene(client, 'chat') && traspasos.ajustes(client).activo && !(traspasoPausa.get(client.id) > now.getTime())) {
       traspasoPausa.set(client.id, now.getTime() + 5 * 60_000);
       enqueue(`tras-${client.id}`, () => traspasos.revisar(client, { ahora: now }).catch((e) => db.logEvent({ clientId: client.id, tipo: 'traspaso_error', detalle: e.message })));
+    }
+    // Acuses de noche (respuestas automáticas cortas desde el WhatsApp de una persona).
+    if (acuses.activo(client) && !(acusesPausa.get(client.id) > now.getTime())) {
+      enqueue(`acu-${client.id}`, () => acuses.revisar(client, { ahora: now }).catch((e) => { acusesPausa.set(client.id, Date.now() + 5 * 60_000); db.logEvent({ clientId: client.id, tipo: 'acuses_error', detalle: e.message }); }));
     }
     // Aviso del día de la reserva (Wi-Fi, manager, cómo llegar) a quien tiene reserva pagada hoy.
     if (avisosReserva.ajustes(client).activo && !(reservaPausa.get(client.id) > now.getTime())) {

@@ -61,6 +61,7 @@ import * as atribucion from './atribucion.js';
 import * as equipo from './equipo.js';
 import * as traspasos from './traspasos.js';
 import * as resumenDiario from './resumen-diario.js';
+import * as acuses from './acuses.js';
 import * as avisosReserva from './avisos-reserva.js';
 import * as push from './push.js';
 import * as asistente from './asistente.js';
@@ -165,6 +166,25 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     // Los agentes conocen la clave principal: si lo firmó otra app de Kuper, se vuelve a firmar con la principal.
     const firma = firmo === principal ? req.get('x-hub-signature-256') : metaRouter.firmar(raw, principal);
     metaRouter.reenviar(metaRouter.repartir(raw, firma, { secreto: principal, porDefecto: config.metaWebhook.porDefecto })).catch(() => {});
+  });
+
+  // ------------------------------------------------------------ acuses de noche: el panel es el "agente" de ese número
+  const conAcuses = (req) => db.listClients().find((x) => x.slug === req.params.slug && x.activo && x.config?.acuses);
+  app.get('/acuses/:slug/webhook', (req, res) => {
+    const c = conAcuses(req);
+    if (c && req.query['hub.mode'] === 'subscribe' && acuses.verifyValido(c, req.query['hub.verify_token'])) return res.type('text/plain').send(String(req.query['hub.challenge'] || ''));
+    res.sendStatus(403);
+  });
+  app.post('/acuses/:slug/webhook', express.raw({ type: '*/*', limit: '2mb' }), (req, res) => {
+    const c = conAcuses(req), raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+    if (!c || !metaRouter.firmaValida(raw, req.get('x-hub-signature-256'), config.whatsappApp.secret)) return res.sendStatus(401);
+    try { acuses.recibir(c, JSON.parse(raw.toString('utf8'))); res.sendStatus(200); } catch (e) { console.error('[acuses]', e.message); res.sendStatus(500); }
+  });
+  app.post('/acuses/:slug/panel/whatsapp', express.json({ limit: '20kb' }), (req, res) => { // lo llama "Conectar WhatsApp" (src/whatsappSignup.js)
+    const c = conAcuses(req), key = (req.headers.authorization || '').replace(/^Bearer\s+/i, ''), want = c && db.clientCredentials(c).api_key;
+    if (!want || !key || !safeEqual(key, want)) return res.status(401).json({ error: 'No autorizado' });
+    if (!req.body?.verify_token) return res.status(400).json({ error: 'Falta verify_token' });
+    acuses.guardarVerify(c, req.body.verify_token); res.json({ ok: true });
   });
 
   // ------------------------------------------------------------ carritos abandonados de Shopify (firma HMAC de su tienda)
@@ -966,6 +986,18 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   admin.param('cid', (req, res, next, id) => {
     req.client = db.getClient(Number(id));
     return req.client ? next() : res.status(404).send('Cliente no encontrado');
+  });
+  const verAcuses = (req, res, extra = {}) => res.status(extra.error ? 400 : 200).send(V.acusesPage(req.client, { aj: acuses.ajustes(req.client), wa: waSignup.estado(req.client), NOMBRES: acuses.NOMBRES, ok: req.query.ok ? 'Guardado.' : '', ...extra }));
+  admin.get('/clientes/:cid/acuses', (req, res) => verAcuses(req, res));
+  admin.post('/clientes/:cid/acuses', (req, res) => {
+    try { acuses.guardar(req.client, req.body || {}); seg.auditar(req, 'acuses_ajustes', `${req.client.nombre}: ${req.body.modo}`); res.redirect(`/admin/clientes/${req.client.id}/acuses?ok=1`); }
+    catch (e) { verAcuses(req, res, { error: e.message, borrador: req.body }); }
+  });
+  admin.post('/clientes/:cid/acuses/probar', async (req, res) => {
+    const texto = String(req.body.texto || '').trim().slice(0, 1000), c = { nombre: 'Ana', telefono: '525500000000', tipo: req.body.tipo === 'socio' ? 'socio' : 'cliente' };
+    if (!texto) return verAcuses(req, res, { error: 'Escribe un mensaje para probar.' });
+    try { const r = await acuses.clasificar(c, [texto]); verAcuses(req, res, { prueba: { texto, tipo: c.tipo, ...r, respuesta: r.categoria === 'nada' ? '' : acuses.frase(acuses.ajustes(req.client), c, r.categoria) } }); }
+    catch (e) { verAcuses(req, res, { error: `No pude probarlo: ${e.message}` }); }
   });
   admin.get('/clientes/:cid', async (req, res, next) => {
     if (req.query.tab === 'reporte') {

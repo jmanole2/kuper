@@ -128,7 +128,9 @@ export async function conectar(client, { code, waba_id, phone_number_id, evento 
   await graph('POST', `${waba}/subscribed_apps`, { token, body: { override_callback_uri: `${creds.agente_url.replace(/\/+$/, '')}/webhook`, verify_token: verify } });
 
   // 4. Número nuevo: registrarlo. Coexistencia: ya está registrado en la app; se sincronizan sus contactos.
-  if (coexistencia) {
+  if (coexistencia && client.config?.acuses) { // número personal: no se piden sus contactos ni sus chats
+    pin = creds.whatsapp?.pin || null;
+  } else if (coexistencia) {
     // Contactos y luego el historial de chats (Meta solo deja pedirlos en las primeras 24 horas, una vez cada uno).
     for (const [tipo, que] of [['smb_app_state_sync', 'los contactos'], ['history', 'el historial de chats']]) {
       try { await graph('POST', `${phone}/smb_app_data`, { token, body: { messaging_product: 'whatsapp', sync_type: tipo } }); }
