@@ -40,10 +40,15 @@ if (process.argv.includes('--ajustes')) {
   const base = de('conocimiento.md'), seccion = (t) => { const i = base.indexOf(`## ${t}`), f = base.indexOf('\n## ', i + 3); return base.slice(i, f < 0 ? undefined : f).trim(); };
   let nuevo = k.texto.replace(/\$ ?940(?!\d)/g, '$$945').replace(' En el sistema de reservas puede salir en $945.', '').replace('- Cancelaciones, cambios y reembolsos.', '- Reembolsos y casos especiales de una reserva ya hecha.')
     .replace('- Edad mínima: no la digas, la confirma el equipo.', '- Desde 6 años. Menores de 6 años: con amabilidad di que todavía no pueden jugar.').replace('facturas, edad mínima de Hero Zone y promociones', 'facturas y promociones');
-  for (const t of ['Cambios y cancelaciones', 'Promoción de cumpleaños: el cumpleañero no paga']) if (!nuevo.includes(`## ${t}`)) nuevo += `\n\n${seccion(t)}`;
+  const cambiadas = [];
+  for (const t of ['Reservar y pagar', 'Grupos de más de 8 personas', 'Cambios y cancelaciones', 'Promoción de cumpleaños: el cumpleañero no paga', 'Lo confirma el equipo (no lo contestes tú)']) {
+    const i = nuevo.indexOf(`## ${t}`), f = i < 0 ? -1 : nuevo.indexOf('\n## ', i + 3), va = seccion(t);
+    if (i >= 0 && nuevo.slice(i, f < 0 ? undefined : f).trim() === va) continue;
+    nuevo = (i < 0 ? `${nuevo.trim()}\n\n${va}` : `${nuevo.slice(0, i)}${va}\n${f < 0 ? '' : nuevo.slice(f)}`).trim(); cambiadas.push(t);
+  }
   if (!/desde 6 años/i.test(nuevo)) nuevo += '\n\n## Edad en Hero Zone\n- Desde 6 años.';
   if (nuevo === k.texto) console.log('· La información ya estaba al día.');
-  else { conoc.guardar(m.id, { texto: nuevo, datos: k.datos }, 'Kuper'); console.log('✔ Información: Jumanji $945, sin cambios ni cancelaciones, Hero Zone desde 6 años y promoción de cumpleaños.'); }
+  else { conoc.guardar(m.id, { texto: nuevo, datos: k.datos }, 'Kuper'); console.log(`✔ Información al día${cambiadas.length ? `. Secciones puestas: ${cambiadas.join(' · ')}` : ''}`); }
   const eq = m.config.equipo || {}, nuevas = JSON.parse(de('pruebas.json'));
   // Imagen que el agente manda cuando preguntan por cumpleaños (se puede quitar o cambiar en el panel, Lo que sabe tu agente).
   const archivos = Array.isArray(m.config.archivos_agente) ? m.config.archivos_agente : [], imagen = path.join(mediaDir(), 'zl-cumpleanero.jpg');

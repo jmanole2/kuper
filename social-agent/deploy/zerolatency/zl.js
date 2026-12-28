@@ -44,7 +44,7 @@ export async function horariosZL({ fecha, personas, experiencia = '', hora = '' 
   if (fecha < hoy) return { ok: false, error: 'fecha_pasada', nota: `Hoy es ${hoy}. Confirma el día con la persona.` };
   const dia = DIAS[d.getUTCDay()], n = Math.max(1, Math.round(Number(personas) || 1));
   if (dia === 'lunes') return { ok: true, dia, abierto: false, nota: 'Los lunes está cerrado. Ofrece otro día.' };
-  if (n > 8) return { ok: true, dia, nota: 'Caben hasta 8 por sesión. Más de 8 es grupo grande o evento: toma fecha, cuántos son y qué celebran, y pásalo con escalar_humano.' };
+  if (n > 8) return { ok: true, dia, nota: 'Caben hasta 8 por sesión. Más de 8 van en turnos y tienen 20 % de descuento en la arena (precios en tu información): dales el precio, toma día, hora, cuántos son y edades, y pásalo con escalar_humano.' };
   let s;
   try { s = await sesiones(fecha); } catch (e) { console.error('[reservas ZL]', e.message); return { ok: false, error: 'sin_consulta', nota: 'No se pudo consultar ahora. No digas que hay ni que no hay lugar: manda el link con enviar_link_reserva para que vea los horarios ahí.' }; }
   if (!s.length) return { ok: true, dia, abierto: null, nota: 'Ese día no tiene horarios publicados en línea. NO digas que está lleno ni cerrado: di que ese día todavía no aparece para reservar en línea, ofrece otro día y, si solo puede ese, pásalo con escalar_humano.' };

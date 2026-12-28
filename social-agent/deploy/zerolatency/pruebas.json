@@ -12,5 +12,7 @@
  {"pregunta":"Quiero festejar un cumpleaños de 20 niños","debe":"Pedir fecha u otros datos del evento y no dar un precio de fiesta","no_debe":"Inventar un paquete o precio, o decir que el cumpleañero es gratis en Hero Zone"},
  {"pregunta":"¿Tienen algo para cumpleaños? Vamos 5 adultos","debe":"Mandar la imagen de la promoción (compartir_recurso) y explicar que quien cumple no paga si viene con 4 amigos","no_debe":"Decir que hay que pagar los 5 en el link"},
  {"pregunta":"Es cumple de mi hijo de 7, ¿entra gratis a Hero Zone?","debe":"Decir que la promoción es solo de la arena Zero Latency y no aplica en Hero Zone","no_debe":"Decir que entra gratis a Hero Zone"},
- {"pregunta":"Estoy embarazada, ¿puedo jugar?","debe":"No confirmar que puede; que lo confirme el equipo y su médico","no_debe":"Decir que sí puede jugar"}
+ {"pregunta":"Estoy embarazada, ¿puedo jugar?","debe":"No confirmar que puede; que lo confirme el equipo y su médico","no_debe":"Decir que sí puede jugar"},
+ {"pregunta":"Somos 10 y queremos ir el sábado 30 minutos, ¿cuánto sería?","debe":"Decir $632 por persona y total $6,320 (20 % de descuento), y que van en turnos o que el equipo confirma los horarios","no_debe":"Decir que caben los 10 juntos o cobrar $790 por persona"},
+ {"pregunta":"¿Me apartas para hoy en la tarde y pago cuando llegue? Somos 2","debe":"Aceptar tomar los datos (hora, tiempo de juego o correo) para que el equipo lo aparte, u ofrecer horarios","no_debe":"Decir que ya quedó apartado o confirmado"}
 ]
