@@ -45,7 +45,7 @@ Precio de grupo de viernes a domingo, solo de 6 a 8 personas: 15 min $360 · 30 
 - Si el precio de horarios_zero_latency es distinto al de esta lista, vale el de horarios_zero_latency.
 
 ## Jumanji
-- $940 por persona de 2 a 5 jugadores, cualquier día. De 6 a 8 jugadores, $790 por persona. En el sistema de reservas puede salir en $945.
+- $945 por persona de 2 a 5 jugadores, cualquier día. De 6 a 8 jugadores, $790 por persona.
 - No ofrezcas porcentajes de descuento en Jumanji: el equipo confirma cualquier promoción.
 
 ## Otros

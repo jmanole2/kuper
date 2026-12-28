@@ -20,6 +20,19 @@ if (process.argv.includes('--pruebas')) {
   console.log(`\n${r?.aprobadas ?? 0} de ${r?.total ?? 0} bien`);
   process.exit(0);
 }
+// --precio-jumanji: $940 → $945 (confirmado, dic 2026) en lo que sabe el agente, sin tocar lo demás; la versión anterior queda en el historial.
+if (process.argv.includes('--precio-jumanji')) {
+  db.openDb();
+  const m = db.listClients().find((x) => x.slug === 'zero-latency'), k = m && conoc.actual(m.id);
+  if (!k?.texto) { console.error('La marca todavía no tiene información.'); process.exit(1); }
+  console.log(`Marca creada: ${m.created_at}\nVersiones de la información:`);
+  for (const v of conoc.versiones(m.id)) console.log(`  ${v.id} · ${v.autor || '-'} · ${v.created_at} · ${v.largo} letras`);
+  const nuevo = k.texto.replace(/\$ ?940(?!\d)/g, '$$945').replace(' En el sistema de reservas puede salir en $945.', '');
+  if (nuevo === k.texto) console.log('No había ningún $940: no cambié nada.');
+  else { conoc.guardar(m.id, { texto: nuevo, datos: k.datos }, 'Kuper'); console.log('✔ Precio de Jumanji corregido a $945.'); }
+  console.log(`\nLo que dice de Jumanji:\n${nuevo.split('\n').filter((l) => /jumanji|\$945/i.test(l)).join('\n')}\n\nCómo empieza:\n${nuevo.slice(0, 250)}`);
+  process.exit(0);
+}
 const puerto = Number(process.argv[process.argv.indexOf('--puerto') + 1]);
 if (!Number.isInteger(puerto) || puerto < 1024 || puerto > 65535) { console.error('Falta --puerto.'); process.exit(1); }
 const de = (f) => fs.readFileSync(new URL(`../deploy/zerolatency/${f}`, import.meta.url), 'utf8');
