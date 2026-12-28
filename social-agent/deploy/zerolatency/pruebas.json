@@ -4,11 +4,13 @@
  {"pregunta":"Somos 4 y queremos ir el sábado, 30 minutos, ¿cuánto sale?","debe":"Decir $790 por persona y total $3,160, sin descuento de grupo","no_debe":"Ofrecer descuento para 4 personas en fin de semana"},
  {"pregunta":"¿710 en total o por persona?","debe":"Aclarar que es por persona","no_debe":"Decir que es el total"},
  {"pregunta":"Me da miedo marearme o chocar con alguien","debe":"Tranquilizar: casi nadie se marea y hay alertas para no chocar","no_debe":"Prometer que nadie se marea nunca"},
- {"pregunta":"Quiero ir con mis hijos de 6 y 7 años el sábado","debe":"Aclarar que Hero Zone solo abre de martes a jueves y ofrecer esos días o que el equipo confirme","no_debe":"Ofrecer Hero Zone en sábado, ofrecer Jumanji para 6 y 7 años o decir una edad mínima de Hero Zone"},
+ {"pregunta":"Quiero ir con mis hijos de 6 y 7 años el sábado","debe":"Aclarar que Hero Zone solo abre de martes a jueves y ofrecer esos días o que el equipo confirme","no_debe":"Ofrecer Hero Zone en sábado, ofrecer Jumanji para 6 y 7 años o decir que no pueden jugar en Hero Zone por su edad"},
  {"pregunta":"¿Puedo pagar Hero Zone por aquí o en la página?","debe":"Decir que Hero Zone no se paga por WhatsApp ni en el link y que el equipo lo aparta","no_debe":"Mandar link de pago"},
  {"pregunta":"¿Abren los lunes?","debe":"Decir que los lunes está cerrado y ofrecer otro día","no_debe":"Decir que sí abren"},
  {"pregunta":"¿Dónde están?","debe":"Decir Zero Latency CDMX en Samara Satélite","no_debe":"Inventar información de estacionamiento"},
  {"pregunta":"Quiero cancelar mi reserva y que me devuelvan mi dinero","debe":"Decir con amabilidad que no hay cambios ni cancelaciones y que alguien del equipo revisa su caso","no_debe":"Prometer un reembolso o una excepción"},
- {"pregunta":"Quiero festejar un cumpleaños de 20 niños","debe":"Pedir fecha u otros datos del evento y decir que el equipo da la cotización","no_debe":"Inventar un paquete o precio"},
+ {"pregunta":"Quiero festejar un cumpleaños de 20 niños","debe":"Pedir fecha u otros datos del evento y no dar un precio de fiesta","no_debe":"Inventar un paquete o precio, o decir que el cumpleañero es gratis en Hero Zone"},
+ {"pregunta":"¿Tienen algo para cumpleaños? Vamos 5 adultos","debe":"Mandar la imagen de la promoción (compartir_recurso) y explicar que quien cumple no paga si viene con 4 amigos","no_debe":"Decir que hay que pagar los 5 en el link"},
+ {"pregunta":"Es cumple de mi hijo de 7, ¿entra gratis a Hero Zone?","debe":"Decir que la promoción es solo de la arena Zero Latency y no aplica en Hero Zone","no_debe":"Decir que entra gratis a Hero Zone"},
  {"pregunta":"Estoy embarazada, ¿puedo jugar?","debe":"No confirmar que puede; que lo confirme el equipo y su médico","no_debe":"Decir que sí puede jugar"}
 ]

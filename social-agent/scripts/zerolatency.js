@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import * as db from '../src/db.js';
 import * as conoc from '../src/conocimiento.js';
-import { config } from '../src/config.js';
+import path from 'node:path';
+import { config, mediaDir } from '../src/config.js';
 import { randomToken } from '../src/crypto.js';
 
 const de = (f) => fs.readFileSync(new URL(`../deploy/zerolatency/${f}`, import.meta.url), 'utf8');
@@ -35,17 +36,26 @@ if (process.argv.includes('--ajustes')) {
   if (dato.celular && !limpiarCel(dato.celular)) { console.error('Ese celular no es válido. No cambié nada.'); process.exit(1); }
   console.log(`Marca creada: ${m.created_at}\nVersiones de la información:`);
   for (const v of conoc.versiones(m.id)) console.log(`  ${v.id} · ${v.autor || '-'} · ${v.created_at} · ${v.largo} letras`);
-  const base = de('conocimiento.md'), politica = base.slice(base.indexOf('## Cambios y cancelaciones'), base.indexOf('## Lo confirma el equipo')).trim();
-  let nuevo = k.texto.replace(/\$ ?940(?!\d)/g, '$$945').replace(' En el sistema de reservas puede salir en $945.', '').replace('- Cancelaciones, cambios y reembolsos.', '- Reembolsos y casos especiales de una reserva ya hecha.');
-  if (!nuevo.includes('## Cambios y cancelaciones')) nuevo += `\n\n${politica}`;
+  // Secciones completas que se agregan si faltan, y líneas sueltas que se corrigen.
+  const base = de('conocimiento.md'), seccion = (t) => { const i = base.indexOf(`## ${t}`), f = base.indexOf('\n## ', i + 3); return base.slice(i, f < 0 ? undefined : f).trim(); };
+  let nuevo = k.texto.replace(/\$ ?940(?!\d)/g, '$$945').replace(' En el sistema de reservas puede salir en $945.', '').replace('- Cancelaciones, cambios y reembolsos.', '- Reembolsos y casos especiales de una reserva ya hecha.')
+    .replace('- Edad mínima: no la digas, la confirma el equipo.', '- Desde 6 años. Menores de 6 años: con amabilidad di que todavía no pueden jugar.').replace('facturas, edad mínima de Hero Zone y promociones', 'facturas y promociones');
+  for (const t of ['Cambios y cancelaciones', 'Promoción de cumpleaños: el cumpleañero no paga']) if (!nuevo.includes(`## ${t}`)) nuevo += `\n\n${seccion(t)}`;
+  if (!/desde 6 años/i.test(nuevo)) nuevo += '\n\n## Edad en Hero Zone\n- Desde 6 años.';
   if (nuevo === k.texto) console.log('· La información ya estaba al día.');
-  else { conoc.guardar(m.id, { texto: nuevo, datos: k.datos }, 'Kuper'); console.log('✔ Información: Jumanji $945 y sin cambios ni cancelaciones.'); }
+  else { conoc.guardar(m.id, { texto: nuevo, datos: k.datos }, 'Kuper'); console.log('✔ Información: Jumanji $945, sin cambios ni cancelaciones, Hero Zone desde 6 años y promoción de cumpleaños.'); }
   const eq = m.config.equipo || {}, nuevas = JSON.parse(de('pruebas.json'));
-  db.updateClient(m.id, { config: { ...m.config,
+  // Imagen que el agente manda cuando preguntan por cumpleaños (se puede quitar o cambiar en el panel, Lo que sabe tu agente).
+  const archivos = Array.isArray(m.config.archivos_agente) ? m.config.archivos_agente : [], imagen = path.join(mediaDir(), 'zl-cumpleanero.jpg');
+  fs.mkdirSync(mediaDir(), { recursive: true }); fs.copyFileSync(new URL('../deploy/zerolatency/cumpleanero.jpg', import.meta.url), imagen);
+  const cumple = { id: 'zlcumple', nombre: 'El cumpleañero no paga', cuando: 'en cuanto pregunten por cumpleaños o festejos (solo arena Zero Latency; no para Hero Zone ni menores de 10 años)', archivo: imagen, tipo: 'image', original: 'cumpleanero.jpg', subido: new Date().toISOString() };
+  db.updateClient(m.id, { config: { ...m.config, archivos_agente: [...archivos.filter((x) => x.id !== 'zlcumple'), cumple],
     ...(dato.correo ? { notificaciones: { ...(m.config.notificaciones || {}), email: dato.correo.toLowerCase() } } : {}),
     ...(dato.celular ? { equipo: { ...eq, traspasos: { ...(eq.traspasos || {}), activo: true, celular: limpiarCel(dato.celular) } } } : {}),
-    pruebas_agente: (m.config.pruebas_agente || []).map((x) => { const n = nuevas.find((y) => y.pregunta === x.pregunta); return n && /^zl\d+$/.test(x.id) ? { ...x, ...n } : x; }) } });
+    pruebas_agente: (m.config.pruebas_agente || []).map((x) => { const n = nuevas.find((y) => y.pregunta === x.pregunta); return n && /^zl\d+n?$/.test(x.id) ? { ...x, ...n } : x; })
+      .concat(nuevas.map((n, i) => ({ id: `zl${i + 1}n`, ...n })).filter((n) => !(m.config.pruebas_agente || []).some((x) => x.pregunta === n.pregunta))).slice(0, 20) } });
   m = db.getClient(m.id);
+  console.log(`✔ Imagen de cumpleaños lista (${m.config.archivos_agente.length} archivo(s)) · ${m.config.pruebas_agente.length} preguntas de control`);
   console.log(`✔ Avisos por correo: ${m.config.notificaciones?.email || 'nadie todavía'}\n✔ Celular de quien atiende: ${m.config.equipo?.traspasos?.celular ? `termina en ${m.config.equipo.traspasos.celular.slice(-4)}` : 'nadie todavía'}`);
   console.log(`\nCómo empieza la información:\n${nuevo.slice(0, 250)}`);
   process.exit(0);
