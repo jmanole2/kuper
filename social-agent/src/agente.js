@@ -3,6 +3,8 @@
 import * as db from './db.js';
 
 export const hooks = {}; // pruebas: hooks.fetch
+/** Agente que solo se ve dentro de este servidor (http://127.0.0.1:<puerto>): Meta le escribe por el panel (/agente-wa/<slug>/webhook). */
+export const esLocal = (url) => /^http:\/\/127\.0\.0\.1:\d{2,5}\/?$/.test(String(url || ''));
 export const agenteConfigurado = (client) => { const c = db.clientCredentials(client); return !!(c.agente_url && c.api_key); };
 export const identidad = (lead) => (lead.telefono ? { telefono: lead.telefono } : { usuario: lead.usuario });
 

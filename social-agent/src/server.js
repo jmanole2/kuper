@@ -1,6 +1,7 @@
 // Servidor web: panel de agencia (/admin), portal de aprobación del cliente (/p/:token)
 // y archivos de medios públicos (/media) que Instagram/Facebook descargan al publicar.
 import * as metaRouter from './metaRouter.js';
+import { esLocal as esAgenteLocal } from './agente.js';
 import nodeCrypto from 'node:crypto';
 import express from 'express';
 import multer from 'multer';
@@ -185,6 +186,25 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     if (!want || !key || !safeEqual(key, want)) return res.status(401).json({ error: 'No autorizado' });
     if (!req.body?.verify_token) return res.status(400).json({ error: 'Falta verify_token' });
     acuses.guardarVerify(c, req.body.verify_token); res.json({ ok: true });
+  });
+
+  // ------------------------------------------------------------ WhatsApp de los agentes que viven en este servidor (sin dirección pública)
+  const agenteLocal = (req) => { const c = db.listClients().find((x) => x.slug === req.params.slug && x.activo), u = c && db.clientCredentials(c).agente_url; return esAgenteLocal(u) ? `${u.replace(/\/$/, '')}/webhook` : null; };
+  app.get('/agente-wa/:slug/webhook', async (req, res) => { // Meta verifica: contesta el agente, que tiene su verify token
+    const u = agenteLocal(req);
+    if (!u) return res.sendStatus(404);
+    const q = new URLSearchParams(['hub.mode', 'hub.verify_token', 'hub.challenge'].map((k) => [k, String(req.query[k] || '')]));
+    try { const r = await metaRouter.hooks.fetch(`${u}?${q}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return res.sendStatus(403); res.type('text/plain').send(await r.text()); }
+    catch (e) { console.error(`[agente-wa] ${req.params.slug}: ${e.message}`); res.sendStatus(503); }
+  });
+  app.post('/agente-wa/:slug/webhook', express.raw({ type: '*/*', limit: '10mb' }), async (req, res) => {
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from(''), firma = req.get('x-hub-signature-256');
+    if (!metaRouter.firmaValida(raw, firma, config.whatsappApp.secret)) return res.sendStatus(401);
+    const u = agenteLocal(req);
+    if (!u) return res.sendStatus(404);
+    // Si el agente está reiniciando se le dice a Meta que no llegó y lo vuelve a mandar: no se pierde el mensaje.
+    try { const r = await metaRouter.hooks.fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': firma }, body: raw, signal: AbortSignal.timeout(10000) }); res.sendStatus(r.ok ? 200 : 503); }
+    catch (e) { console.error(`[agente-wa] ${req.params.slug}: ${e.message}`); res.sendStatus(503); }
   });
 
   // ------------------------------------------------------------ carritos abandonados de Shopify (firma HMAC de su tienda)

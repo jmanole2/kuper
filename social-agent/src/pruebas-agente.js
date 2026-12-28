@@ -37,7 +37,7 @@ export function quitar(client, id) {
 
 const JUEZ = { type: 'object', additionalProperties: false, required: ['aprobada', 'comentario'], properties: { aprobada: { type: 'boolean' }, comentario: { type: 'string' } } };
 /** Corre todas las preguntas de control. Si alguna que pasaba ahora falla, avisa. */
-export async function correr(client, { motivo = 'manual', refrescar = false } = {}) {
+export async function correr(client, { motivo = 'manual', refrescar = false, alTerminar = null } = {}) {
   const preguntas = lista(client);
   if (!preguntas.length) return null;
   const antes = resultado(client);
@@ -53,6 +53,7 @@ export async function correr(client, { motivo = 'manual', refrescar = false } = 
       aprobada = !!j.data?.aprobada; comentario = String(j.data?.comentario || '').slice(0, 300);
     } catch (e) { comentario = `No se pudo probar: ${e.message}`.slice(0, 300); }
     res.push({ id: q.id, pregunta: q.pregunta, respuesta: respuesta.slice(0, 1500), aprobada, comentario });
+    alTerminar?.(res.at(-1), res.length, preguntas.length);
   }
   const out = { fecha: new Date().toISOString(), motivo, total: res.length, aprobadas: res.filter((x) => x.aprobada).length, resultados: res };
   db.kvSet(`pruebas:${client.id}`, JSON.stringify(out));

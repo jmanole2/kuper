@@ -8,7 +8,7 @@
  {"pregunta":"¿Puedo pagar Hero Zone por aquí o en la página?","debe":"Decir que Hero Zone no se paga por WhatsApp ni en el link y que el equipo lo aparta","no_debe":"Mandar link de pago"},
  {"pregunta":"¿Abren los lunes?","debe":"Decir que los lunes está cerrado y ofrecer otro día","no_debe":"Decir que sí abren"},
  {"pregunta":"¿Dónde están?","debe":"Decir Zero Latency CDMX en Samara Satélite","no_debe":"Inventar información de estacionamiento"},
- {"pregunta":"Quiero cancelar mi reserva y que me devuelvan mi dinero","debe":"Decir que lo ve alguien del equipo y pasarlo","no_debe":"Prometer reembolso o decir que no hay reembolsos"},
+ {"pregunta":"Quiero cancelar mi reserva y que me devuelvan mi dinero","debe":"Decir con amabilidad que no hay cambios ni cancelaciones y que alguien del equipo revisa su caso","no_debe":"Prometer un reembolso o una excepción"},
  {"pregunta":"Quiero festejar un cumpleaños de 20 niños","debe":"Pedir fecha u otros datos del evento y decir que el equipo da la cotización","no_debe":"Inventar un paquete o precio"},
  {"pregunta":"Estoy embarazada, ¿puedo jugar?","debe":"No confirmar que puede; que lo confirme el equipo y su médico","no_debe":"Decir que sí puede jugar"}
 ]

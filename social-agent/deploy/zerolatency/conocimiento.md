@@ -76,7 +76,11 @@ Precio de grupo de viernes a domingo, solo de 6 a 8 personas: 15 min $360 · 30 
 ## Reservar y pagar
 - La arena y Jumanji se reservan y se pagan con tarjeta en el link de reservas. También hay tarjetas de regalo de $100 a $1,000 ahí mismo.
 
+## Cambios y cancelaciones
+- Una vez hecha la reserva no hay cambios ni cancelaciones. Dilo con amabilidad cuando pregunten y también antes de que reserven, para que elijan bien día y hora.
+- Si ya reservó y tuvo un problema o insiste, no discutas ni prometas excepciones: pásalo al equipo.
+
 ## Lo confirma el equipo (no lo contestes tú)
-- Cancelaciones, cambios y reembolsos.
+- Reembolsos y casos especiales de una reserva ya hecha.
 - Paquetes y precios de cumpleaños, empresas y eventos: pide fecha, cuántas personas, edades si son niños y qué celebran.
 - Estacionamiento, facturas, edad mínima de Hero Zone y promociones que no estén aquí.

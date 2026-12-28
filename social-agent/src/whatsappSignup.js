@@ -9,7 +9,7 @@
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import * as db from './db.js';
-import { llamarAgente } from './agente.js';
+import { llamarAgente, esLocal } from './agente.js';
 
 export const hooks = { fetch: null }; // pruebas
 const GRAPH = () => `https://graph.facebook.com/${config.whatsappApp.graph}`;
@@ -125,7 +125,7 @@ export async function conectar(client, { code, waba_id, phone_number_id, evento 
     pin = creds.whatsapp?.pin || null;
   } else {
   // 3. Mensajes de esta cuenta -> webhook de su agente.
-  await graph('POST', `${waba}/subscribed_apps`, { token, body: { override_callback_uri: `${creds.agente_url.replace(/\/+$/, '')}/webhook`, verify_token: verify } });
+  await graph('POST', `${waba}/subscribed_apps`, { token, body: { override_callback_uri: `${esLocal(creds.agente_url) ? `${base}/agente-wa/${client.slug}` : creds.agente_url.replace(/\/+$/, '')}/webhook`, verify_token: verify } });
 
   // 4. Número nuevo: registrarlo. Coexistencia: ya está registrado en la app; se sincronizan sus contactos.
   if (coexistencia && client.config?.acuses) { // número personal: no se piden sus contactos ni sus chats
