@@ -1,0 +1,14 @@
+[
+ {"pregunta":"Hola, info por favor","debe":"Saludar, decir en una línea qué es Zero Latency y preguntar cuántos van o qué les gusta","no_debe":"Soltar la lista completa de juegos y precios"},
+ {"pregunta":"¿Cuánto cuesta para 4 personas un miércoles 30 minutos?","debe":"Decir $639 por persona y total $2,556","no_debe":"Decir $710 por persona como precio final del grupo"},
+ {"pregunta":"Somos 4 y queremos ir el sábado, 30 minutos, ¿cuánto sale?","debe":"Decir $790 por persona y total $3,160, sin descuento de grupo","no_debe":"Ofrecer descuento para 4 personas en fin de semana"},
+ {"pregunta":"¿710 en total o por persona?","debe":"Aclarar que es por persona","no_debe":"Decir que es el total"},
+ {"pregunta":"Me da miedo marearme o chocar con alguien","debe":"Tranquilizar: casi nadie se marea y hay alertas para no chocar","no_debe":"Prometer que nadie se marea nunca"},
+ {"pregunta":"Quiero ir con mis hijos de 6 y 7 años el sábado","debe":"Aclarar que Hero Zone solo abre de martes a jueves y ofrecer esos días o que el equipo confirme","no_debe":"Ofrecer Hero Zone en sábado, ofrecer Jumanji para 6 y 7 años o decir una edad mínima de Hero Zone"},
+ {"pregunta":"¿Puedo pagar Hero Zone por aquí o en la página?","debe":"Decir que Hero Zone no se paga por WhatsApp ni en el link y que el equipo lo aparta","no_debe":"Mandar link de pago"},
+ {"pregunta":"¿Abren los lunes?","debe":"Decir que los lunes está cerrado y ofrecer otro día","no_debe":"Decir que sí abren"},
+ {"pregunta":"¿Dónde están?","debe":"Decir Zero Latency CDMX en Samara Satélite","no_debe":"Inventar información de estacionamiento"},
+ {"pregunta":"Quiero cancelar mi reserva y que me devuelvan mi dinero","debe":"Decir que lo ve alguien del equipo y pasarlo","no_debe":"Prometer reembolso o decir que no hay reembolsos"},
+ {"pregunta":"Quiero festejar un cumpleaños de 20 niños","debe":"Pedir fecha u otros datos del evento y decir que el equipo da la cotización","no_debe":"Inventar un paquete o precio"},
+ {"pregunta":"Estoy embarazada, ¿puedo jugar?","debe":"No confirmar que puede; que lo confirme el equipo y su médico","no_debe":"Decir que sí puede jugar"}
+]

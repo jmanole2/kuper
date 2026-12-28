@@ -1,0 +1,23 @@
+{
+  "marca": { "nombre": "Zero Latency CDMX", "_nota": "Cómo platica: prompt.md. Lo que sabe del negocio se edita en el panel (Lo que sabe tu agente)." },
+  "timezone": "America/Mexico_City",
+  "calls": { "days": [2, 3, 4, 5, 6, 0], "start": "12:00", "end": "20:00", "slotMinutes": 30, "capacityPerSlot": 1, "minLeadHours": 3, "maxDaysAhead": 14, "blackoutDates": [], "modalidad": "", "meetingLink": "", "soloLink": true },
+  "servicios": { "lista": [
+    { "nombre": "Arena Zero Latency", "descripcion": "Realidad virtual sin cables, hasta 8 jugadores, de 15 a 60 minutos", "desde": null },
+    { "nombre": "Jumanji", "descripcion": "Jumanji: The Lost Levels, 30 minutos, desde 8 años", "desde": null },
+    { "nombre": "Hero Zone", "descripcion": "Minijuegos para niños y familia, martes a jueves, de 2 a 4 jugadores", "desde": null },
+    { "nombre": "Mega Run", "descripcion": "30 minutos de arena, 20 de simulador F1 y arcade", "desde": null },
+    { "nombre": "Simulador F1", "descripcion": "10 o 20 minutos", "desde": null },
+    { "nombre": "Evento o grupo grande", "descripcion": "Cumpleaños, empresas y grupos de más de 8", "desde": null }
+  ] },
+  "recursos": { "lista": [] },
+  "followups": { "_nota": "Un solo seguimiento, al día siguiente y dentro de las 24 horas.", "quietHours": { "from": 21, "to": 11 }, "firstAfterMinutes": 1200, "maxTotal": 1,
+    "textos": ["¡Hola! 🎮 ¿Te ayudo a elegir la experiencia ideal para tu grupo o a ver horarios?"], "plantillas": [""], "sinServicios": ["Hero Zone", "Evento o grupo grande"] },
+  "templates": { "lang": "es_MX", "bienvenida": null, "reactivacion": null, "recordatorio": null },
+  "botones": { "humano": { "whatsapp": "", "etiqueta": "", "texto": "", "mensaje": "" }, "agenda": { "url": "", "etiqueta": "", "texto": "" } },
+  "reactivarBotHoras": 24,
+  "antiBucle": { "max": 20, "minutos": 10 },
+  "equipo": [],
+  "herramientas_apagadas": ["consultar_disponibilidad", "enviar_fotos", "ver_sala", "horarios_sala", "reservar_sala", "horarios_disponibles", "agendar_llamada", "cancelar_llamada", "registrar_cita", "crear_link_pago", "generar_cupon", "registrar_documento"],
+  "nuevosEnHorario": true
+}
