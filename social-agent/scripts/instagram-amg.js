@@ -38,6 +38,7 @@ async function revisar({ slug, nombre }) {
   try {
     const d = (await graphCall('GET', 'debug_token', { input_token: token }, token)).data || {};
     app = d.app_id; const no = PERMISOS.filter((p) => !(d.scopes || []).includes(p));
+    if (d.expires_at) pon(false, `su token vence el ${new Date(d.expires_at * 1000).toISOString().slice(0, 10)}`);
     pon(d.is_valid !== false && !no.length, no.length ? `al token de la app "${d.application || app}" le falta: ${no.join(', ')}` : `permisos completos (app "${d.application || app}")`);
   } catch (e) { pon(null, `no pude leer los permisos del token: ${corto(e)}`); }
   if (app) {
