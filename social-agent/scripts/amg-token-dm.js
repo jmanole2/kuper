@@ -34,22 +34,34 @@ async function marca(m) {
   const cands = [];
   for (const t of new Set([...suyas.map((x) => x.access_token), meta.page_token_dm, meta.page_token_ig, meta.page_token].filter(Boolean))) { const d = await info(t); if (d.ok && !d.vence) cands.push(d); }
   if (!cands.length) return di(`✖ ${n}: ningún token vigente (falta que nos den acceso a su página)`);
+  // Messenger: la lista de permisos de Meta no siempre dice lo que pasa en la práctica. Si no lo marca aprobado, se prueba de verdad con
+  // "escribiendo…" (no manda ningún mensaje) en el chat más reciente de esa página; si Meta lo acepta, ese token sirve.
+  const pruebaMessenger = async (t) => {
+    const r = await graphCall('GET', `${page}/conversations`, { platform: 'messenger', limit: '1', fields: 'updated_time,participants' }, t), v = r.data?.[0];
+    const quien = (v?.participants?.data || []).find((x) => String(x.id) !== String(page))?.id;
+    if (!quien || Date.now() - new Date(v.updated_time) > 23 * 3600000) throw new Error('no hay un chat de Messenger de hoy para probar: escríbele a la página desde otra cuenta y vuelve a correr esto');
+    await graphCall('POST', `${page}/messages`, { recipient: JSON.stringify({ id: quien }), sender_action: 'typing_on' }, t);
+  };
   // El token sirve si el permiso está aprobado para el público, lee las conversaciones y la página queda suscrita a su app.
   const elige = async (permiso, plataforma, objeto) => {
     let motivo = `ninguna app conectada tiene aprobado ${permiso}`;
-    for (const d of cands) {
-      if (d.publico(permiso) !== true) continue;
+    const fbk = plataforma === 'messenger', hoy = meta.page_token_dm || meta.page_token;
+    // En Messenger primero va el que ya usa la marca: si contesta, no se cambia.
+    for (const d of fbk ? [...cands].sort((x, y) => (y.token === hoy) - (x.token === hoy)) : cands) {
+      const listado = d.publico(permiso) === true;
+      if (!listado && !(fbk && d.scopes.includes(permiso))) continue;
       if (d.webhooks[objeto] === false) { motivo = `la app "${d.app}" no está suscrita a los mensajes de ${plataforma} (Webhooks)`; continue; }
       try {
-        await graphCall('GET', `${page}/conversations`, { platform: plataforma, limit: '1', fields: 'updated_time' }, d.token);
+        if (listado) await graphCall('GET', `${page}/conversations`, { platform: plataforma, limit: '1', fields: 'updated_time' }, d.token);
+        else await pruebaMessenger(d.token);
         await graphCall('POST', `${page}/subscribed_apps`, { subscribed_fields: 'messages,messaging_postbacks,messaging_referrals' }, d.token);
-        return { d };
-      } catch (e) { motivo = `con "${d.app}": ${corto(e)}`; }
+        return { d, probado: !listado };
+      } catch (e) { motivo = `${/^con /.test(motivo) ? `${motivo} · ` : ''}con "${d.app}": ${/pages_messaging|code 10\)/.test(e.message) ? 'Meta no deja contestarle al público' : corto(e)}`; }
     }
     return { motivo };
   };
   const fb = await elige('pages_messaging', 'messenger', 'page'), inst = ig ? await elige('instagram_manage_messages', 'instagram', 'instagram') : { motivo: 'no tiene Instagram ligado a su página' };
-  di(`${fb.d && inst.d ? '✔' : fb.d || inst.d ? '⚠' : '✖'} ${n}\n   Messenger: ${fb.d ? `listo con "${fb.d.app}"` : fb.motivo}\n   Instagram: ${inst.d ? `listo con "${inst.d.app}"` : inst.motivo}`);
+  di(`${fb.d && inst.d ? '✔' : fb.d || inst.d ? '⚠' : '✖'} ${n}\n   Messenger: ${fb.d ? `listo con "${fb.d.app}"${fb.probado ? ' (Meta aceptó la prueba en el chat más reciente)' : ''}` : fb.motivo}\n   Instagram: ${inst.d ? `listo con "${inst.d.app}"` : inst.motivo}`);
   if (!fb.d && !inst.d) return;
   const puerto = Number((cr.agente_url || '').match(/^http:\/\/127\.0\.0\.1:(\d+)/)?.[1]) || 0;
   if (!puerto) return di('   ⚠ todavía no tiene su agente instalado en este servidor; no guardé nada');
