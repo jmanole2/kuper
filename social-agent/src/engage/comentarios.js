@@ -170,8 +170,14 @@ async function publicar(meta, row, { publica, dm, ocultar }) {
   if (dm) {
     const viejo = row.comentado_at && Date.now() - new Date(row.comentado_at) > DIAS_DM * 86400000;
     if (!viejo) {
-      await hooks.graph('POST', `${meta.page_id}/messages`, { recipient: JSON.stringify({ comment_id: row.comment_id }), message: JSON.stringify({ text: dm }) }, meta.page_token);
-      hechos.push('dm');
+      try {
+        await hooks.graph('POST', `${meta.page_id}/messages`, { recipient: JSON.stringify({ comment_id: row.comment_id }), message: JSON.stringify({ text: dm }) }, meta.page_token);
+        hechos.push('dm');
+      } catch (e) {
+        // Sin mensaje privado (p. ej. Meta aún no aprueba Messenger) la respuesta pública sale igual, salvo que prometa ese mensaje.
+        if (!publica || /mensaje|\bmsj|\bdms?\b|inbox|privado|\bescribimos/i.test(publica)) throw e;
+        console.error(`[comentarios] mensaje privado no enviado: ${e.message}`);
+      }
     }
   }
   if (publica) {
