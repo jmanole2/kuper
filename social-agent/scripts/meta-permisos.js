@@ -14,7 +14,7 @@ export const app = (id) => una(apps, String(id), async () => {
       const t = `${id}|${s}`, r = await graphCall('GET', `${id}/permissions`, {}, t);
       const w = await graphCall('GET', `${id}/subscriptions`, {}, t).catch(() => null);
       const recibe = (o) => { const x = (w?.data || []).find((y) => y.object === o); return w ? !!x && x.active !== false && (x.fields || []).some((f) => (f.name || f) === 'messages') : null; };
-      return { aprobados: new Set((r.data || []).filter((x) => x.status === 'live').map((x) => x.permission)), webhooks: { page: recibe('page'), instagram: recibe('instagram') } };
+      return { token: t, subs: w?.data || null, aprobados: new Set((r.data || []).filter((x) => x.status === 'live').map((x) => x.permission)), webhooks: { page: recibe('page'), instagram: recibe('instagram') } };
     } catch { /* clave de otra app */ }
   }
   return { aprobados: null, webhooks: { page: null, instagram: null } };
