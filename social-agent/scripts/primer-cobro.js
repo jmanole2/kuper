@@ -1,9 +1,10 @@
 // ¿Cuándo le cobra Stripe a un cliente de Kuper por primera vez? Sin --cobrar-hoy solo consulta, no cambia ni cobra nada.
 //   node --env-file=.env scripts/primer-cobro.js inhouse-work
-//   node --env-file=.env scripts/primer-cobro.js inhouse-work --cobrar-hoy   (termina la prueba gratis: Stripe cobra en ese momento)
+//   node --env-file=.env scripts/primer-cobro.js inhouse-work --cobrar-hoy   (cobra en ese momento: termina la prueba gratis,
+//   o crea la mensualidad con la tarjeta que ya guardó si puso la tarjeta antes de que se cargara el plan)
 import * as db from '../src/db.js';
-import { stripe, stripeOn } from '../src/billing.js';
-import { planDe, mensualidad, fiscalDe } from '../src/plan.js';
+import { stripe, stripeOn, tasaIva } from '../src/billing.js';
+import { planDe, mensualidad, fiscalDe, ivaDe, desglose, etiquetaIva } from '../src/plan.js';
 
 const slug = process.argv[2], cobrar = process.argv.includes('--cobrar-hoy');
 const fin = (t, code = 0) => { console.log(t); process.exit(code); };
@@ -26,9 +27,40 @@ const facturas = (await stripe('GET', '/invoices', { customer: b.stripe_customer
 for (const i of facturas) console.log(`   Cobro ${dia(i.created)}: ${pesos(i.total)} · ${FACTURA[i.status] || i.status}`);
 const subs = (await stripe('GET', '/subscriptions', { customer: b.stripe_customer, status: 'all', limit: 10 })).data || [];
 const vivas = subs.filter((s) => !['canceled', 'incomplete_expired'].includes(s.status));
-if (!vivas.length) {
-  const que = mensualidad(c) ? 'No hay ninguna mensualidad programada en Stripe: no se le va a cobrar nada.' : 'Su plan no tiene mensualidad cargada en el panel: no se le va a cobrar nada.';
-  fin(`⚠ ${que} Mándame esto y lo vemos.`);
+const terminarPrueba = () => {
+  const cl = db.getClient(c.id);
+  if (cl.config?.plan?.prueba_hasta) db.updateClient(c.id, { config: { ...cl.config, plan: { ...cl.config.plan, prueba_hasta: '' } } });
+};
+if (!vivas.length) await sinMensualidad();
+async function sinMensualidad() {
+  // La tarjeta que guardó: la predeterminada o la única que tenga.
+  const cust = await stripe('GET', `/customers/${b.stripe_customer}`, { expand: ['invoice_settings.default_payment_method'] });
+  const pms = (await stripe('GET', '/payment_methods', { customer: b.stripe_customer, type: 'card', limit: 10 })).data || [];
+  const pm = cust.invoice_settings?.default_payment_method || (pms.length === 1 ? pms[0] : null);
+  console.log(`   Tarjeta: ${pm?.card ? `${pm.card.brand} terminación ${pm.card.last4}` : pms.length ? `tiene ${pms.length} y ninguna es la principal` : 'NO QUEDÓ GUARDADA (abrió la página de pago, pero no terminó)'}`);
+  if (!mensualidad(c)) fin(`⚠ FALTA EL MONTO: su plan no tiene mensualidad en el panel, por eso no hay fecha ni cobro.\n   Ponlo en ${process.env.PUBLIC_BASE_URL || ''}/admin/clientes/${c.id} → "Plan contratado y cobro" → "Conceptos a cobrar", y corre esto otra vez.`);
+  const iva = ivaDe(c), cent = (n) => Math.round(Number(n) * 100);
+  for (const x of plan.conceptos) console.log(`   ${x.nombre}: ${pesos(cent(x.monto))} ${etiquetaIva(iva)} · ${x.tipo === 'unico' ? 'una sola vez' : 'cada mes'}`);
+  const total = plan.conceptos.reduce((n, x) => n + cent(desglose(x.monto, iva).total), 0);
+  console.log(`   PRIMER COBRO: ${pesos(total)} en total · después ${pesos(cent(desglose(mensualidad(c), iva).total))} cada mes`);
+  if (!pm) fin(`\n⚠ Falta la tarjeta. Pídele que entre a ${process.env.PUBLIC_BASE_URL || ''}/app/pagos → "Domiciliar mi tarjeta". ${plan.prueba_hasta ? 'Se le cobra al terminar su prueba.' : 'Se le cobra en ese momento.'}`);
+  if (!cobrar) fin('   Fecha: ninguna todavía. Puso la tarjeta antes de que se cargara el monto, así que NO se cobra solo.\n\nNo cobré nada. Si el monto está bien, corre lo mismo con --cobrar-hoy al final.');
+  if (plan.cobro !== 'stripe') fin('✖ En el panel dice que este cliente no paga con tarjeta; no cobré nada.', 1);
+  const hoy = new Date().toISOString().slice(0, 10), llave = `${c.id}-${total}-${pm.id}-${hoy}`, tasa = await tasaIva(iva);
+  const linea = async (x, k) => {
+    const pr = await stripe('POST', '/products', { name: x.nombre, metadata: { client_id: c.id } }, { idem: `prod-${k}-${llave}` });
+    return { quantity: 1, ...(tasa ? { tax_rates: [tasa] } : {}), price_data: { currency: 'mxn', product: pr.id, unit_amount: cent(x.monto), ...(x.tipo === 'unico' ? {} : { recurring: { interval: 'month' } }) } };
+  };
+  const items = [], unicos = [];
+  for (const [k, x] of plan.conceptos.entries()) (x.tipo === 'unico' ? unicos : items).push(await linea(x, k));
+  let n;
+  try { // si el banco la rechaza, Stripe no crea la mensualidad: no queda nada a medias
+    n = await stripe('POST', '/subscriptions', { customer: b.stripe_customer, default_payment_method: pm.id, items, ...(unicos.length ? { add_invoice_items: unicos } : {}), off_session: true, payment_behavior: 'error_if_incomplete', metadata: { client_id: c.id }, expand: ['latest_invoice'] }, { idem: `alta-${llave}` });
+  } catch (e) { fin(`✖ No se cobró: ${e.message}\n   No quedó ninguna mensualidad creada.`, 1); }
+  db.setBilling(c.id, { subscription_id: n.id, estado: 'al_corriente' });
+  terminarPrueba();
+  db.logEvent({ clientId: c.id, tipo: 'mensualidad_creada', detalle: 'Primer cobro con la tarjeta guardada' });
+  fin(`✔ COBRADO: ${pesos(n.latest_invoice?.amount_paid ?? 0)}. Próximo cobro: ${dia(n.current_period_end)}`);
 }
 if (vivas.length > 1) fin(`⚠ Tiene ${vivas.length} mensualidades activas; hay que revisarlo en Stripe antes de cobrar. No hice nada.`);
 
@@ -48,8 +80,7 @@ let r;
 try {
   r = await stripe('POST', `/subscriptions/${s.id}`, { trial_end: 'now', proration_behavior: 'none', expand: ['latest_invoice'] }, { idem: `fin-prueba-${s.id}-${s.trial_end}` });
 } catch (e) { fin(`✖ Stripe no lo permitió: ${e.message}`, 1); }
-const cl = db.getClient(c.id); // la prueba también termina en el panel
-if (cl.config?.plan?.prueba_hasta) db.updateClient(c.id, { config: { ...cl.config, plan: { ...cl.config.plan, prueba_hasta: '' } } });
+terminarPrueba();
 db.logEvent({ clientId: c.id, tipo: 'prueba_terminada', detalle: 'Primer cobro adelantado' });
 let inv = r.latest_invoice;
 for (let i = 0; i < 5 && inv?.id && inv.status !== 'paid'; i++) {
