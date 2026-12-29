@@ -56,20 +56,38 @@ export async function series() {
 // La razón social va sin el régimen de capital (así lo pide el SAT en CFDI 4.0).
 export const razonSinRegimen = (r) => String(r || '').toUpperCase().replace(/[,.\s]+(S\.?\s?A\.?\s?P\.?\s?I\.?|S\.?\s?A\.?|S\.?\s?DE\s?R\.?\s?L\.?|S\.?\s?C\.?|A\.?\s?C\.?|S\.?\s?A\.?\s?S\.?)(\s+DE\s+C\.?\s?V\.?)?\.?\s*$/i, '').trim();
 
+/** Un código postal que empieza con 0 (CDMX) pudo quedar guardado en Factura.com sin el cero ("3720"): el SAT
+ *  rechaza la factura. Solo en ese caso se corrige allá; lo demás se manda tal como ya lo tienen. */
+async function repararCP(uid, f) {
+  if (!/^0\d{4}$/.test(f.cp || '')) return;
+  const leer = async () => (await api('GET', `/v1/clients/${encodeURIComponent(uid)}`)).j?.Data;
+  const d = await leer();
+  if (!d || !d.CodigoPostal || String(d.CodigoPostal) !== String(Number(f.cp))) return;
+  const k = d.Contacto || {};
+  const datos = {
+    rfc: d.RFC, razons: d.RazonSocial, codpos: f.cp, email: k.Email || f.correo, regimen: String(d.RegimenId || f.regimen), pais: d.Pais || 'MEX', usocfdi: d.UsoCFDI,
+    calle: d.Calle, numero_exterior: d.Numero, numero_interior: d.Interior, colonia: d.Colonia, ciudad: d.Ciudad, delegacion: d.Delegacion, estado: d.Estado,
+    numregidtrib: d.NumRegIdTrib, nombre: k.Nombre, apellidos: k.Apellidos, telefono: k.Telefono, email2: k.Email2, email3: k.Email3,
+  };
+  const u = await api('POST', `/v1/clients/${encodeURIComponent(uid)}/update`, Object.fromEntries(Object.entries(datos).filter(([, v]) => v)));
+  if (String((await leer())?.CodigoPostal) !== f.cp) throw new Error(`En Factura.com el código postal del cliente quedó sin el cero (debe ser ${f.cp}). Corrígelo allá, en Clientes, y reintenta.${u.j?.status === 'error' ? ` (${JSON.stringify(u.j.message).slice(0, 150)})` : ''}`);
+}
+
 /** UID del cliente en Factura.com: si ya lo tienes dado de alta (por RFC) se usa tal cual, sin tocar sus
  *  datos; si no existe, se da de alta con los datos fiscales que capturó en el panel. Devuelve { uid, uso }. */
 async function receptor(client, f, correo) {
-  if (f.facturacom_uid && f.facturacom_rfc === f.rfc) return { uid: f.facturacom_uid, uso: f.facturacom_uso };
+  if (f.facturacom_uid && f.facturacom_rfc === f.rfc) { await repararCP(f.facturacom_uid, f); return { uid: f.facturacom_uid, uso: f.facturacom_uso }; }
   let uid = null, uso = null;
   const b = await api('GET', `/v1/clients/${encodeURIComponent(f.rfc)}`);
   if (b.res.ok && b.j?.Data?.UID) { uid = b.j.Data.UID; uso = b.j.Data.UsoCFDI || b.j.Data.usocfdi || null; }
   if (!uid) {
     if (!f.razon_social || !f.cp || !f.regimen) throw new Error(`El RFC ${f.rfc} no está dado de alta en Factura.com. Dalo de alta allá o que el cliente capture sus datos fiscales completos en Pagos.`);
     if (!correo) throw new Error('No hay correo para mandarle la factura al cliente.');
-    const c = await api('POST', '/v1/clients/create', { rfc: f.rfc, razons: razonSinRegimen(f.razon_social), codpos: Number(f.cp), email: correo, regimen: String(f.regimen), usocfdi: f.uso || 'G03', pais: 'MEX' });
+    const c = await api('POST', '/v1/clients/create', { rfc: f.rfc, razons: razonSinRegimen(f.razon_social), codpos: String(f.cp).startsWith('0') ? String(f.cp) : Number(f.cp), email: correo, regimen: String(f.regimen), usocfdi: f.uso || 'G03', pais: 'MEX' });
     uid = c.j?.Data?.UID;
     if (!uid) throw new Error(`No se pudo dar de alta al cliente en Factura.com: ${mensajeError(c.j, c.res)}`);
   }
+  await repararCP(uid, f);
   const cfg = db.getClient(client.id).config;
   db.updateClient(client.id, { config: { ...cfg, fiscal: { ...cfg.fiscal, facturacom_uid: uid, facturacom_rfc: f.rfc, facturacom_uso: uso } } });
   return { uid, uso };
