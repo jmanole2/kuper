@@ -22,7 +22,7 @@ export const MAX_HORAS = 72; // después de 3 días sin respuesta se deja de rec
 export function ajustes(client) {
   const t = client?.config?.equipo?.traspasos || {};
   return { activo: t.activo === true, // cada marca lo activa en Equipo
-    cada_min: Math.min(240, Math.max(10, Number(t.cada_min) || 30)),
+    cada_min: Math.min(240, Math.max(5, Number(t.cada_min) || 30)),
     plantilla: String(t.plantilla || '').trim(), idioma: String(t.idioma || 'es_MX'), celular: limpiarCel(t.celular) };
 }
 export function limpiarCel(x) {
@@ -30,7 +30,7 @@ export function limpiarCel(x) {
   return n.length === 10 ? `52${n}` : n.length >= 11 && n.length <= 15 ? n : '';
 }
 export function guardar(client, b = {}) {
-  const t = { activo: b.traspasos_activo === '1', cada_min: Math.min(240, Math.max(10, Number(b.traspasos_cada_min) || 30)),
+  const t = { activo: b.traspasos_activo === '1', cada_min: Math.min(240, Math.max(5, Number(b.traspasos_cada_min) || 30)),
     plantilla: String(b.traspasos_plantilla || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 120),
     idioma: String(b.traspasos_idioma || 'es_MX').slice(0, 10), celular: limpiarCel(b.traspasos_celular) };
   return t;
@@ -41,6 +41,11 @@ const INFORMA = /^\W*(llamada: agend|nuev[oa]s? (registro|demo|cita|reserva|pedi
 // En horario del equipo el agente avisa cada mensaje ("Te escribió: contéstale desde el panel"). También se recuerda, pero si
 // el agente contesta por el equipo (respaldo a los 30 min) queda atendido.
 export const esEspera = (titulo) => /cont[eé]stale desde el panel/i.test(String(titulo || ''));
+// "¿Eres una IA?": el equipo tiene 5 minutos para tomarlo; si no, contesta el agente y queda atendido.
+export const esPreguntaIA = (titulo) => /^pregunta si habla con una ia/i.test(String(titulo || ''));
+// Estos se recuerdan cada 5 minutos aunque la marca tenga un ritmo más lento: nadie más les puede contestar.
+const CADA_5 = /^mand[oó] un (audio|video)\b/i;
+const cadaMin = (t, aj) => (CADA_5.test(String(t.titulo || '')) ? Math.min(5, aj.cada_min) : aj.cada_min);
 export const esTraspaso = (body = {}) => (typeof body.traspaso === 'boolean' ? body.traspaso : esEspera(body.titulo) || body.origen !== 'web' && !INFORMA.test(String(body.titulo || '')) && !INFORMA.test(String(body.texto || '')));
 
 let listo = false;
@@ -75,8 +80,9 @@ export const celulares = (clientId) => Object.fromEntries(d().prepare('SELECT id
 export async function abrir(client, lead, titulo = '', { ahora = hooks.ahora(), urgente = false } = {}) {
   if (!lead?.id || !ajustes(client).activo) return null;
   const ya = abierto(client.id, lead.id);
-  if (ya && (esEspera(titulo) || !titulo)) return ya; // un mensaje más no cambia lo que ya estaba pendiente
   const avisar = () => whatsapp(client, lead.asignado_id ? db.getUser(lead.asignado_id) : null, [{ ...lead, lead_id: lead.id }]).catch(() => {});
+  if (ya && (esEspera(titulo) || !titulo)) return ya; // un mensaje más no cambia lo que ya estaba pendiente
+  if (ya && esPreguntaIA(titulo) && !esEspera(ya.titulo)) { await avisar(); return ya; } // ya esperaba a una persona: eso sigue pendiente aunque conteste el agente
   if (ya) {
     const sube = esEspera(ya.titulo); // solo esperaba respuesta y ahora sí es un pase al equipo: cuenta desde este momento
     d().prepare('UPDATE traspasos SET titulo = ?, creado_at = ?, ultimo_aviso_at = ? WHERE id = ?').run(String(titulo).slice(0, 160), sube ? iso(ahora) : ya.creado_at, sube ? iso(ahora) : ya.ultimo_aviso_at, ya.id);
@@ -97,7 +103,7 @@ function atendido(t) {
   const l = db.getLead(t.client_id, t.lead_id);
   if (!l) return 'borrado';
   if (l.resultado) return 'cerrado';
-  return d().prepare("SELECT 1 FROM lead_mensajes WHERE lead_id = ? AND rol IN ('humano', ?) AND datetime(created_at) >= datetime(?) LIMIT 1").get(t.lead_id, esEspera(t.titulo) ? 'agente' : 'humano', t.creado_at) ? 'contestado' : '';
+  return d().prepare("SELECT 1 FROM lead_mensajes WHERE lead_id = ? AND rol IN ('humano', ?) AND datetime(created_at) >= datetime(?) LIMIT 1").get(t.lead_id, esEspera(t.titulo) || esPreguntaIA(t.titulo) ? 'agente' : 'humano', t.creado_at) ? 'contestado' : '';
 }
 
 /** Cada minuto: cierra los atendidos y, en horario, vuelve a avisar de los que siguen sin respuesta. */
@@ -108,7 +114,7 @@ export async function revisar(client, { ahora = hooks.ahora() } = {}) {
   for (const t of abiertos(client.id)) {
     const fin = (esTraspaso({ titulo: t.titulo }) ? '' : 'solo_informa') || atendido(t) || ((ahora - utc(t.creado_at)) / 3600000 > MAX_HORAS ? 'vencido' : '');
     if (fin) { cerrar(client.id, t.lead_id, fin); continue; }
-    if ((ahora - utc(t.ultimo_aviso_at)) / 60000 >= aj.cada_min) pendientes.push(t);
+    if ((ahora - utc(t.ultimo_aviso_at)) / 60000 >= cadaMin(t, aj)) pendientes.push(t);
   }
   if (!pendientes.length || !enHorarioEquipo(client, ahora.getTime())) return { recordados: 0 };
   // Un recordatorio por persona con todos sus pendientes (no uno por cliente cada media hora).
@@ -136,8 +142,8 @@ async function correo(client, asesor, lista, ahora) {
   const filas = lista.map((t) => ({ t, min: Math.round((ahora - utc(t.creado_at)) / 60000) }));
   const asunto = lista.length === 1 ? `🔔 ${nombreDe(lista[0])} sigue esperando respuesta del equipo` : `🔔 ${lista.length} clientes siguen esperando respuesta del equipo`;
   await hooks.send({ to: para, subject: asunto.slice(0, 140),
-    text: `${asesor ? `${asesor.nombre}: ` : ''}están esperando respuesta del equipo y nadie les ha contestado.\n\n${filas.map(({ t, min }) => `• ${nombreDe(t)} (${espera(min)}): ${link(t.lead_id)}`).join('\n')}\n\nSe vuelve a avisar cada ${ajustes(client).cada_min} min en horario hasta que alguien les escriba.`,
-    html: `<p>${asesor ? `<b>${esc(asesor.nombre)}</b>: ` : ''}están esperando respuesta del equipo y nadie les ha contestado.</p><ul>${filas.map(({ t, min }) => `<li><a href="${esc(link(t.lead_id))}"><b>${esc(nombreDe(t))}</b></a> · esperando ${espera(min)}${t.titulo ? ` · ${esc(t.titulo)}` : ''}</li>`).join('')}</ul><p style="color:#888;font-size:12px">Se vuelve a avisar cada ${ajustes(client).cada_min} min en horario hasta que alguien les escriba desde el panel o se cierre el lead.</p>` });
+    text: `${asesor ? `${asesor.nombre}: ` : ''}están esperando respuesta del equipo y nadie les ha contestado.\n\n${filas.map(({ t, min }) => `• ${nombreDe(t)} (${espera(min)}): ${link(t.lead_id)}`).join('\n')}\n\nSe vuelve a avisar cada ${Math.min(...lista.map((t) => cadaMin(t, ajustes(client))))} min en horario hasta que alguien les escriba.`,
+    html: `<p>${asesor ? `<b>${esc(asesor.nombre)}</b>: ` : ''}están esperando respuesta del equipo y nadie les ha contestado.</p><ul>${filas.map(({ t, min }) => `<li><a href="${esc(link(t.lead_id))}"><b>${esc(nombreDe(t))}</b></a> · esperando ${espera(min)}${t.titulo ? ` · ${esc(t.titulo)}` : ''}</li>`).join('')}</ul><p style="color:#888;font-size:12px">Se vuelve a avisar cada ${Math.min(...lista.map((t) => cadaMin(t, ajustes(client))))} min en horario hasta que alguien les escriba desde el panel o se cierre el lead.</p>` });
 }
 
 /** WhatsApp a quien atiende (su celular o el general de la marca) con una plantilla aprobada. */

@@ -110,8 +110,8 @@ test('el aviso del agente abre el traspaso; sin asesor ni celular propio se usa 
 test('desactivado no abre ni recuerda; guardar limpia los campos', async () => {
   const off = { ...cl(), config: { ...cl().config, equipo: { traspasos: { activo: false } } } };
   assert.equal(await tr.abrir(off, nuevoLead('5577770000', 'X'), 'x', { ahora: MARTES }), null);
-  assert.deepEqual(tr.guardar(cl(), { traspasos_activo: '1', traspasos_cada_min: '5', traspasos_plantilla: 'Aviso Traspaso!', traspasos_celular: '(55) 1111-2222' }),
-    { activo: true, cada_min: 10, plantilla: 'avisotraspaso', idioma: 'es_MX', celular: '525511112222' });
+  assert.deepEqual(tr.guardar(cl(), { traspasos_activo: '1', traspasos_cada_min: '2', traspasos_plantilla: 'Aviso Traspaso!', traspasos_celular: '(55) 1111-2222' }),
+    { activo: true, cada_min: 5, plantilla: 'avisotraspaso', idioma: 'es_MX', celular: '525511112222' });
 });
 
 test('registros, reservas, pedidos y avisos internos no abren traspaso; si nadie lo activó, tampoco', async () => {
@@ -151,4 +151,23 @@ test('mensaje en horario del equipo: se recuerda, y lo cierra también la respue
   db.addLeadMessage(cl().id, { telefono: '5599991111' }, { rol: 'agente', texto: 'Ya avisé' });
   await tr.revisar(cl());
   assert.ok(tr.abierto(cl().id, lead.id));
+});
+
+test('audio o video: se recuerda cada 5 min; "¿eres una IA?" se cierra cuando contesta el agente, sin cerrar un pase que ya estaba', async () => {
+  for (const t of tr.abiertos(c.id)) tr.cerrar(c.id, t.lead_id);
+  const a = nuevoLead('5533330001', 'Audio');
+  await tr.abrir(cl(), a, 'Mandó un audio: contéstale tú', { ahora: MARTES });
+  assert.equal((await tr.revisar(cl(), { ahora: mas(MARTES, 4) })).recordados, 0);
+  for (const m of [5, 10, 15]) assert.equal((await tr.revisar(cl(), { ahora: mas(MARTES, m) })).recordados, 1);
+  ins(a.id, 'agente', 'Gracias, ya lo recibí', '2026-12-22 16:16:00');
+  assert.equal((await tr.revisar(cl(), { ahora: mas(MARTES, 20) })).recordados, 1, 'lo que escribe el agente no cuenta');
+  ins(a.id, 'humano', 'Hola', '2026-12-22 16:21:00');
+  await tr.revisar(cl(), { ahora: mas(MARTES, 25) }); assert.equal(tr.abierto(c.id, a.id), null);
+  const b = nuevoLead('5533330002', 'Pregunta'), P = 'Pregunta si habla con una IA: toma tú la conversación';
+  wa.length = 0; await tr.abrir(cl(), b, P, { ahora: MARTES }); assert.equal(wa.length, 1);
+  ins(b.id, 'agente', 'Hablas con el asistente virtual', '2026-12-22 16:06:00');
+  await tr.revisar(cl(), { ahora: mas(MARTES, 7) }); assert.equal(tr.abierto(c.id, b.id), null);
+  const e = nuevoLead('5533330003', 'Pase'); await tr.abrir(cl(), e, 'Pide cotización', { ahora: MARTES }); await tr.abrir(cl(), e, P, { ahora: mas(MARTES, 1) });
+  ins(e.id, 'agente', 'Hablas con el asistente virtual', '2026-12-22 16:06:00');
+  await tr.revisar(cl(), { ahora: mas(MARTES, 7) }); assert.equal(tr.abierto(c.id, e.id).titulo, 'Pide cotización');
 });
