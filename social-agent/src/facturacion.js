@@ -85,7 +85,7 @@ export function conceptosDeStripe(inv, aj) {
     const conIva = iva > 0;
     return {
       ClaveProdServ: aj.clave_prod_serv, NoIdentificacion: `K${i + 1}`, Cantidad: 1, ClaveUnidad: aj.clave_unidad, Unidad: aj.unidad,
-      ValorUnitario: base, Importe: base, Descripcion: String(l.description || 'Servicio').replace(/^\d+\s*×\s*/, '').slice(0, 1000), Descuento: '0',
+      ValorUnitario: base, Importe: base, Descripcion: String(l.description || 'Servicio').replace(/^\d+\s*×\s*/, '').replace(/\s*\(at [^()]*\/ ?[a-z0-9 ]+\)\s*$/i, '').slice(0, 1000), Descuento: '0',
       ObjetoImp: conIva ? '02' : '01',
       ...(conIva ? { Impuestos: { Traslados: [{ Base: base, Impuesto: '002', TipoFactor: 'Tasa', TasaOCuota: '0.16', Importe: r2(base * 0.16) }], Retenidos: [], Locales: [] } } : {}),
     };

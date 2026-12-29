@@ -12,7 +12,7 @@ function corre(args = [], { clave = '81112106', total = 406000, veces = 1 } = {}
     let timbres = 0;
     globalThis.fetch = async (u, o) => {
       const p = new URL(u).pathname, json = (j) => new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } });
-      if (p === '/v1/invoices') return json({ data: [{ id: 'in_1', number: 'K-1', created: 1798585000, amount_paid: ${total}, lines: { data: [{ amount: 350000, description: '1 × Agente', tax_amounts: [{ amount: 56000, inclusive: false }] }] } }] });
+      if (p === '/v1/invoices') return json({ data: [{ id: 'in_1', number: 'K-1', created: 1798585000, amount_paid: ${total}, lines: { data: [{ amount: 350000, description: '1 × Agente de IA (at $3,500.00 / month)', tax_amounts: [{ amount: 56000, inclusive: false }] }] } }] });
       if (p.startsWith('/v1/clients/')) return json({ Data: { UID: 'u1' } });
       if (p === '/v4/cfdi40/create') { timbres++; return json({ response: 'success', UUID: 'U', uid: 'x', INV: { Serie: 'F', Folio: 7 } }); }
       return json({});
@@ -35,6 +35,7 @@ function corre(args = [], { clave = '81112106', total = 406000, veces = 1 } = {}
 test('sin --timbrar enseña cómo saldría la factura y no timbra', () => {
   const t = corre();
   assert.match(t, /Subtotal \$3,500\.00 \+ IVA \$560\.00 = \$4,060\.00/);
+  assert.match(t, /Concepto:     Agente de IA · clave/); // sin el texto en inglés de Stripe
   assert.match(t, /No timbré nada[^]*TIMBRES 0/);
 });
 test('--timbrar la emite aunque lo automático esté apagado, y nunca dos veces', () => {
