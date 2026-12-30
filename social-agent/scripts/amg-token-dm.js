@@ -12,7 +12,9 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/\p{Diacritic}/gu, 
 const pegados = readFileSync(0, 'utf8').split('\n').map((x) => x.replace(/["'\s]/g, '')).filter(Boolean);
 db.openDb();
 const paginas = [];
-for (const t of pegados) {
+// El token guardado de Kuper también dice qué páginas de AMG ya nos compartieron (p. ej. Muy Gallito, para su Instagram).
+const kuper = db.listClients().find((x) => x.slug === 'kuper-media'), deKuper = kuper && db.clientCredentials(kuper).meta?.ads_token;
+for (const t of new Set([...pegados, deKuper].filter(Boolean))) {
   const d = await info(t);
   if (!d.ok) { di(`✖ Un token pegado no sirve: ${d.error || 'no es válido'}`); continue; }
   if (d.vence) { di(`✖ El token pegado de "${d.app}" vence el ${new Date(d.vence * 1000).toISOString().slice(0, 10)}. Genera otro que no venza (Never). No lo usé.`); continue; }
@@ -20,7 +22,7 @@ for (const t of pegados) {
     const lee = (fields) => graphCall('GET', 'me/accounts', { fields, limit: '100' }, t);
     // Una app solo de Messenger puede no tener permiso para ver el Instagram ligado: se leen las páginas sin ese dato.
     let r = await lee('id,name,access_token,instagram_business_account{id,username}').catch(() => lee('id,name,access_token')), n = 0;
-    for (;;) { for (const p of r.data || []) { paginas.push(p); n++; } if (!r.paging?.next || n > 500) break; r = await (await fetch(r.paging.next)).json(); }
+    for (;;) { for (const p of r.data || []) { paginas.push({ ...p, pegado: pegados.includes(t) }); n++; } if (!r.paging?.next || n > 500) break; r = await (await fetch(r.paging.next)).json(); }
     di(`Token de "${d.app}": ve ${n} página(s).`);
   } catch (e) { di(`✖ No pude leer las páginas del token de "${d.app}": ${corto(e)}`); }
 }
@@ -34,7 +36,7 @@ async function marca(m) {
   const page = meta.page_id || suyas[0]?.id, ig = suyas.find((x) => x.instagram_business_account)?.instagram_business_account.id || meta.ig_user_id;
   if (!page) return di(`✖ ${n}: sin página de Facebook conectada`);
   const cands = [];
-  for (const t of new Set([...suyas.map((x) => x.access_token), meta.page_token_dm, meta.page_token_ig, meta.page_token].filter(Boolean))) { const d = await info(t); if (d.ok && !d.vence) cands.push(d); }
+  for (const t of new Set([...suyas.map((x) => x.access_token), meta.page_token_dm, meta.page_token_ig, meta.page_token, meta.page_token_respaldo].filter(Boolean))) { const d = await info(t); if (d.ok && !d.vence) cands.push(d); }
   if (!cands.length) return di(`✖ ${n}: ningún token vigente (falta que nos den acceso a su página)`);
   // Messenger: la lista de permisos de Meta no siempre dice lo que pasa en la práctica. Si no lo marca aprobado, se prueba de verdad con
   // "escribiendo…" (no manda ningún mensaje) en el chat más reciente de esa página; si Meta lo acepta, ese token sirve.
@@ -58,25 +60,36 @@ async function marca(m) {
         else await pruebaMessenger(d.token);
         await graphCall('POST', `${page}/subscribed_apps`, { subscribed_fields: 'messages,messaging_postbacks,messaging_referrals' }, d.token);
         return { d, probado: !listado };
-      } catch (e) { motivo = `${/^con /.test(motivo) ? `${motivo} · ` : ''}con "${d.app}": ${/pages_messaging|code 10\)/.test(e.message) ? 'Meta no deja contestarle al público' : corto(e)}`; }
+      } catch (e) { motivo = `${/^con /.test(motivo) ? `${motivo} · ` : ''}con "${d.app}": ${/pages_messaging|code 10\)/.test(e.message) ? `Meta no deja contestarle al público (${corto(e).slice(0, 90)})` : corto(e)}`; }
     }
     return { motivo };
   };
-  const fb = await elige('pages_messaging', 'messenger', 'page'), inst = ig ? await elige('instagram_manage_messages', 'instagram', 'instagram') : { motivo: 'no tiene Instagram ligado a su página' };
-  di(`${fb.d && inst.d ? '✔' : fb.d || inst.d ? '⚠' : '✖'} ${n}\n   Messenger: ${fb.d ? `listo con "${fb.d.app}"${fb.probado ? ' (Meta aceptó la prueba en el chat más reciente)' : ''}` : fb.motivo}\n   Instagram: ${inst.d ? `listo con "${inst.d.app}"` : inst.motivo}`);
-  if (!fb.d && !inst.d) return;
+  // Fat Bastard sale en la revisión de Meta con la app de Kuper: su app principal no se cambia, solo se le agrega el respaldo (--todas: sí se cambia).
+  const quieta = m.slug === 'amg-fatbastard' && !process.argv.includes('--todas');
+  const fb = quieta ? { motivo: 'sigue con la app de Kuper hasta que Meta conteste la revisión' } : await elige('pages_messaging', 'messenger', 'page'), inst = ig ? await elige('instagram_manage_messages', 'instagram', 'instagram') : { motivo: 'no tiene Instagram ligado a su página' };
+  di(`${quieta ? '•' : fb.d && inst.d ? '✔' : fb.d || inst.d ? '⚠' : '✖'} ${n}\n   Messenger: ${fb.d ? `listo con "${fb.d.app}"${fb.probado ? ' (Meta aceptó la prueba en el chat más reciente)' : ''}` : fb.motivo}\n   Instagram: ${inst.d ? `listo con "${inst.d.app}"` : inst.motivo}`);
+  // Sin uno de los dos, ese canal se queda con el token de siempre.
+  const sirve = cands.map((d) => d.token), actual = [meta.page_token_dm, meta.page_token].find((t) => sirve.includes(t)) || '';
+  // Respaldo: token de la app propia de AMG. Si Meta rechaza a la app principal por permiso, el agente contesta con este.
+  const propios = [];
+  for (const t of new Set([...suyas.filter((x) => x.pegado).map((x) => x.access_token), meta.page_token_respaldo].filter(Boolean))) { const d = await info(t); if (d.ok && !d.vence && d.scopes.includes('pages_messaging')) propios.push(d); }
+  const principal = fb.d?.token || actual, idPrincipal = principal ? (await info(principal)).id : '', resp = propios.find((d) => d.id !== idPrincipal) || null;
+  if (resp) {
+    let como = '';
+    try { await graphCall('POST', `${page}/subscribed_apps`, { subscribed_fields: 'messages,messaging_postbacks,messaging_referrals' }, resp.token); } catch (e) { como = `no se pudo conectar a la página: ${corto(e)}`; }
+    if (!como) try { await pruebaMessenger(resp.token); como = 'Meta aceptó la prueba en el chat más reciente'; } catch (e) { como = /^no hay un chat/.test(e.message) ? 'puesto; sin chat de hoy para probarlo' : `Meta lo rechazó: ${corto(e)}\n      (casi siempre es porque la app no está publicada; en cuanto se publique contesta solo, sin correr esto otra vez)`; }
+    di(`   Respaldo de Messenger con "${resp.app}": ${como}`);
+  }
+  const msg = principal || resp?.token || '', igt = inst.d?.token || (sirve.includes(meta.page_token_ig) ? meta.page_token_ig : '') || msg;
+  if (!msg || (!fb.d && !inst.d && !resp)) return;
   const puerto = Number((cr.agente_url || '').match(/^http:\/\/127\.0\.0\.1:(\d+)/)?.[1]) || 0;
   if (!puerto) return di('   ⚠ todavía no tiene su agente instalado en este servidor; no guardé nada');
-  // Sin uno de los dos, ese canal se queda con el token de siempre.
-  const actual = meta.page_token_dm || meta.page_token, msg = fb.d?.token || actual, igt = inst.d?.token || meta.page_token_ig || actual;
-  db.updateClient(c.id, { credentials: { ...cr, meta: { ...meta, page_id: page, ...(ig ? { ig_user_id: ig } : {}), page_token_dm: msg, page_token_ig: igt } },
+  const respaldo = resp && resp.token !== msg ? resp.token : '';
+  db.updateClient(c.id, { credentials: { ...cr, meta: { ...meta, page_id: page, ...(ig ? { ig_user_id: ig } : {}), page_token_dm: msg, page_token_ig: igt, ...(respaldo ? { page_token_respaldo: respaldo } : {}) } },
     config: { ...c.config, mensajes_directos: { ...(c.config.mensajes_directos || {}), reenviar: true } } });
-  return { nombre: n, puerto, token: msg, ig: igt };
+  return { nombre: n, puerto, token: msg, ig: igt, respaldo };
 }
 const out = [];
-// Fat Bastard sale en los videos de la revisión de Meta con la app de Kuper: no se mueve hasta que Meta conteste (después: --todas).
-const ESPERAN = process.argv.includes('--todas') ? [] : ['amg-fatbastard'];
-for (const m of marcas) { if (ESPERAN.includes(m.slug)) { di(`• ${m.nombre}: no la toqué; se queda con la app de Kuper hasta que Meta conteste la revisión`); continue; }
-  const r = await marca(m).catch((e) => di(`✖ ${m.nombre}: ${corto(e)}`)); if (r) out.push(r); }
+for (const m of marcas) { const r = await marca(m).catch((e) => di(`✖ ${m.nombre}: ${corto(e)}`)); if (r) out.push(r); }
 process.stdout.write(`\n@@${JSON.stringify(out)}\n`);
 process.exit(0);
