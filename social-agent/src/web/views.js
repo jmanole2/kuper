@@ -3,7 +3,7 @@ import { LINEAS } from '../animator/lineas.js';
 import { proximas } from '../fechas.js';
 import path from 'node:path';
 import { html, raw, esc, page } from './html.js';
-import { STATUS, PLATFORMS, LEAD_ESTADOS, ultimaHistoria, clientCredentials } from '../db.js';
+import { STATUS, PLATFORMS, LEAD_ESTADOS, ultimaHistoria, clientCredentials, contarLeads } from '../db.js';
 import { etiquetaCampana } from '../campanas.js';
 import * as CAMP from '../campanas.js';
 import { localDate, localTime } from '../schedule.js';
@@ -347,6 +347,7 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   const fl = filtros || {};
   const dia = (s) => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date(String(s).replace(' ', 'T') + 'Z'));
   const noContestado = (l) => !!ultimos[l.id]?.pendiente;
+  const totalLista = leads.length;
   if (filtros) {
     if (fl.estado === 'no_contestados') leads = leads.filter(noContestado);
     if (fl.estado === 'mios') leads = leads.filter((l) => fl.yo && l.asignado_id === fl.yo);
@@ -379,8 +380,9 @@ export function leadsSection(client, leads, chats, base, { campanaSel = '', urlL
   const leadsVista = estSel ? leads.filter((l) => l.estado === estSel) : leads;
   const urlConEstado = (k) => { const u = new URLSearchParams(); if (campanaSel) u.set('campana', campanaSel); if (verAjenas) u.set('ajenas', '1'); for (const [c, v] of [['ver', fl.estado], ['desde', fl.desde], ['hasta', fl.hasta], ['etapa', fl.etapa], ['t', fl.t], ['est', k]]) if (v) u.set(c, v);
     const q = u.toString(); return `${urlLeads.split('?')[0]}${q ? `?${q}` : ''}`; };
+  const cortada = totalLista >= 1000 ? contarLeads(client.id) : 0;
   const chatsUI = filtros && base; // panel de la marca: en celular va la lista de chats
-  return html`${chatsUI ? raw(`<style>${LDS_CSS}</style><div class="lds${campanaSel || verAjenas ? ' sel' : ''}">`) : ''}${aviso ? html`<div class="okmsg">${aviso}</div>` : ''}<div class="pie">${ajenasUI(client, base, urlLeads, campanaSel, verAjenas)}</div>${filtrosUI}<div class="row spread pie" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
+  return html`${chatsUI ? raw(`<style>${LDS_CSS}</style><div class="lds${campanaSel || verAjenas ? ' sel' : ''}">`) : ''}${aviso ? html`<div class="okmsg">${aviso}</div>` : ''}${cortada > totalLista ? html`<p class="muted small">Se muestran los ${totalLista.toLocaleString('es-MX')} más recientes de ${cortada.toLocaleString('es-MX')}. Para tenerlos todos, usa Descargar CSV.</p>` : ''}<div class="pie">${ajenasUI(client, base, urlLeads, campanaSel, verAjenas)}</div>${filtrosUI}<div class="row spread pie" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
     <div class="pills" style="margin:0">${campanas.length > 1 || campanaSel ? html`<a class="${campanaSel ? '' : 'on'}" href="${urlLeads}">Todas <em>${Object.values(conteo).reduce((a, b) => a + b, 0)}</em></a>${campanas.map(([c, n]) => html`<a class="${c === campanaSel ? 'on' : ''}" href="${urlLeads}${sep}campana=${encodeURIComponent(c)}">${c} <em>${n}</em></a>`)}` : ''}</div>
     ${leads.length ? html`<a class="btn btn-warn" href="${base}/leads.csv${campanaSel ? `?campana=${encodeURIComponent(campanaSel)}` : ''}">Descargar CSV</a>` : ''}
   </div>

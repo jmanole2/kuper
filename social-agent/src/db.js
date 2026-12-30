@@ -600,6 +600,8 @@ export function listLeads(clientId, { estado, limit = 300, ajenas = false } = {}
   return getDb().prepare(`SELECT *, ${act} AS actividad_at FROM leads WHERE client_id = ? AND ajena = ${ajenas ? 1 : 0} ${estado ? 'AND estado = ?' : ''} ORDER BY actividad_at DESC LIMIT ?`)
     .all(...[clientId, ...(estado ? [estado] : []), limit]);
 }
+/** Cuántos leads tiene la marca (la lista de la pantalla trae solo los más recientes). */
+export const contarLeads = (clientId) => getDb().prepare('SELECT COUNT(*) n FROM leads WHERE client_id = ? AND ajena = 0').get(clientId).n;
 /** Nombres de campaña, conjunto y anuncio leídos de Meta para todos los leads de ese anuncio. */
 export const setNombresAnuncio = (clientId, anuncioId, { campana, conjunto, anuncio }) => getDb()
   .prepare('UPDATE leads SET campana = COALESCE(?, campana), conjunto = COALESCE(?, conjunto), anuncio = COALESCE(?, anuncio) WHERE client_id = ? AND anuncio_id = ?')

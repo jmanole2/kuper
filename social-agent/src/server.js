@@ -734,7 +734,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     const p = await pulse(db.listClients(), { clientId: req.client.id, conCitas: false });
     res.json({ ...p, feedHtml: feedHtml(p.feed) });
   });
-  appR.get('/posts', async (req, res) => res.send(V.appPostsPage(req.client, await withTikTokInfo(req.client, appPosts(req.client)), String(req.query.t || ''), db.listLeads(req.client.id).length,
+  appR.get('/posts', async (req, res) => res.send(V.appPostsPage(req.client, await withTikTokInfo(req.client, appPosts(req.client)), String(req.query.t || ''), db.contarLeads(req.client.id),
     cuota(req.client), req.query.ok === 'extra' ? 'Listo, el agente ya está creando tu publicación extra. En unos minutos aparece en "Por revisar".'
       : req.query.ok === 'tema' ? 'Listo, tu idea quedó en la lista: la usamos en tu próxima publicación.' : String(req.query.error || '').slice(0, 200))));
   appR.param('pid', (req, res, next, id) => {
@@ -759,7 +759,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   appR.get('/leads', (req, res) => {
     const q = (k, n = 80) => String(req.query[k] || '').slice(0, n);
     const filtros = { estado: q('ver', 20), est: q('est', 20), desde: q('desde', 10), hasta: q('hasta', 10), etapa: q('etapa', 120), t: q('t'), yo: req.sesion?.user?.id || null };
-    res.send(V.appLeadsPage(req.client, db.listLeads(req.client.id, { ajenas: req.query.ajenas === '1' }), db.leadMessageCounts(req.client.id), appPosts(req.client), String(req.query.campana || ''),
+    res.send(V.appLeadsPage(req.client, db.listLeads(req.client.id, { ajenas: req.query.ajenas === '1', limit: 1000 }), db.leadMessageCounts(req.client.id), appPosts(req.client), String(req.query.campana || ''),
       { verAjenas: req.query.ajenas === '1', aviso: String(req.query.aviso || '').slice(0, 200), filtros, ultimos: db.ultimosMensajes(req.client.id), enChats: filtros.t ? db.buscarEnChats(req.client.id, filtros.t) : null }));
   });
   appR.get('/leads.csv', servicio('chat'), (req, res) => enviarCsv(req, res));
@@ -797,7 +797,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   appR.get('/citas', async (req, res) => {
     const cfg = agenda.agendaCfg(req.client), view = { agendaCfg: cfg, todo: req.query.todo === '1' };
     try { view.citas = cfg.calendar_id ? agenda.groupRecurring(await agenda.upcomingEvents(cfg.calendar_id)) : null; } catch { view.citasError = 'No pudimos leer la agenda en este momento.'; }
-    res.send(V.appCitasPage(req.client, view, appPosts(req.client), db.listLeads(req.client.id).length));
+    res.send(V.appCitasPage(req.client, view, appPosts(req.client), db.contarLeads(req.client.id)));
   });
   appR.get('/reporte', (req, res) => {
     const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : metricas.mesActual();
@@ -1002,7 +1002,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
   });
 
   const clientView = (c, error, notice, posts, view = {}) => V.clientFormPage(c, {
-    error, notice, leadsCount: db.listLeads(c.id).length, billing: db.getBilling(c.id), ...view, competitors: db.listCompetitors(c.id), report: db.latestCompetitorReport(c.id),
+    error, notice, leadsCount: db.contarLeads(c.id), billing: db.getBilling(c.id), ...view, competitors: db.listCompetitors(c.id), report: db.latestCompetitorReport(c.id),
     posts: posts || db.listPosts({ clientId: c.id, limit: 400 }), creds: db.clientCredentials(c), keywordReplies: db.keywordReplies(c.id),
   });
 
@@ -1028,7 +1028,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       return res.send(reportePage(req.client, metricas.resumenMes(req.client, mes), { base: `/admin/clientes/${req.client.id}?tab=reporte&`, meses: metricas.ultimosMeses(), side: V.adminSide() }));
     }
     const view = { tab: String(req.query.tab || 'posts'), filtro: String(req.query.f || ''), red: String(req.query.red || '') };
-    if (view.tab === 'leads') { view.verAjenas = req.query.ajenas === '1'; view.aviso = String(req.query.aviso || '').slice(0, 200); view.leads = db.listLeads(req.client.id, { ajenas: view.verAjenas }); view.chats = db.leadMessageCounts(req.client.id); view.campanaSel = String(req.query.campana || ''); }
+    if (view.tab === 'leads') { view.verAjenas = req.query.ajenas === '1'; view.aviso = String(req.query.aviso || '').slice(0, 200); view.leads = db.listLeads(req.client.id, { ajenas: view.verAjenas, limit: 1000 }); view.chats = db.leadMessageCounts(req.client.id); view.campanaSel = String(req.query.campana || ''); }
     if (view.tab === 'ventas') { view.prospectos = prospeccion.listar(req.client.id); view.ventasActivo = prospeccion.activo(req.client.id); view.placesListo = !!config.googlePlacesKey; }
     if (view.tab === 'blog') return res.redirect(`/admin/clientes/${req.client.id}/blog`);
     if (view.tab === 'comentarios') return res.redirect(`/admin/clientes/${req.client.id}/comentarios`);
