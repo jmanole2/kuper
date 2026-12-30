@@ -73,8 +73,10 @@ export function importar(client, mensajes) {
   d.exec('BEGIN');
   try {
     for (const [telefono, lista] of porTel) {
-      const antes = d.prepare('SELECT id FROM leads WHERE client_id = ? AND telefono = ?').get(client.id, telefono);
+      const antes = d.prepare('SELECT id, updated_at FROM leads WHERE client_id = ? AND telefono = ?').get(client.id, telefono);
       const lead = db.upsertLead(client.id, { telefono, origen: 'whatsapp', ...(antes ? {} : { nombre: nombres[telefono] || undefined }) });
+      // Copiar mensajes viejos no es actividad: el lead conserva su lugar en la lista.
+      if (antes) d.prepare('UPDATE leads SET updated_at = ? WHERE id = ?').run(antes.updated_at, lead.id);
       if (!antes) leadsNuevos++;
       else if (!String(lead.nombre || '').trim() && nombres[telefono]) d.prepare('UPDATE leads SET nombre = ? WHERE id = ?').run(nombres[telefono], lead.id);
       const previos = d.prepare('SELECT * FROM lead_mensajes WHERE lead_id = ? ORDER BY id').all(lead.id);
@@ -115,3 +117,7 @@ export function procesar(client, { field, value } = {}) {
   }
   return { ignorado: true };
 }
+
+/** Reacomoda la lista por la fecha real del último mensaje (para historiales copiados antes de este arreglo). */
+export const reordenar = (clientId) => db.getDb().prepare(`UPDATE leads SET updated_at = (SELECT MAX(created_at) FROM lead_mensajes m WHERE m.lead_id = leads.id)
+  WHERE client_id = ? AND updated_at > (SELECT MAX(created_at) FROM lead_mensajes m WHERE m.lead_id = leads.id)`).run(clientId).changes;
