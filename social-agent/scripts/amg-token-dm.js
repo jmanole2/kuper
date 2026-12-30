@@ -4,6 +4,7 @@
 // así que NO se corre a mano. Cada token se prueba antes de guardarse; el de comentarios (page_token) no se toca.
 import { readFileSync } from 'node:fs';
 import * as db from '../src/db.js';
+import { config } from '../src/config.js';
 import { graphCall } from '../src/publishers/meta.js';
 import { corto, info } from './meta-permisos.js';
 
@@ -12,17 +13,26 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/\p{Diacritic}/gu, 
 const pegados = readFileSync(0, 'utf8').split('\n').map((x) => x.replace(/["'\s]/g, '')).filter(Boolean);
 db.openDb();
 const paginas = [];
+/** Token de una persona (Graph API Explorer, dura horas) → token largo; los de sus páginas ya no vencen. Solo con la app de Kuper. */
+async function alargar(t, d) {
+  if (d.id !== String(config.whatsappApp.id) || !config.whatsappApp.secret) return '';
+  const q = new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: config.whatsappApp.id, client_secret: config.whatsappApp.secret, fb_exchange_token: t });
+  return (await (await fetch(`https://graph.facebook.com/${config.whatsappApp.graph}/oauth/access_token?${q}`, { signal: AbortSignal.timeout(15000) })).json().catch(() => ({}))).access_token || '';
+}
 // El token guardado de Kuper también dice qué páginas de AMG ya nos compartieron (p. ej. Muy Gallito, para su Instagram).
 const kuper = db.listClients().find((x) => x.slug === 'kuper-media'), deKuper = kuper && db.clientCredentials(kuper).meta?.ads_token;
-for (const t of new Set([...pegados, deKuper].filter(Boolean))) {
+for (let t of new Set([...pegados, deKuper].filter(Boolean))) {
   const d = await info(t);
   if (!d.ok) { di(`✖ Un token pegado no sirve: ${d.error || 'no es válido'}`); continue; }
-  if (d.vence) { di(`✖ El token pegado de "${d.app}" vence el ${new Date(d.vence * 1000).toISOString().slice(0, 10)}. Genera otro que no venza (Never). No lo usé.`); continue; }
+  const persona = !!d.vence, largo = persona ? await alargar(t, d).catch(() => '') : '';
+  if (persona && !largo) { di(`✖ El token pegado de "${d.app}" vence el ${new Date(d.vence * 1000).toISOString().slice(0, 10)}. Genera otro que no venza (Never). No lo usé.`); continue; }
+  const esPegado = pegados.includes(t) && !persona;
+  if (largo) t = largo;
   try {
     const lee = (fields) => graphCall('GET', 'me/accounts', { fields, limit: '100' }, t);
     // Una app solo de Messenger puede no tener permiso para ver el Instagram ligado: se leen las páginas sin ese dato.
     let r = await lee('id,name,access_token,instagram_business_account{id,username}').catch(() => lee('id,name,access_token')), n = 0;
-    for (;;) { for (const p of r.data || []) { paginas.push({ ...p, pegado: pegados.includes(t) }); n++; } if (!r.paging?.next || n > 500) break; r = await (await fetch(r.paging.next)).json(); }
+    for (;;) { for (const p of r.data || []) { paginas.push({ ...p, pegado: esPegado, persona }); n++; } if (!r.paging?.next || n > 500) break; r = await (await fetch(r.paging.next)).json(); }
     di(`Token de "${d.app}": ve ${n} página(s).`);
   } catch (e) { di(`✖ No pude leer las páginas del token de "${d.app}": ${corto(e)}`); }
 }
@@ -36,7 +46,7 @@ async function marca(m) {
   const page = meta.page_id || suyas[0]?.id, ig = suyas.find((x) => x.instagram_business_account)?.instagram_business_account.id || meta.ig_user_id;
   if (!page) return di(`✖ ${n}: sin página de Facebook conectada`);
   const cands = [];
-  for (const t of new Set([...suyas.map((x) => x.access_token), meta.page_token_dm, meta.page_token_ig, meta.page_token, meta.page_token_respaldo].filter(Boolean))) { const d = await info(t); if (d.ok && !d.vence) cands.push(d); }
+  for (const t of new Set([...suyas.filter((x) => !x.persona).map((x) => x.access_token), meta.page_token_dm, meta.page_token_ig, meta.page_token, meta.page_token_respaldo, ...suyas.filter((x) => x.persona).map((x) => x.access_token)].filter(Boolean))) { const d = await info(t); if (d.ok && !d.vence) cands.push(d); }
   if (!cands.length) return di(`✖ ${n}: ningún token vigente (falta que nos den acceso a su página)`);
   // Messenger: la lista de permisos de Meta no siempre dice lo que pasa en la práctica. Si no lo marca aprobado, se prueba de verdad con
   // "escribiendo…" (no manda ningún mensaje) en el chat más reciente de esa página; si Meta lo acepta, ese token sirve.
@@ -80,7 +90,7 @@ async function marca(m) {
     if (!como) try { await pruebaMessenger(resp.token); como = 'Meta aceptó la prueba en el chat más reciente'; } catch (e) { como = /^no hay un chat/.test(e.message) ? 'puesto; sin chat de hoy para probarlo' : `Meta lo rechazó: ${corto(e)}\n      (casi siempre es porque la app no está publicada; en cuanto se publique contesta solo, sin correr esto otra vez)`; }
     di(`   Respaldo de Messenger con "${resp.app}": ${como}`);
   }
-  const msg = principal || resp?.token || '', igt = inst.d?.token || (sirve.includes(meta.page_token_ig) ? meta.page_token_ig : '') || msg;
+  const msg = principal || resp?.token || inst.d?.token || '', igt = inst.d?.token || (sirve.includes(meta.page_token_ig) ? meta.page_token_ig : '') || msg;
   if (!msg || (!fb.d && !inst.d && !resp)) return;
   const puerto = Number((cr.agente_url || '').match(/^http:\/\/127\.0\.0\.1:(\d+)/)?.[1]) || 0;
   if (!puerto) return di('   ⚠ todavía no tiene su agente instalado en este servidor; no guardé nada');
