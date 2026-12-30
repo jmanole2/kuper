@@ -89,6 +89,13 @@ const COMERCIAL = /promo|descuento|oferta|precio|venta|vender|paquete|cupon|reba
 /** ¿El tema pedido es un saludo, una fecha o un aviso (no un post de venta)? */
 export const esSaludo = (tema) => { const t = norm(tema); return SALUDO.test(t) && !COMERCIAL.test(t); };
 
+/** El formato que la persona escribió en el tema ("haz un video de…", "… en carrusel"), o null. */
+export function formatoPedido(tema) {
+  const t = norm(tema), N = '(videos?|reels?|animacion|carrusel|imagen|foto)';
+  const m = t.match(new RegExp(`^(?:(?:haz|hazme|hacer|crea|creame|genera|quiero|dame)\\s+)?(?:(?:un|una|el|la)\\s+)?${N}\\b`)) || t.match(new RegExp(`\\b(?:en|como|formato)\\s+(?:un\\s+|una\\s+)?${N}\\W*$`));
+  return !m ? null : m[1] === 'carrusel' ? 'carrusel' : /^(imagen|foto)$/.test(m[1]) ? 'imagen_estatica' : 'video_animado';
+}
+
 function elegirAccion({ perfil, plataforma, previas, pilar, tema, especial, rand }) {
   if (especial) return 'ninguna';
   const kw = perfil?.palabra_clave_cta;
@@ -150,7 +157,7 @@ export function formulaDe(salida) {
  * Receta del siguiente post. `historial`: lo reciente del cliente (más nuevo primero), con
  * { plataforma, pilar, tipo_post, estructura, formato, formula }.
  */
-export function elegirReceta({ perfil, plataforma, historial = [], formatosPermitidos, tema, rand = Math.random }) {
+export function elegirReceta({ perfil, plataforma, historial = [], formatosPermitidos, tema, formato, rand = Math.random }) {
   const previas = historial.filter((h) => h.plataforma === plataforma);
   const receta = {};
   const especial = esSaludo(tema);
@@ -210,8 +217,12 @@ export function elegirReceta({ perfil, plataforma, historial = [], formatosPermi
   if (receta.accion !== 'palabra' && !tocaEstrella(perfil, `${receta.pilar || ''} ${tema || ''}`)) receta.sin_estrella = estrellaDe(perfil);
   if (especial) {
     receta.especial = true;
-    if (opciones.includes('imagen_estatica')) receta.formato = 'imagen_estatica'; else if (opciones.includes('video_animado')) receta.formato = 'video_animado';
+    // Con línea gráfica los saludos van en video (el diseño ya trae la animación); sin ella, en imagen.
+    if (perfil?.lineas_graficas?.length && opciones.includes('video_animado')) receta.formato = 'video_animado';
+    else if (opciones.includes('imagen_estatica')) receta.formato = 'imagen_estatica'; else if (opciones.includes('video_animado')) receta.formato = 'video_animado';
   }
+  const pedido = formato || formatoPedido(tema);
+  if (pedido && opciones.includes(pedido)) receta.formato = pedido;
   // Con tema pedido manda el tema: la estructura, el tipo y el gancho los elige el redactor.
   if (tema) { delete receta.estructura; delete receta.tipo_post; delete receta.formulas; }
   return receta;

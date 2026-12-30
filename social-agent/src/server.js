@@ -57,6 +57,7 @@ import * as sitioweb from './sitioweb.js';
 import * as ayuda from './ayuda.js';
 import * as pruebasAgente from './pruebas-agente.js';
 import * as anuncios from './anuncios.js';
+import * as fechas from './fechas.js';
 import * as carritos from './carritos.js';
 import * as pedidos from './pedidos.js';
 import * as atribucion from './atribucion.js';
@@ -1347,6 +1348,15 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     res.redirect(`/admin/clientes/${req.client.id}`);
   });
 
+  // "Fechas que vienen": post de esa fecha, programado para ese día.
+  admin.post('/clientes/:cid/fecha', (req, res) => {
+    const f = fechas.proximas().find((x) => x.fecha === req.body.fecha), formato = String(req.body.formato || '');
+    const plataforma = ['instagram', 'facebook'].find((p) => req.client.config[p]?.activo && !(p === 'facebook' && req.client.config.facebook.reusar_instagram));
+    if (!f || !plataforma || !['video_animado', 'carrusel', 'imagen_estatica'].includes(formato)) return res.status(400).send(clientView(req.client, 'No se pudo crear: esa fecha ya pasó o la marca no tiene Instagram ni Facebook activos.'));
+    pipe.enqueue(`gen-${req.client.id}-${plataforma}-${Date.now()}`, () =>
+      pipe.generateForPlatform(req.client.id, plataforma, { force: true, tema: f.tema, formato, fecha: f.fecha }).catch(() => {}));
+    res.redirect(`/admin/clientes/${req.client.id}`);
+  });
   admin.post('/clientes/:cid/temas', (req, res) => { // desde Competencia: "Usar este tema"
     try { pipe.agregarTema(req.client.id, req.body.tema); res.redirect(`/admin/clientes/${req.client.id}?tab=competencia`); }
     catch (e) { res.status(400).send(clientView(req.client, e.message, undefined, undefined, { tab: 'competencia' })); }

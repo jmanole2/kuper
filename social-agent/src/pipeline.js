@@ -73,14 +73,14 @@ function menosUsados(client, historial) {
   return [...usos.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5).map(([n]) => n);
 }
 
-function buildInput(client, plataforma, { feedback, postId, tema, previa } = {}) {
-  const slot = slotFor(client, plataforma);
+function buildInput(client, plataforma, { feedback, postId, tema, previa, formato, fecha } = {}) {
+  const slot = fecha ? { ...slotFor(client, plataforma), fecha } : slotFor(client, plataforma);
   const historial = db.recentHistory(client.id, { excludeId: postId }).map((h) => {
     let salida = null; try { salida = JSON.parse(h.salida_json || 'null'); } catch {}
     return { plataforma: h.plataforma, pilar: h.pilar, tipo_post: h.tipo_post, estructura: h.estructura, formato: h.formato, tema: h.tema, fecha: h.fecha?.slice(0, 10), accion: accionDe(salida), ...resumenGuion(salida) };
   });
   // Al aplicar cambios del cliente no se impone receta: se respeta lo que pidió.
-  const receta = feedback ? null : elegirReceta({ perfil: client.perfil, plataforma, historial, formatosPermitidos: platformCfg(client, plataforma).formatos, tema });
+  const receta = feedback ? null : elegirReceta({ perfil: client.perfil, plataforma, historial, formatosPermitidos: platformCfg(client, plataforma).formatos, tema, formato });
   // Los textos de prueba (MOCK_LLM) son fijos: no pueden esquivar temas agotados.
   if (receta && config.mockLlm) { delete receta.evitar; delete receta.recientes; delete receta.sin_estrella; delete receta.accion; delete receta.especial; }
   const report = db.latestCompetitorReport(client.id);
@@ -225,11 +225,11 @@ export async function probarTexto(clientId, plataforma, tema = '') {
 }
 
 /** Genera (o regenera con feedback) el contenido de un post existente. */
-async function fillPost(postId, { feedback, tema } = {}) {
+async function fillPost(postId, { feedback, tema, formato, fecha } = {}) {
   db.logEvent({ postId, tipo: 'generando', detalle: feedback ? 'Aplicando cambios del cliente' : 'Claude está escribiendo el post' });
   let post = db.getPost(postId);
   const client = db.getClient(post.client_id);
-  const input = buildInput(client, post.plataforma, { feedback, postId, tema, previa: feedback ? post.salida : null });
+  const input = buildInput(client, post.plataforma, { feedback, postId, tema, formato, fecha, previa: feedback ? post.salida : null });
   // Al regenerar se respeta la fecha que ya tenía el post.
   if (feedback && post.scheduled_at) input.fechaCalculada = input.historial.fecha_calculada = localDate(post.scheduled_at, config.timezone);
   const modo = modoDe(client, post.plataforma);
@@ -289,8 +289,8 @@ function usarTema(clientId, texto) {
   if (i >= 0) db.updateClient(clientId, { config: { ...client.config, temas_pendientes: lista.filter((_, j) => j !== i) } });
 }
 
-/** tema: lo que pidió el cliente para ESTA publicación. Sin tema, la automática toma la primera idea en espera. */
-export async function generateForPlatform(clientId, plataforma, { force = false, tema = '' } = {}) {
+/** formato y fecha (AAAA-MM-DD): opcionales, para las publicaciones de una fecha del calendario. tema: lo que pidió el cliente para ESTA publicación. Sin tema, la automática toma la primera idea en espera. */
+export async function generateForPlatform(clientId, plataforma, { force = false, tema = '', formato, fecha } = {}) {
   const client = db.getClient(clientId);
   if (!client) throw new Error('Cliente no existe');
   if (plataforma === 'tiktok') throw new Error('TikTok publica los videos de Instagram: se crea solo cuando apruebas un Reel.');
@@ -299,7 +299,7 @@ export async function generateForPlatform(clientId, plataforma, { force = false,
   const deLaLista = !tema && temasPendientes(client)[0]?.texto;
   const post = db.createPost({ client_id: clientId, plataforma, status: 'generando' });
   try {
-    const r = await fillPost(post.id, { tema: tema || deLaLista || '' });
+    const r = await fillPost(post.id, { tema: tema || deLaLista || '', formato, fecha });
     if (deLaLista && r?.status !== 'error_generacion') usarTema(clientId, deLaLista);
     return r;
   } catch (e) {

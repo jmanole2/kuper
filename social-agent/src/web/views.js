@@ -1,5 +1,6 @@
 // Vistas: tarjeta de post (compartida), portal del cliente y panel de admin.
 import { LINEAS } from '../animator/lineas.js';
+import { proximas } from '../fechas.js';
 import path from 'node:path';
 import { html, raw, esc, page } from './html.js';
 import { STATUS, PLATFORMS, LEAD_ESTADOS, ultimaHistoria, clientCredentials } from '../db.js';
@@ -449,6 +450,7 @@ export function clientFormPage(client, { error, notice, tab = 'posts', filtro = 
   <form method="post" action="/admin/clientes/${client.id}/generar" class="row" style="align-items:flex-end;flex-wrap:wrap;gap:10px">
     <div style="flex:1;min-width:240px"><label>Tema (opcional)</label><input name="tema" maxlength="400" placeholder="Ej. promoción de diciembre, nuevo servicio…"></div>
     ${PLATFORMS.filter((p) => client.config[p]?.activo && !reusa(client, p)).map((p) => html`<button class="btn-accent" name="plataforma" value="${p}">Post para ${PLAT[p]}</button>`)}</form>
+  ${fechasCard(client)}
   ${temasCard(client, `/admin/clientes/${client.id}/temas`)}
   <div class="pills">${FILTROS.map(([k, l, sts]) => html`<a class="${k === fSel[0] ? 'on' : ''}" href="${url({ f: k })}">${l} <em>${count(sts)}</em></a>`)}
     <span style="flex:1"></span>
@@ -950,6 +952,18 @@ const appHero = (client, t, posts = [], leadsN = 0, extra = {}) => hero({
   note: extra.note || null,
 });
 // Ideas de temas que dejó el cliente: la siguiente publicación automática usa la primera.
+/** Fechas que vienen (año nuevo, Reyes…): un clic y el sistema hace el post, programado para ese día. */
+function fechasCard(client) {
+  const red = client.config.instagram?.activo ? 'instagram' : client.config.facebook?.activo ? 'facebook' : null;
+  if (!red) return '';
+  const ok = client.config[red].formatos, F = [['video_animado', 'Hacer video'], ['carrusel', 'Hacer carrusel'], ['imagen_estatica', 'Hacer imagen']].filter(([k]) => !ok?.length || ok.includes(k));
+  const dia = (f) => new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${f}T12:00:00Z`));
+  return html`<div class="card" style="margin:14px 0"><span class="mono">Fechas que vienen</span>
+    <p class="muted small" style="margin:6px 0 10px">El sistema escribe y diseña la publicación, y la deja programada para ese día.</p>
+    ${proximas().map((f) => html`<form method="post" action="/admin/clientes/${client.id}/fecha" class="row spread" style="padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap;gap:8px"><input type="hidden" name="fecha" value="${f.fecha}"><span><b>${f.nombre}</b><br><span class="muted small">${dia(f.fecha)}</span></span>
+      <span class="row" style="gap:6px;flex-wrap:wrap">${F.map(([k, l], i) => html`<button class="${i ? 'btn-warn' : 'btn-accent'}" name="formato" value="${k}" style="padding:6px 12px;font-size:13px">${l}</button>`)}</span></form>`)}</div>`;
+}
+
 function temasCard(client, base) {
   const lista = Array.isArray(client.config?.temas_pendientes) ? client.config.temas_pendientes : [];
   if (!lista.length) return '';
