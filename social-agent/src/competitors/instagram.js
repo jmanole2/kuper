@@ -6,8 +6,10 @@ const FIELDS = 'username,name,biography,followers_count,media_count,' +
   'media.limit(25){caption,like_count,comments_count,timestamp,media_type,media_product_type,permalink}';
 
 export async function fetchCompetitor(meta, handle) {
-  if (!meta?.ig_user_id || !meta?.page_token) throw new Error('Faltan credenciales de Meta (ig_user_id, page_token)');
-  const res = await graphCall('GET', meta.ig_user_id, { fields: `business_discovery.username(${handle}){${FIELDS}}` }, meta.page_token);
+  // competencia_token (scripts/token-competencia.js): si el token de publicar no trae los permisos de consulta.
+  const token = meta?.competencia_token || meta?.page_token;
+  if (!meta?.ig_user_id || !token) throw new Error('Faltan credenciales de Meta (ig_user_id, page_token)');
+  const res = await graphCall('GET', meta.ig_user_id, { fields: `business_discovery.username(${handle}){${FIELDS}}` }, token);
   const bd = res.business_discovery;
   const followers = bd.followers_count || 0;
   const media = (bd.media?.data || []).map((m) => ({
