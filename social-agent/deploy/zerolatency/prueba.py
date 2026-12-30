@@ -69,6 +69,7 @@ def parchar():
     for f, reps in [x for r in falta for x in r.items()]:
         s = sale.get(f) or lee(os.path.join(DEST, 'src', f))
         for a, b in reps:
+            if 'yaRevelado(id)' in a and 'pregunta_ia' not in s: continue  # versión sin la espera de "¿eres una IA?": contesta de una vez
             if s.count(a) != 1: sys.exit('✖ El código del agente cambió en %s (no encontré: %s). No moví nada.' % (f, a.strip()[:70]))
             s = s.replace(a, b)
         sale[f] = s
