@@ -74,6 +74,9 @@ async function marca(m) {
   return { nombre: n, puerto, token: msg, ig: igt };
 }
 const out = [];
-for (const m of marcas) { const r = await marca(m).catch((e) => di(`✖ ${m.nombre}: ${corto(e)}`)); if (r) out.push(r); }
+// Fat Bastard sale en los videos de la revisión de Meta con la app de Kuper: no se mueve hasta que Meta conteste (después: --todas).
+const ESPERAN = process.argv.includes('--todas') ? [] : ['amg-fatbastard'];
+for (const m of marcas) { if (ESPERAN.includes(m.slug)) { di(`• ${m.nombre}: no la toqué; se queda con la app de Kuper hasta que Meta conteste la revisión`); continue; }
+  const r = await marca(m).catch((e) => di(`✖ ${m.nombre}: ${corto(e)}`)); if (r) out.push(r); }
 process.stdout.write(`\n@@${JSON.stringify(out)}\n`);
 process.exit(0);

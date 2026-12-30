@@ -2,7 +2,7 @@
 # AMG: cada agente contesta Messenger e Instagram con la app de Meta que tiene aprobado ese canal (scripts/amg-token-dm.js elige y prueba).
 # Pide tokens nuevos ocultos (o Enter para usar los guardados), actualiza el panel y cada agente, y si uno no arranca regresa lo anterior.
 # Nunca imprime tokens. Copias: .env.antes-token y src/meta.js.antes-dos-apps.
-#   sudo python3 /opt/agente-social/social-agent/deploy/amg-token.py
+#   sudo python3 /opt/agente-social/social-agent/deploy/amg-token.py   (--todas: también Fat Bastard, cuando Meta ya contestó la revisión)
 import getpass, json, os, re, shutil, subprocess, sys, time, urllib.request
 PANEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); NODE = '/opt/agente-social/node/bin/node'
 MARCA = '// dos-apps'
@@ -57,7 +57,7 @@ def main():
         if not t: break
         if not re.fullmatch(r'EAA\w{30,}', t): print('✖ Eso no parece un token de Meta; intenta de nuevo.'); continue
         ts.append(t)
-    r = subprocess.run(['sudo', '-u', 'agente', NODE, '--no-warnings', '--env-file=.env', 'scripts/amg-token-dm.js'], cwd=PANEL, input='\n'.join(ts), stdout=subprocess.PIPE, text=True); del ts
+    r = subprocess.run(['sudo', '-u', 'agente', NODE, '--no-warnings', '--env-file=.env', 'scripts/amg-token-dm.js'] + (['--todas'] if '--todas' in sys.argv else []), cwd=PANEL, input='\n'.join(ts), stdout=subprocess.PIPE, text=True); del ts
     res = re.search(r'^@@(.*)$', r.stdout, re.M)
     if r.returncode or not res: sys.exit('✖ No terminó; los agentes siguen como estaban.')
     print()
