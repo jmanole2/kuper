@@ -17,7 +17,9 @@ for (const t of pegados) {
   if (!d.ok) { di(`✖ Un token pegado no sirve: ${d.error || 'no es válido'}`); continue; }
   if (d.vence) { di(`✖ El token pegado de "${d.app}" vence el ${new Date(d.vence * 1000).toISOString().slice(0, 10)}. Genera otro que no venza (Never). No lo usé.`); continue; }
   try {
-    let r = await graphCall('GET', 'me/accounts', { fields: 'id,name,access_token,instagram_business_account{id,username}', limit: '100' }, t), n = 0;
+    const lee = (fields) => graphCall('GET', 'me/accounts', { fields, limit: '100' }, t);
+    // Una app solo de Messenger puede no tener permiso para ver el Instagram ligado: se leen las páginas sin ese dato.
+    let r = await lee('id,name,access_token,instagram_business_account{id,username}').catch(() => lee('id,name,access_token')), n = 0;
     for (;;) { for (const p of r.data || []) { paginas.push(p); n++; } if (!r.paging?.next || n > 500) break; r = await (await fetch(r.paging.next)).json(); }
     di(`Token de "${d.app}": ve ${n} página(s).`);
   } catch (e) { di(`✖ No pude leer las páginas del token de "${d.app}": ${corto(e)}`); }
