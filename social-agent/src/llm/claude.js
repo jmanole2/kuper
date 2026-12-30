@@ -22,8 +22,13 @@ const COMPETENCIA_SYSTEM = `Eres analista de redes sociales de una agencia de ma
 Recibes datos públicos reales de cuentas de la competencia de un cliente (obtenidos de la API oficial de Instagram) y notas manuales de la agencia.
 Tu trabajo: detectar qué temas, formatos y ganchos generan más interacción en ese nicho, con qué frecuencia publican, y sobre todo qué huecos de oportunidad deja la competencia que el cliente podría ocupar.
 Reglas:
-- Basa todo SOLO en los datos recibidos. No inventes cifras. Si los datos son pocos, dilo en "advertencias".
+- Basa todo SOLO en los datos recibidos. No inventes cifras. No inventes cuentas ni resultados.
 - Calcula el engagement de un post como (likes + comentarios) / seguidores cuando tengas esos datos.
+- "resumen": 2 o 3 frases que digan qué hacer, no una descripción de la muestra.
+- "plan": 5 temas concretos para publicar en los próximos días, del más prometedor al menos. "tema" debe entenderse solo y servir tal cual como encargo ("3 preguntas que hacer antes de contratar una página web"), distinto entre sí y propio del giro del cliente; "formato": Reel, carrusel o imagen; "gancho": máximo 6 palabras; "por_que": una frase con el dato que lo respalda (qué cuenta, qué post, cuánta interacción).
+- Todo en palabras simples, para el dueño del negocio: nada de "engagement", "muestra", "distorsión" ni "API" (di "interacción").
+- "advertencias": normalmente vacío. Solo algo que cambie la decisión (máximo 1, una frase corta). No expliques limitaciones técnicas de los datos.
+- "HORARIOS_CALCULADOS" ya está calculado: no lo contradigas ni propongas otras horas.
 - "posts_destacados": máximo 5, con el permalink tal cual viene en los datos.
 - Escribe en español (México), concreto y accionable.`;
 
@@ -114,10 +119,11 @@ export function renderInput(i) {
     .join('\n\n') + `\n\nGenera el post para ${i.plataforma}.`;
 }
 
-export async function analyzeCompetitors({ perfil, data, notas }) {
+export async function analyzeCompetitors({ perfil, data, notas, horarios = null }) {
   if (config.mockLlm) return mockCompetitors(data);
   const content = `## CLIENTE\n${perfil.cliente} — ${perfil.giro}\nBuyer persona: ${perfil.buyer_persona}\n\n` +
     `## DATOS_COMPETENCIA (API de Instagram)\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`\n\n` +
+    `## HORARIOS_CALCULADOS\n${JSON.stringify(horarios)}\n\n` +
     `## NOTAS_DE_LA_AGENCIA\n${notas || 'Ninguna.'}`;
   const res = await callClaude({ system: COMPETENCIA_SYSTEM, messages: [{ role: 'user', content }], schema: COMPETITOR_SCHEMA });
   return res.data;

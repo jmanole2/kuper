@@ -1,5 +1,6 @@
 // Servidor web: panel de agencia (/admin), portal de aprobación del cliente (/p/:token)
 // y archivos de medios públicos (/media) que Instagram/Facebook descargan al publicar.
+import { LINEAS } from './animator/lineas.js';
 import * as metaRouter from './metaRouter.js';
 import { esLocal as esAgenteLocal } from './agente.js';
 import nodeCrypto from 'node:crypto';
@@ -102,6 +103,7 @@ export function createApp() {
   app.use(['/admin', '/app', '/entrar', '/salir', '/p', '/agendar'], seg.mismoOrigen);
   app.use('/media', express.static(mediaDir(), { maxAge: '1h', fallthrough: false }));
   // Tipografía del panel (Inter Tight, la misma de los videos), servida localmente.
+  app.use('/lineas', express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'lineas'), { maxAge: '1d', fallthrough: false }));
   app.use('/fonts', express.static(path.join(path.dirname(fileURLToPath(import.meta.resolve('@fontsource/inter-tight/package.json'))), 'files'), { maxAge: '30d', fallthrough: false }));
   app.get('/salud', (_req, res) => res.json({ ok: true }));
   // App instalable (PWA): manifiesto, íconos y service worker (avisos al celular y página sin conexión).
@@ -1306,6 +1308,17 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     db.updateClient(req.client.id, { perfil: { ...req.client.perfil, paletas: parsePaletas(req.body.paletas) } });
     res.redirect(`/admin/clientes/${req.client.id}?tab=config`);
   });
+  admin.post('/clientes/:cid/lineas', (req, res) => {
+    const lineas = [].concat(req.body.linea || []).filter((l) => Object.hasOwn(LINEAS, l));
+    db.updateClient(req.client.id, { perfil: { ...req.client.perfil, lineas_graficas: lineas } });
+    res.redirect(`/admin/clientes/${req.client.id}?tab=config#lineas`);
+  });
+  // Desde Competencia: publicar a la hora recomendada (vale para los posts nuevos).
+  admin.post('/clientes/:cid/hora-instagram', (req, res) => {
+    const hora = String(req.body.hora || '');
+    if (/^([01]\d|2[0-3]):00$/.test(hora)) db.updateClient(req.client.id, { config: { ...req.client.config, instagram: { ...(req.client.config.instagram || {}), hora } } });
+    res.redirect(`/admin/clientes/${req.client.id}?tab=competencia`);
+  });
   admin.post('/clientes/:cid/vetados', (req, res) => {
     const vetados = [...new Set(String(req.body.vetados || '').split(/\r?\n/).map((s) => s.trim().slice(0, 80)).filter(Boolean))].slice(0, 40);
     db.updateClient(req.client.id, { perfil: { ...req.client.perfil, temas_vetados: vetados } });
@@ -1334,6 +1347,10 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     res.redirect(`/admin/clientes/${req.client.id}`);
   });
 
+  admin.post('/clientes/:cid/temas', (req, res) => { // desde Competencia: "Usar este tema"
+    try { pipe.agregarTema(req.client.id, req.body.tema); res.redirect(`/admin/clientes/${req.client.id}?tab=competencia`); }
+    catch (e) { res.status(400).send(clientView(req.client, e.message, undefined, undefined, { tab: 'competencia' })); }
+  });
   admin.post('/clientes/:cid/temas/:i/quitar', (req, res) => { pipe.quitarTema(req.client.id, Number(req.params.i)); res.redirect(`/admin/clientes/${req.client.id}`); });
 
   admin.param('pid', (req, res, next, id) => {
@@ -1979,8 +1996,9 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     const OK = { cuenta: 'Guardado.', recomendado: 'Listo: la IA revisó tus anuncios.' };
     const vista = async (req, res, extra = {}) => {
       const dias = [7, 30, 90].includes(Number(req.query.dias)) ? Number(req.query.dias) : 30;
-      const rend = await anuncios.rendimiento(req.client, { dias });
-      res.status(extra.error ? 400 : 200).send(V.anunciosPage(req.client, { rend, aj: anuncios.ajustes(req.client), listo: anuncios.listo(req.client), ia: anuncios.ultimasRecomendaciones(req.client),
+      // La lista de cuentas es solo para Kuper: su token puede ver cuentas de otros clientes.
+      const [rend, cuentas] = await Promise.all([anuncios.rendimiento(req.client, { dias }), app ? null : anuncios.cuentas(req.client)]);
+      res.status(extra.error ? 400 : 200).send(V.anunciosPage(req.client, { rend, cuentas, aj: anuncios.ajustes(req.client), listo: anuncios.listo(req.client), ia: anuncios.ultimasRecomendaciones(req.client),
         publicos: anuncios.publicos(req.client), SEGMENTOS: anuncios.SEGMENTOS, base: base(req), app, ok: OK[req.query.ok] || (req.query.publico ? `Público listo en Meta: ${String(req.query.publico).slice(0, 120)}` : ''), ...extra }));
     };
     router.get(`${prefix}/anuncios`, (req, res, next) => vista(req, res).catch(next));

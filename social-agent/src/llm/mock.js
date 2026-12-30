@@ -109,6 +109,7 @@ export function mockCompetitors(data) {
     ganchos_efectivos: ['Pregunta directa en la primera línea'],
     frecuencia_publicacion: '3 posts por semana en promedio',
     huecos_oportunidad: ['Nadie explica precios ni procesos'],
+    plan: [{ tema: 'Cuánto cuesta y qué incluye', formato: 'carrusel', gancho: 'Esto cuesta de verdad', por_que: 'Nadie explica precios' }],
     posts_destacados: [],
     advertencias: ['Datos de prueba (MOCK_LLM).'],
   };

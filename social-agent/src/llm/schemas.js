@@ -43,6 +43,7 @@ export const COMPETITOR_SCHEMA = obj({
   ganchos_efectivos: { type: 'array', items: str },
   frecuencia_publicacion: str,
   huecos_oportunidad: { type: 'array', items: str },
+  plan: { type: 'array', items: obj({ tema: str, formato: str, gancho: str, por_que: str }) },
   posts_destacados: {
     type: 'array',
     items: obj({ competidor: str, permalink: str, engagement: str, por_que_funciono: str }),

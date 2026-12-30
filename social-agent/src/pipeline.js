@@ -32,6 +32,8 @@ import { reporteCorreo } from './web/reporte.js';
 import { sendMail } from './notify.js';
 import { notifyClient } from './notify.js';
 import { adaptCaption } from './llm/adapt.js';
+import { elegirLinea } from './animator/lineas.js';
+import { calcular, propios } from './horarios.js';
 import { elegirReceta, erroresReceta, elegirDireccion, resumenGuion, DIRECCIONES, erroresVetados, elegirVisual, accionDe, esSaludo, perfilPara, erroresTema, FUERA_DE_TEMA } from './rotacion.js';
 
 // Cola de trabajos en serie: las generaciones abren Chromium y llaman a APIs, mejor de una en una.
@@ -157,6 +159,12 @@ async function produceMedia(client, post, out, { feedback } = {}) {
   const vis = feedback
     ? { paleta: (client.perfil.paletas || []).find((p) => p.nombre === prev.paleta) || null, mascota: !!prev.mascota && !!mascotaPath }
     : elegirVisual({ perfil: client.perfil, anteriores, hayMascota: !!mascotaPath });
+  // Línea gráfica elegida por la marca (Configuración → Línea gráfica); sin ninguna, la IA inventa cada diseño.
+  const linea = elegirLinea(client.perfil, anteriores, feedback ? { actual: prev.linea, comentario: feedback } : {});
+  if (linea) {
+    vis.mascota = false;
+    if (feedback && /\bcolor/i.test(feedback)) vis.paleta = elegirVisual({ perfil: client.perfil, anteriores: [{ paleta: prev.paleta }] }).paleta;
+  }
   const brand = brandOf(client, vis.paleta);
   if (vis.mascota) brand.markPath = mascotaPath;
   const r = await createVisual({
@@ -168,6 +176,7 @@ async function produceMedia(client, post, out, { feedback } = {}) {
     brand,
     paleta: vis.paleta?.nombre || null,
     mascota: vis.mascota,
+    linea,
     plataforma: post.plataforma,
     ideaVisual: out.idea_visual,
     anteriores: feedback ? [] : anteriores,
@@ -178,7 +187,7 @@ async function produceMedia(client, post, out, { feedback } = {}) {
     video_path: r.video,
     image_path: r.cover,
     images: kind === 'carrusel' ? r.images : [],
-    visual: { concepto: r.concepto, codigo: r.codigo, rondas: r.rondas, respaldo: !!r.respaldo, direccion: direccion?.id || null, paleta: vis.paleta?.nombre || null, mascota: vis.mascota },
+    visual: { concepto: r.concepto, codigo: r.codigo, rondas: r.rondas, respaldo: !!r.respaldo, direccion: linea ? null : direccion?.id || null, linea, paleta: vis.paleta?.nombre || null, mascota: vis.mascota },
   };
 }
 
@@ -486,7 +495,9 @@ export async function runCompetitorAnalysis(clientId) {
   const raw = config.mockLlm && !creds.meta ? { cuentas: [], errores: ['Modo de prueba sin credenciales'] } : await fetchCompetitors(creds.meta, competitors);
   const notas = competitors.filter((c) => c.notas).map((c) => `@${c.handle}: ${c.notas}`).join('\n');
   if (!raw.cuentas.length && !notas) throw new Error(`No se pudo leer ninguna cuenta. ${raw.errores.join(' · ')}`);
-  const data = await analyzeCompetitors({ perfil: client.perfil, data: raw, notas });
+  const horarios = calcular(raw.cuentas, propios(clientId));
+  const data = await analyzeCompetitors({ perfil: client.perfil, data: raw, notas, horarios });
+  data.horarios = horarios; // números calculados aquí, no de la IA
   if (raw.errores.length) data.advertencias = [...(data.advertencias || []), ...raw.errores];
   db.saveCompetitorReport(clientId, data, raw);
   db.logEvent({ clientId, tipo: 'competencia_analizada', detalle: `${raw.cuentas.length} cuentas` });

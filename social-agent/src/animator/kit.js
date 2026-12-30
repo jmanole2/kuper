@@ -140,7 +140,7 @@ window.makeKit = function makeKit(spec, assets) {
       if (style === 'type') { if (k < 1) { ctx.restore(); return; } ctx.fillText(u.s, u.x, u.y); ctx.restore(); return; }
       const e = ease.outCubic(k);
       ctx.globalAlpha *= style === 'mask' ? 1 : e;
-      if (style === 'mask') { ctx.beginPath(); ctx.rect(u.x - 4 * U, u.y - block.size * 0.15, ctx.measureText(u.s).width + 8 * U, block.lineH * 1.05); ctx.clip(); ctx.fillText(u.s, u.x, u.y + (1 - e) * block.lineH); }
+      if (style === 'mask') { const alto = Math.max(block.lineH, block.size) * 1.32; if (e < 1) { ctx.beginPath(); ctx.rect(u.x - 8 * U, u.y - block.size * 0.15, ctx.measureText(u.s).width + 16 * U, alto); ctx.clip(); } ctx.fillText(u.s, u.x, u.y + (1 - e) * alto); }
       else if (style === 'rise') ctx.fillText(u.s, u.x, u.y + (1 - e) * block.size * 0.45);
       else if (style === 'blur') { const bl = (1 - e) * block.size * 0.35; if (bl > 0.3) ctx.filter = `blur(${bl}px)`; ctx.fillText(u.s, u.x, u.y + (1 - e) * block.size * 0.15); ctx.filter = 'none'; }
       else ctx.fillText(u.s, u.x, u.y);
@@ -435,6 +435,23 @@ window.makeKit = function makeKit(spec, assets) {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${strength})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
+  // Un logo blanco no se ve sobre fondo claro: ahí se pinta en tinta. (Los logos de color no se tocan.)
+  let esBlanco = null, enTinta = null;
+  function logoBlanco() {
+    if (esBlanco !== null || !brand.logo) return !!esBlanco;
+    const c = document.createElement('canvas'); c.width = 60; c.height = Math.max(1, Math.round(60 * brand.logo.height / brand.logo.width));
+    const g = c.getContext('2d'); g.drawImage(brand.logo, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, claros = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 120) { n++; if (Math.min(d[i], d[i + 1], d[i + 2]) > 215) claros++; }
+    return (esBlanco = n > 0 && n < c.width * c.height * 0.9 && claros / n > 0.9);
+  }
+  function logoTinta(img) {
+    if (enTinta) return enTinta;
+    enTinta = document.createElement('canvas'); enTinta.width = img.width; enTinta.height = img.height;
+    const g = enTinta.getContext('2d'); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in';
+    g.fillStyle = sorted[0] && lum(sorted[0]) < 0.1 ? sorted[0] : '#111111'; g.fillRect(0, 0, img.width, img.height);
+    return enTinta;
+  }
   /** Logo del cliente. h = alto en px. align: 'left' | 'center' | 'right' respecto a x. */
   function logo(ctx, x, y, h = 60 * U, o = {}) {
     const { align = 'left', alpha = 1, which = 'main' } = o;
@@ -446,7 +463,8 @@ window.makeKit = function makeKit(spec, assets) {
       return w;
     }
     const w = img.width * (h / img.height);
-    ctx.save(); ctx.globalAlpha *= alpha; ctx.drawImage(img, align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, y, w, h); ctx.restore();
+    const on = o.on || brand.bg, src = which === 'main' && contrast(on, '#ffffff') < 3 && logoBlanco() ? logoTinta(img) : img;
+    ctx.save(); ctx.globalAlpha *= alpha; ctx.drawImage(src, align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, y, w, h); ctx.restore();
     return w;
   }
   /** Mascota de la marca (si esta pieza la trae): dibuja la imagen con alto h. Devuelve el ancho (0 si no hay). */

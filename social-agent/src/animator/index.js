@@ -6,6 +6,7 @@ import path from 'node:path';
 import { config, ROOT } from '../config.js';
 import { Stage } from './render.js';
 import { FALLBACK_CODE } from './fallback.js';
+import { LINEAS } from './lineas.js';
 
 const SYSTEM = fs.readFileSync(path.join(ROOT, 'prompts/animador.md'), 'utf8')
   .replace('{{EJEMPLO}}', fs.readFileSync(path.join(ROOT, 'prompts/ejemplo-animacion.js'), 'utf8').trim());
@@ -60,8 +61,10 @@ const fmtProbe = (p) => [...p.errors.map((e) => `ERROR: ${e}`), ...p.warnings.ma
 export async function createVisual(job, outBase, { log = () => {}, askFn = ask, useClaude = !config.mockLlm } = {}) {
   const stage = await Stage.open();
   try {
-    let result = null;
-    if (useClaude) {
+    // Línea gráfica de la marca: el diseño ya está hecho y no se le pide nada a la IA.
+    const linea = LINEAS[job.linea];
+    let result = linea ? { concepto: `Línea gráfica ${linea.nombre}`, codigo: linea.codigo, rondas: 0, linea: job.linea } : null;
+    if (!result && useClaude) {
       try { result = await designLoop(stage, job, log, askFn); } catch (e) { log(`Animador: ${e.message}. Se usa el diseño de respaldo.`); }
     }
     if (!result) {

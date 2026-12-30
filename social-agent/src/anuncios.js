@@ -23,6 +23,7 @@ async function graph(client, ruta, { metodo = 'GET', params = {}, body = null } 
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const m = j.error?.message || `HTTP ${r.status}`;
+    if (/NOT grant/i.test(m)) throw new Error('Meta no dio permiso sobre esa cuenta publicitaria: el número no es de una cuenta publicitaria o la cuenta no está asignada a Kuper Agente API (portafolio de Meta → Usuarios del sistema → Asignar activos → Cuentas publicitarias).');
     throw new Error(/permission|permiso|ads_management|ads_read/i.test(m) ? `Meta no dio permiso (${m}). El token de anuncios necesita ads_read (y ads_management para públicos).` : `Meta: ${m}`);
   }
   return j;
@@ -53,6 +54,13 @@ async function gastoMeta(client, { desde, hasta }, anunciosConLeads) {
     }
   }
   return out;
+}
+
+/** Cuentas publicitarias que ve el token (solo para el admin). null = no se pudo saber. */
+export async function cuentas(client) {
+  if (!listo(client)) return null;
+  try { return ((await graph(client, 'me/adaccounts', { params: { fields: 'account_id,name,currency', limit: '100' } })).data || []).map((c) => ({ id: String(c.account_id), nombre: c.name || c.account_id, moneda: c.currency || '' })); }
+  catch { return null; }
 }
 
 /** Tabla de rendimiento por anuncio (y totales). */

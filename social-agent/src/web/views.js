@@ -1,4 +1,5 @@
 // Vistas: tarjeta de post (compartida), portal del cliente y panel de admin.
+import { LINEAS } from '../animator/lineas.js';
 import path from 'node:path';
 import { html, raw, esc, page } from './html.js';
 import { STATUS, PLATFORMS, LEAD_ESTADOS, ultimaHistoria, clientCredentials } from '../db.js';
@@ -73,6 +74,18 @@ function historiaEnTarjeta(p, base) {
   if (subiendo) return html`<p class="small muted" style="margin:8px 0">Subiendo a historias…</p>`;
   return html`<form method="post" action="${base}/historia" class="inline"><p class="small muted" style="margin:8px 0 6px">${h?.tipo === 'historia_error' ? `No se pudo subir a historias: ${h.detalle}` : 'Todavía no está en historias.'}</p><button class="btn-accent">${h ? 'Reintentar historia' : 'Subir a historia'}</button></form>`;
 }
+/** Competencia → qué hacer: mejor horario (calculado) y temas que se mandan a la lista con un clic. */
+function planCompetencia(client, d) {
+  const h = d.horarios, mas = (v) => (v >= 1.05 ? `${Math.round((v - 1) * 100)}% más interacción de lo normal` : 'parecido a lo normal'), hora = (n) => `${String(n).padStart(2, '0')}:00`;
+  const actual = client.config.instagram?.hora || '10:00', mejor = h?.horas?.[0], espera = (client.config.temas_pendientes || []).map((t) => t.texto);
+  return html`${mejor ? html`<p><strong>Mejor momento para publicar</strong></p>
+    <ul>${h.horas.map((x) => html`<li><b>${hora(x.hora)}</b>: ${mas(x.veces)}</li>`)}${h.dias.length ? html`<li>Días: <b>${h.dias.map((x) => x.dia).join(', ')}</b></li>` : ''}${h.formatos[0] ? html`<li>Lo que más jala: <b>${h.formatos[0].formato}</b> (${mas(h.formatos[0].veces)})</li>` : ''}</ul>
+    <p class="muted small">Calculado con ${h.posts} publicaciones de ${h.cuentas} cuentas${h.propios ? ` y ${h.propios} tuyas, que pesan el doble` : `. Con 8 publicaciones tuyas o más también se usan las tuyas (hay ${h.mios_guardados || 0})`}. Se afina con cada análisis.</p>
+    ${hora(mejor.hora) === actual ? html`<p class="small">Ya publicas a las ${actual}.</p>` : html`<form method="post" action="/admin/clientes/${client.id}/hora-instagram"><input type="hidden" name="hora" value="${hora(mejor.hora)}"><button class="btn-warn">Publicar a las ${hora(mejor.hora)} (hoy sale a las ${actual})</button></form>`}` : h ? html`<p class="muted small">Todavía no hay suficientes publicaciones para recomendar un horario.</p>` : ''}
+    ${(d.plan || []).length ? html`<p><strong>Qué publicar ahora</strong></p>${d.plan.map((x) => html`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${x.tema}</b><div class="small muted">${x.formato} · "${x.gancho}" · ${x.por_que}</div>
+      ${espera.includes(String(x.tema).trim().replace(/\s+/g, ' ')) ? html`<span class="small">En tu lista de temas</span>` : html`<form method="post" action="/admin/clientes/${client.id}/temas" class="inline"><input type="hidden" name="tema" value="${x.tema}"><button class="btn-warn" style="padding:6px 12px;font-size:13px;margin-top:6px">Usar este tema</button></form>`}</div>`)}` : ''}`;
+}
+
 export function postCard(p, { base, admin = false }) {
   const s = p.salida;
   const editable = p.status === 'pendiente';
@@ -462,10 +475,11 @@ export function clientFormPage(client, { error, notice, tab = 'posts', filtro = 
     ${competitors.length ? html`<form method="post" action="/admin/clientes/${client.id}/analizar"><button class="btn-accent">Analizar competencia ahora</button></form>` : ''}
   </div><div class="card">${report ? html`<strong>Último análisis</strong> <span class="muted small">${fmtDate(report.created_at.replace(' ', 'T') + 'Z')}</span>
     <p>${report.data.resumen}</p>
+    ${planCompetencia(client, report.data)}
     ${[['Huecos de oportunidad', 'huecos_oportunidad'], ['Temas frecuentes', 'temas_frecuentes'], ['Formatos que funcionan', 'formatos_que_funcionan'], ['Ganchos efectivos', 'ganchos_efectivos']].map(([t, k]) => html`<p><strong>${t}</strong></p><ul>${(report.data[k] || []).map((x) => html`<li>${x}</li>`)}</ul>`)}
     <p><strong>Frecuencia:</strong> ${report.data.frecuencia_publicacion}</p>
     ${(report.data.posts_destacados || []).length ? html`<p><strong>Posts destacados</strong></p><ul>${report.data.posts_destacados.map((d) => html`<li><a href="${d.permalink}" target="_blank" rel="noopener">@${d.competidor}</a> (${d.engagement}): ${d.por_que_funciono}</li>`)}</ul>` : ''}
-    ${(report.data.advertencias || []).length ? html`<div class="warn">${report.data.advertencias.map((w) => html`<div>• ${w}</div>`)}</div>` : ''}` : html`<p class="muted">Aún no hay análisis.</p>`}</div></div>
+    ${(report.data.advertencias || []).length ? html`<details class="small muted"><summary>Notas del análisis</summary>${report.data.advertencias.map((w) => html`<div>• ${w}</div>`)}</details>` : ''}` : html`<p class="muted">Aún no hay análisis.</p>`}</div></div>
   ` : ''}
 
   ${!isNew && t === 'palabra' ? html`<div style="margin-top:24px"></div>
@@ -502,6 +516,11 @@ export function clientFormPage(client, { error, notice, tab = 'posts', filtro = 
     <input type="file" name="archivo" accept="image/png,image/webp" required style="width:auto"><button class="btn-warn">Subir mascota</button>
     ${client.config?.mascota_path ? html`<button class="btn-warn" name="quitar" value="1" formnovalidate>Quitar</button>` : ''}
     <span class="muted small">PNG con fondo transparente. Sale como protagonista más o menos en 1 de cada 3 piezas.</span></form>
+  <h2 id="lineas">Línea gráfica</h2>
+  <form method="post" action="/admin/clientes/${client.id}/lineas" class="card">
+    <p class="muted small" style="margin-top:0">Diseños ya hechos: la IA solo escribe los textos. Si eliges varios, se van turnando con tus paletas de color. Si no eliges ninguno, la IA inventa cada diseño (sale más variado, pero no siempre bonito).</p>
+    <div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${Object.entries(LINEAS).map(([k, l]) => html`<label style="display:block;margin:0;font-weight:400;cursor:pointer"><img src="/lineas/${k}.jpg" alt="Muestra de la línea ${l.nombre}" loading="lazy" style="width:100%;border-radius:12px;display:block"><span style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" name="linea" value="${k}" ${raw((client.perfil?.lineas_graficas || []).includes(k) ? 'checked' : '')} style="width:18px;height:18px"><strong>${l.nombre}</strong></span><span class="muted small">${l.txt}</span></label>`)}</div>
+    <p><button class="btn-accent">Guardar línea gráfica</button></p></form>
   <h2>Paletas de color</h2>
   <form method="post" action="/admin/clientes/${client.id}/paletas" class="card">
     <textarea name="paletas" rows="5" style="font-family:ui-monospace,monospace;font-size:13px" placeholder="azul: #03070D #0B1E46 #3F79E2 #6FA8FF #EAF2FF&#10;morado: #0D0718 #2A1450 #7C4DFF #9B6DFF #F1EBFF&#10;claro: fondo=#F5F1EA #1B1B1B #7C4DFF #B6DF4B">${(client.perfil?.paletas || []).map((p) => `${p.nombre}: ${p.fondo ? `fondo=${p.fondo} ` : ''}${(p.colores || []).join(' ')}`).join('\n')}</textarea>
@@ -1933,7 +1952,7 @@ export function carritosPage(client, { aj = {}, haySecreto = false, lista = [], 
 }
 
 // ------------------------------------------------------------ anuncios
-export function anunciosPage(client, { rend, aj = {}, listo = false, ia = null, publicos = {}, SEGMENTOS = {}, base, app = false, ok = '', error = '' }) {
+export function anunciosPage(client, { rend, cuentas = null, aj = {}, listo = false, ia = null, publicos = {}, SEGMENTOS = {}, base, app = false, ok = '', error = '' }) {
   const mxn = (n) => (n === null || n === undefined ? '—' : `$${Math.round(n).toLocaleString('es-MX')}`);
   const t = rend.totales;
   const ACC = { escalar: ['Escalar', '#4ade80'], pausar: ['Pausar', '#f87171'], revisar: ['Revisar', '#fbbf24'], mantener: ['Mantener', '#93b4ff'] };
@@ -1961,7 +1980,9 @@ export function anunciosPage(client, { rend, aj = {}, listo = false, ia = null, 
       </div>
       <div style="display:grid;gap:18px">
         <form class="card" method="post" action="${base}/anuncios/cuenta" style="display:grid;gap:8px"><span class="mono">Cuenta publicitaria de Meta</span>
-          <input name="cuenta" value="${String(aj.cuenta || '').replace(/^act_/, '')}" placeholder="ID de la cuenta (solo números)" inputmode="numeric">
+          ${cuentas?.length ? html`<select name="cuenta"><option value="">Sin cuenta</option>${cuentas.map((c) => html`<option value="${c.id}" ${raw(`act_${c.id}` === aj.cuenta ? 'selected' : '')}>${c.nombre} · ${c.id}</option>`)}${aj.cuenta && !cuentas.some((c) => `act_${c.id}` === aj.cuenta) ? html`<option value="${aj.cuenta.replace(/^act_/, '')}" selected>${aj.cuenta.replace(/^act_/, '')} (sin acceso)</option>` : ''}</select>
+          <p class="muted small" style="margin:0">Son las cuentas asignadas a Kuper Agente API en Meta. Elige la de ${client.nombre}, no la de otro cliente.</p>` : html`${cuentas ? html`<div class="warn">Kuper Agente API no tiene ninguna cuenta publicitaria asignada. Asígnasela en Meta y recarga esta página: aquí saldrá la lista para elegirla.</div>` : ''}
+          <input name="cuenta" value="${String(aj.cuenta || '').replace(/^act_/, '')}" placeholder="ID de la cuenta (solo números)" inputmode="numeric">`}
           <p class="muted small" style="margin:0">${listo ? 'Token de anuncios conectado.' : 'Falta el token de anuncios (lo conecta Kuper).'} El ID está en el Administrador de anuncios, junto al nombre de la cuenta.</p>
           <div><button class="btn-warn" style="padding:7px 14px">Guardar</button></div></form>
         <form class="card" method="post" action="${base}/anuncios/publico" style="display:grid;gap:8px"><span class="mono">Mandar un público a Meta</span>
