@@ -3,6 +3,7 @@
 # Para todos los demás clientes sigue en pausa: no contesta, no marca como leído ni manda seguimientos.
 #   sudo python3 /opt/agente-social/social-agent/deploy/zerolatency/prueba.py 5512345678 5587654321   (enciende o empieza de nuevo)
 #   sudo python3 /opt/agente-social/social-agent/deploy/zerolatency/prueba.py --apagar
+#   sudo python3 /opt/agente-social/social-agent/deploy/zerolatency/prueba.py --ver   (solo consulta: qué pasó con cada celular de prueba)
 # Lo usa también instalar.py (--solo-codigo <carpeta>) para que una reinstalación no pierda esta mejora.
 import json, os, re, shutil, subprocess, sys, time, urllib.request
 SERVICIO = 'zerolatency-agent'; DEST = '/opt/zerolatency-agent'
@@ -51,25 +52,35 @@ startScheduler();
  ],
 }
 
+# Segunda mejora: el aviso del mensaje automático puede tardar o llegar ANTES que el mensaje del cliente.
+R2 = {'bot.js': [
+  ("(getContact(id)?.last_inbound_at || 0) < 10000)", "(getContact(id)?.last_inbound_at || 0) < 30000)"),
+  ("  if (source && !c.source) fields.source = source;\n", """  if (esPrueba(id) && c.human && /^panel/.test(c.human_motivo || '') && now() - c.human_since < 5000) { // era el mensaje automático
+    Object.assign(fields, { human: 0, human_motivo: null, human_since: null }); event(id, 'automatico_celular', 'llegó antes');
+  }
+  if (source && !c.source) fields.source = source;
+"""),
+]}
+
 def parchar():
     """Revisa todo antes de escribir. True si cambió algo; se puede correr otra vez."""
-    if 'numerosPrueba' in lee(os.path.join(DEST, 'src', 'config.js')): return False
+    falta = ([] if 'numerosPrueba' in lee(os.path.join(DEST, 'src', 'config.js')) else [R]) + ([] if "'llegó antes'" in lee(os.path.join(DEST, 'src', 'bot.js')) else [R2])
     sale = {}
-    for f, reps in R.items():
-        s = lee(os.path.join(DEST, 'src', f))
+    for f, reps in [x for r in falta for x in r.items()]:
+        s = sale.get(f) or lee(os.path.join(DEST, 'src', f))
         for a, b in reps:
             if s.count(a) != 1: sys.exit('✖ El código del agente cambió en %s (no encontré: %s). No moví nada.' % (f, a.strip()[:70]))
             s = s.replace(a, b)
         sale[f] = s
     for f, s in sale.items():
-        p = os.path.join(DEST, 'src', f)
-        if not SOLO: shutil.copy2(p, p + '.antes-prueba')
+        ANTES[f] = lee(os.path.join(DEST, 'src', f)); p = os.path.join(DEST, 'src', f)
+        if not SOLO and not os.path.exists(p + '.antes-prueba'): shutil.copy2(p, p + '.antes-prueba')
         with open(p, 'w', encoding='utf-8') as h: h.write(s)  # conserva dueño y permisos
-    return True
+    return bool(sale)
+ANTES = {}
 def deshacer():
-    for f in R:
-        p = os.path.join(DEST, 'src', f)
-        with open(p, 'w', encoding='utf-8') as h: h.write(lee(p + '.antes-prueba'))
+    for f, s in ANTES.items():
+        with open(os.path.join(DEST, 'src', f), 'w', encoding='utf-8') as h: h.write(s)
 def salud(puerto):
     for _ in range(20):
         time.sleep(1)
@@ -77,6 +88,35 @@ def salud(puerto):
         except Exception: pass
 
 if SOLO: parchar(); sys.exit(0)
+def ver():
+    """Solo consulta. No imprime llaves ni lo que escribieron los clientes; los números salen con sus últimos 4 dígitos."""
+    import sqlite3
+    env = lee(os.path.join(DEST, '.env')); m = re.search(r'^AGENTE_PRUEBA_NUMEROS=(.*)$', env, re.M); nums = [x for x in (m.group(1) if m else '').split(',') if x]
+    secretos = [v.strip() for v in re.findall(r'^[A-Z0-9_]*(?:KEY|TOKEN|SECRET)[A-Z0-9_]*=(.+)$', env, re.M) if len(v.strip()) > 7]
+    def limpio(t):
+        for x in secretos: t = t.replace(x, '…')
+        t = re.sub(r'\b(?:EAA|AIza|sk-|Bearer )\S+', '…', t)
+        return re.sub(r'\d{6,}(\d{4})', r'…\1', t)
+    hora = lambda ms: time.strftime('%H:%M:%S', time.gmtime(ms / 1000 - 6 * 3600)) if ms else 'nunca'
+    print('Mejora instalada: %s · celulares de prueba: %s' % ('sí' if 'numerosPrueba' in lee(os.path.join(DEST, 'src', 'config.js')) else 'NO', ', '.join('…' + n[-4:] for n in nums) or 'NINGUNO'))
+    try: print('Estado:', json.dumps(json.load(urllib.request.urlopen('http://127.0.0.1:%s/health' % re.search(r'^PORT=(\d+)', env, re.M).group(1), timeout=5))))
+    except Exception as e: print('✖ El agente no responde:', e)
+    print('Encendido desde:', corre('systemctl', 'show', SERVICIO, '-p', 'ActiveEnterTimestamp', '--value').stdout.strip())
+    m = re.search(r'^DB_PATH=(.+)$', env, re.M); ruta = os.path.join(DEST, m.group(1).strip() if m else 'data/agent.sqlite')
+    if not os.path.exists(ruta): ruta = next((os.path.join(DEST, 'data', f) for f in os.listdir(os.path.join(DEST, 'data')) if re.search(r'\.(sqlite|db)$', f)), ruta)
+    d = sqlite3.connect('file:%s?mode=ro' % ruta, uri=True); d.row_factory = sqlite3.Row
+    for n in nums:
+        cs = d.execute('SELECT * FROM contacts WHERE substr(phone, -10) = ?', (n,)).fetchall()
+        if not cs: print('\n…%s: al agente no le ha llegado ningún mensaje de este celular' % n[-4:])
+        for c in cs:
+            print('\n…%s · atiende %s%s · pendiente %s · reintentos %s · último mensaje suyo %s' % (n[-4:], 'UNA PERSONA' if c['human'] else 'el agente', ' (%s)' % c['human_motivo'] if c['human'] else '', c['pending_reply'], c['retries'], hora(c['last_inbound_at'])))
+            filas = [(r['ts'], 'mensaje ' + ('del cliente' if r['role'] == 'user' else 'de ' + (r['humano'] or 'agente'))) for r in d.execute('SELECT role, humano, ts FROM messages WHERE phone = ? ORDER BY id DESC LIMIT 8', (c['phone'],))]
+            filas += [(r['ts'], '%s%s' % (r['type'], ': ' + limpio(str(r['detail']))[:220] if r['detail'] and 'error' in r['type'] else '')) for r in d.execute('SELECT * FROM events WHERE phone = ? ORDER BY ts DESC LIMIT 10', (c['phone'],))]
+            for t, x in sorted(filas)[-14:]: print('   %s  %s' % (hora(t), x))
+    print('\nErrores recientes del agente:')
+    ls = [l for l in corre('journalctl', '-u', SERVICIO, '--since', '40 minutes ago', '--no-pager', '-o', 'cat').stdout.splitlines() if re.search(r'error|falla|inválid|\[turno|\[inbound|\[eco|\[prueba|\[llm|\[agente|Meta|40\d|42\d|50\d', l, re.I) and 'history]' not in l]
+    print('\n'.join('   ' + limpio(l)[:260] for l in ls[-15:]) or '   ninguno')
+if '--ver' in sys.argv: ver(); sys.exit(0)
 apagar = '--apagar' in sys.argv
 nums = [re.sub(r'\D', '', x)[-10:] for x in re.split(r'[,\s]+', ' '.join(a for a in sys.argv[1:] if not a.startswith('--'))) if x]
 if not apagar and (not nums or any(len(n) != 10 for n in nums)): sys.exit('✖ Escribe los celulares de prueba a 10 dígitos, separados por espacio.')
