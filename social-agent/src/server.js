@@ -2026,7 +2026,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
       try {
         const r = await anuncios.crearPublico(req.client, { segmento: String(req.body.segmento || ''), similar: req.body.similar === '1' });
         seg.auditar(req, 'publico_meta', `${req.client.nombre}: ${req.body.segmento}`);
-        res.redirect(`${base(req)}/anuncios?publico=${encodeURIComponent(`${r.contactos} contactos${r.similar_id ? ' + público similar' : ''}`)}`);
+        res.redirect(`${base(req)}/anuncios?publico=${encodeURIComponent(`${r.contactos} contactos${r.similar_id ? ' + público similar' : ''}${r.pocos ? ' (Meta lo empieza a usar en anuncios desde unos 100)' : ''}`)}`);
       } catch (e) { vista(req, res, { error: e.message }).catch(next); }
     });
   }

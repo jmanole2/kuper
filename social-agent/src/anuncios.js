@@ -23,6 +23,7 @@ async function graph(client, ruta, { metodo = 'GET', params = {}, body = null } 
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const m = j.error?.message || `HTTP ${r.status}`;
+    if ([1870090, 1870034].includes(j.error?.error_subcode) || /terms of service|términos.*público|custom audience terms/i.test(`${m} ${j.error?.error_user_msg || ''}`)) throw new Error(`Falta aceptar las condiciones de públicos personalizados de Meta (una sola vez). Ábrelas, acéptalas y repite: https://business.facebook.com/ads/manage/customaudiences/tos/?act=${ajustes(client).cuenta.replace(/^act_/, '')}`);
     if (/NOT grant/i.test(m)) throw new Error('Meta no dio permiso sobre esa cuenta publicitaria: el número no es de una cuenta publicitaria o la cuenta no está asignada a Kuper Agente API (portafolio de Meta → Usuarios del sistema → Asignar activos → Cuentas publicitarias).');
     throw new Error(/permission|permiso|ads_management|ads_read/i.test(m) ? `Meta no dio permiso (${m}). El token de anuncios necesita ads_read (y ads_management para públicos).` : `Meta: ${m}`);
   }
@@ -139,13 +140,16 @@ export function datosSegmento(client, segmento) {
   return datos;
 }
 
+const MINIMO = 20;
 /** Crea (o actualiza) el público en la cuenta publicitaria y, si se pide, un público similar. */
 export async function crearPublico(client, { segmento, similar = false, pais = 'MX' }) {
   const cuenta = cuentaId(ajustes(client).cuenta);
   if (!cuenta) throw new Error('Escribe primero el ID de la cuenta publicitaria (act_…).');
   if (!listo(client)) throw new Error('Falta el token de anuncios de Meta.');
   const datos = datosSegmento(client, segmento);
-  if (datos.length < 100) throw new Error(`Ese segmento tiene ${datos.length} contactos con teléfono o correo; Meta pide al menos 100 para usar un público.`);
+  // Meta deja crear el público con pocos, pero solo lo muestra a gente (y hace el similar) desde unos 100 contactos.
+  if (datos.length < MINIMO) throw new Error(`Ese segmento tiene ${datos.length} contactos con teléfono o correo; se necesitan al menos ${MINIMO}.`);
+  const pocos = datos.length < 100;
   const nombre = `Kuper · ${client.nombre} · ${SEGMENTOS[segmento]}`.slice(0, 100);
   const guardados = JSON.parse(db.kvGet(`publicos:${client.id}`) || '{}');
   let id = guardados[segmento]?.id;
@@ -153,6 +157,8 @@ export async function crearPublico(client, { segmento, similar = false, pais = '
   if (!id) {
     const j = await graph(client, `${cuenta}/customaudiences`, { metodo: 'POST', body: { name: nombre, subtype: 'CUSTOM', customer_file_source: 'USER_PROVIDED_ONLY', description: 'Creado desde el panel de Kuper' } });
     id = j.id;
+    guardados[segmento] = { id, contactos: 0 }; // si falla la subida, el siguiente intento usa este mismo
+    db.kvSet(`publicos:${client.id}`, JSON.stringify(guardados));
   }
   // Se mandan en bloques (Meta acepta hasta 10,000 por llamada).
   const sesion = { session_id: Number(String(Date.now()).slice(-9)), batch_seq: 1, last_batch_flag: false, estimated_num_total: datos.length };
@@ -163,13 +169,13 @@ export async function crearPublico(client, { segmento, similar = false, pais = '
     sesion.batch_seq++;
   }
   let similarId = guardados[segmento]?.similar_id || null;
-  if (similar && !similarId) {
+  if (similar && !similarId && !pocos) {
     const j = await graph(client, `${cuenta}/customaudiences`, { metodo: 'POST', body: { name: `${nombre} · similar 1% ${pais}`.slice(0, 100), subtype: 'LOOKALIKE', origin_audience_id: id, lookalike_spec: JSON.stringify({ type: 'similarity', country: pais, ratio: 0.01 }) } });
     similarId = j.id;
   }
   guardados[segmento] = { id, similar_id: similarId, contactos: datos.length, fecha: new Date().toISOString() };
   db.kvSet(`publicos:${client.id}`, JSON.stringify(guardados));
   db.logEvent({ clientId: client.id, tipo: 'publico_meta', detalle: `${SEGMENTOS[segmento]}: ${datos.length} contactos${similarId ? ' + similar' : ''}` });
-  return guardados[segmento];
+  return { ...guardados[segmento], pocos };
 }
 export const publicos = (client) => { try { return JSON.parse(db.kvGet(`publicos:${client.id}`) || '{}'); } catch { return {}; } };

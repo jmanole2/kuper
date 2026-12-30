@@ -49,12 +49,21 @@ test('recomendaciones: usa la tabla y lo que escribieron los compradores', async
   assert.equal(A.ultimasRecomendaciones(cli()).resumen, 'El carrusel gasta sin traer leads.');
 });
 
-test('públicos: pide 100 contactos, manda datos cifrados y crea el similar', async () => {
-  await assert.rejects(A.crearPublico(cli(), { segmento: 'leads' }), /al menos 100/);
+test('públicos: con menos de 100 lo crea sin similar, manda datos cifrados y crea el similar', async () => {
+  await assert.rejects(A.crearPublico(cli(), { segmento: 'leads' }), /al menos 20/);
+  for (let i = 0; i < 40; i++) db.upsertLead(c.id, { telefono: `+5255300${String(i).padStart(5, '0')}`, origen: 'whatsapp' });
+  const real = A.hooks.fetch;
+  A.hooks.fetch = async () => new Response(JSON.stringify({ error: { message: 'Permissions error', error_subcode: 1870090 } }), { status: 400 });
+  await assert.rejects(A.crearPublico(cli(), { segmento: 'leads' }), /condiciones de públicos.*act=5550001112/);
+  A.hooks.fetch = async (u, o) => (/AUD-1\/users/.test(u) ? new Response('{"error":{"message":"corte"}}', { status: 500 }) : real(u, o));
+  await assert.rejects(A.crearPublico(cli(), { segmento: 'leads' }), /corte/);
+  A.hooks.fetch = real;
+  const chico = await A.crearPublico(cli(), { segmento: 'leads', similar: true });
+  assert.equal(chico.id, 'AUD-1'); assert.equal(chico.similar_id, null); assert.equal(chico.pocos, true);
   for (let i = 0; i < 120; i++) db.upsertLead(c.id, { telefono: `+5255200${String(i).padStart(5, '0')}`, origen: 'whatsapp' });
   const r = await A.crearPublico(cli(), { segmento: 'leads', similar: true });
   assert.equal(r.id, 'AUD-1'); assert.equal(r.similar_id, 'AUD-SIM'); assert.ok(r.contactos >= 124);
-  const subida = pedidos.find((p) => p.url.endsWith('AUD-1/users'));
+  const subida = pedidos.find((p) => /AUD-1\/users/.test(p.url));
   assert.deepEqual(subida.body.payload.schema, ['PHONE', 'EMAIL']);
   assert.match(subida.body.payload.data[0][0], /^[a-f0-9]{64}$/, 'teléfono cifrado'); assert.doesNotMatch(JSON.stringify(subida.body), /5255200/);
   await A.crearPublico(cli(), { segmento: 'leads', similar: true });

@@ -2002,7 +2002,7 @@ export function anunciosPage(client, { rend, cuentas = null, aj = {}, listo = fa
         <form class="card" method="post" action="${base}/anuncios/publico" style="display:grid;gap:8px"><span class="mono">Mandar un público a Meta</span>
           <select name="segmento">${Object.entries(SEGMENTOS).map(([k, v]) => html`<option value="${k}">${v}${publicos[k] ? ` · último: ${publicos[k].contactos}` : ''}</option>`)}</select>
           <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="similar" value="1" checked style="width:18px;height:18px">Crear también un público similar (1% México)</label>
-          <p class="muted small" style="margin:0">Con tus compradores, Meta busca gente parecida para tus anuncios. Se mandan cifrados (Meta no ve los datos tal cual). Meta pide al menos 100 contactos.</p>
+          <p class="muted small" style="margin:0">Con tus compradores, Meta busca gente parecida para tus anuncios. Se mandan cifrados (Meta no ve los datos tal cual). Se puede crear desde 20 contactos, pero Meta lo usa en anuncios y hace el similar desde unos 100.</p>
           <div><button class="btn-accent" style="padding:7px 14px">Mandar a Meta</button></div></form>
       </div>
     </div>`;
