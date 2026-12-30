@@ -251,7 +251,7 @@ export function embudoSection(client, leads, { base, asesores = [], aviso = '', 
 }
 
 // ------------------------------------------------------------ ficha del lead (columna del chat)
-export const FICHA_CSS = `.chat-wrap .chat,.chat-wrap .resp,.chat-wrap .ctl,.chat-wrap p{max-width:none!important}.chat-wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}@media(max-width:980px){.chat-wrap{grid-template-columns:1fr}}
+export const FICHA_CSS = `.chat-wrap .chat,.chat-wrap .resp,.chat-wrap .ctl,.chat-wrap p{max-width:none!important}.chat-wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}@media(max-width:980px){.chat-wrap{grid-template-columns:minmax(0,1fr)}}.chat-wrap input[type=file]{min-width:0;max-width:100%}
 .ficha{position:sticky;top:16px}.ficha h3{margin:0 0 4px;font-size:15px}.ficha label{font-size:12px;margin-top:10px}.ficha input,.ficha select,.ficha textarea{padding:8px 12px;font-size:14px}
 .ficha .res{display:flex;gap:6px;margin-top:6px}.ficha .res label{margin:0;flex:1}.ficha .res input{display:none}.ficha .res span{display:block;text-align:center;padding:7px 4px;border-radius:12px;border:1px solid var(--line);font-size:12.5px;cursor:pointer}
 .ficha .res input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
