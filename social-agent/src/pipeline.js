@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { config, mediaDir } from './config.js';
 import { cleanOutput } from './textcheck.js';
 import * as db from './db.js';
-import { generatePost, analyzeCompetitors } from './llm/claude.js';
+import { generatePost, revisarTema, analyzeCompetitors } from './llm/claude.js';
 import { validatePost, needsApproval, PLATFORM_RULES } from './rules.js';
 import { nextSlot, zonedToUtc, daysUntil, localDate, localTime } from './schedule.js';
 import { createVisual } from './animator/index.js';
@@ -32,7 +32,7 @@ import { reporteCorreo } from './web/reporte.js';
 import { sendMail } from './notify.js';
 import { notifyClient } from './notify.js';
 import { adaptCaption } from './llm/adapt.js';
-import { elegirReceta, erroresReceta, elegirDireccion, resumenGuion, DIRECCIONES, erroresVetados, elegirVisual } from './rotacion.js';
+import { elegirReceta, erroresReceta, elegirDireccion, resumenGuion, DIRECCIONES, erroresVetados, elegirVisual, accionDe, esSaludo, perfilPara, erroresTema, FUERA_DE_TEMA } from './rotacion.js';
 
 // Cola de trabajos en serie: las generaciones abren Chromium y llaman a APIs, mejor de una en una.
 let chain = Promise.resolve();
@@ -71,20 +71,26 @@ function menosUsados(client, historial) {
   return [...usos.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5).map(([n]) => n);
 }
 
-function buildInput(client, plataforma, { feedback, postId, tema } = {}) {
+function buildInput(client, plataforma, { feedback, postId, tema, previa } = {}) {
   const slot = slotFor(client, plataforma);
   const historial = db.recentHistory(client.id, { excludeId: postId }).map((h) => {
     let salida = null; try { salida = JSON.parse(h.salida_json || 'null'); } catch {}
-    return { plataforma: h.plataforma, pilar: h.pilar, tipo_post: h.tipo_post, estructura: h.estructura, formato: h.formato, tema: h.tema, fecha: h.fecha?.slice(0, 10), ...resumenGuion(salida) };
+    return { plataforma: h.plataforma, pilar: h.pilar, tipo_post: h.tipo_post, estructura: h.estructura, formato: h.formato, tema: h.tema, fecha: h.fecha?.slice(0, 10), accion: accionDe(salida), ...resumenGuion(salida) };
   });
   // Al aplicar cambios del cliente no se impone receta: se respeta lo que pidió.
   const receta = feedback ? null : elegirReceta({ perfil: client.perfil, plataforma, historial, formatosPermitidos: platformCfg(client, plataforma).formatos, tema });
   // Los textos de prueba (MOCK_LLM) son fijos: no pueden esquivar temas agotados.
-  if (receta && config.mockLlm) { delete receta.evitar; delete receta.recientes; }
+  if (receta && config.mockLlm) { delete receta.evitar; delete receta.recientes; delete receta.sin_estrella; delete receta.accion; delete receta.especial; }
   const report = db.latestCompetitorReport(client.id);
+  // Al pedir cambios se conserva la acción y el tema con que nació el post.
+  // Lo que pide la persona al corregir manda: ahí la acción queda libre, salvo que pida un saludo.
+  const pideSaludo = !receta && esSaludo(feedback.comentarios_del_cliente) && !/\b(quita|sin|borra)\b/i.test(feedback.comentarios_del_cliente);
+  const accion = receta ? receta.accion : config.mockLlm ? undefined : pideSaludo ? 'ninguna' : 'libre';
+  const especial = receta ? !!receta.especial : !config.mockLlm && (pideSaludo || !!previa?.especial);
   return {
     plataforma,
-    perfil: client.perfil,
+    accion, especial,
+    perfil: perfilPara(client.perfil, { accion: receta || pideSaludo ? accion : previa?.accion, especial }),
     config: client.config,
     historial: { ultimas_publicaciones: historial, fecha_calculada: slot.fecha, sin_publicaciones_previas: slot.sinHistorial, pilares_menos_usados: menosUsados(client, historial) },
     competencia: report ? { ...report.data, fecha_analisis: report.created_at } : null,
@@ -144,7 +150,7 @@ async function produceMedia(client, post, out, { feedback } = {}) {
   const kind = KIND[out.formato_contenido];
   const anteriores = db.recentVisuals(client.id, { excludeId: post.id });
   // Con cambios del cliente se conserva la dirección que ya tenía la pieza.
-  const direccion = feedback ? DIRECCIONES.find((d) => d.id === post.salida?.visual?.direccion) : elegirDireccion(anteriores);
+  const direccion = feedback ? DIRECCIONES.find((d) => d.id === post.salida?.visual?.direccion) : elegirDireccion(anteriores, Math.random, { especial: !!out.especial });
   // Paleta y mascota de esta pieza (rotan para que el feed no sea de un solo color); con cambios, las mismas.
   const mascotaPath = client.config?.mascota_path && fs.existsSync(client.config.mascota_path) ? client.config.mascota_path : null;
   const prev = post.salida?.visual || {};
@@ -176,22 +182,53 @@ async function produceMedia(client, post, out, { feedback } = {}) {
   };
 }
 
+/** Escribe los textos y los valida. Con tema pedido, no devuelve un post que trate de otra cosa. */
+async function escribir(client, plataforma, input, { modo, feedback, aviso = () => {} }) {
+  let sinRevisar = false;
+  const validate = async (out) => {
+    // Limpia huellas tipográficas (rayas, comillas curvas, invisibles) y luego valida.
+    const errs = [...validatePost(cleanOutput(out), {
+      perfil: client.perfil, plataforma, modo, historial: input.historial.ultimas_publicaciones,
+      fechaCalculada: input.fechaCalculada, formatosPermitidos: platformCfg(client, plataforma).formatos,
+      accion: input.accion, especial: input.especial, pedido: input.solicitud,
+    }), ...erroresReceta(out, input.receta), ...erroresVetados(out, client.perfil)];
+    if (out.error || !input.solicitud || feedback || config.mockLlm) return errs;
+    // ¿Trata de lo pedido? Lo lee otra vez la IA; si no se puede, se comparan las palabras.
+    const r = await revisarTema(out, input.solicitud);
+    sinRevisar = !r;
+    return [...(r ? (r.ok ? [] : erroresTema(out, input.solicitud, r.motivo || 'habla de otra cosa')) : erroresTema(out, input.solicitud)), ...errs];
+  };
+  const fuera = (errs) => errs.some((e) => e.startsWith(FUERA_DE_TEMA));
+  let { out, errors } = await generatePost(input, validate);
+  if (!out.error && fuera(errors) && !sinRevisar) {
+    // Empieza de cero sin ver los posts anteriores, que lo jalan a lo de siempre.
+    aviso('La IA no siguió el tema; se intenta de nuevo desde cero');
+    ({ out, errors } = await generatePost({ ...input, competencia: null, historial: { fecha_calculada: input.fechaCalculada, ultimas_publicaciones: [] } }, validate));
+    if (!out.error && fuera(errors) && !sinRevisar) throw new Error(`La IA no logró hacer el post sobre "${input.solicitud}". No se guardó para no darte uno de otro tema: intenta de nuevo o escribe el tema con más detalle.`);
+  }
+  return { out, errors };
+}
+
+/** Solo los textos, sin guardar ni animar nada (scripts/probar-tema.js). */
+export async function probarTexto(clientId, plataforma, tema = '') {
+  const client = db.getClient(clientId), input = buildInput(client, plataforma, { tema });
+  return { ...(await escribir(client, plataforma, input, { modo: modoDe(client, plataforma) })), accion: input.accion, especial: input.especial };
+}
+
 /** Genera (o regenera con feedback) el contenido de un post existente. */
 async function fillPost(postId, { feedback, tema } = {}) {
   db.logEvent({ postId, tipo: 'generando', detalle: feedback ? 'Aplicando cambios del cliente' : 'Claude está escribiendo el post' });
   let post = db.getPost(postId);
   const client = db.getClient(post.client_id);
-  const input = buildInput(client, post.plataforma, { feedback, postId, tema });
+  const input = buildInput(client, post.plataforma, { feedback, postId, tema, previa: feedback ? post.salida : null });
   // Al regenerar se respeta la fecha que ya tenía el post.
   if (feedback && post.scheduled_at) input.fechaCalculada = input.historial.fecha_calculada = localDate(post.scheduled_at, config.timezone);
   const modo = modoDe(client, post.plataforma);
-  // Limpia huellas tipográficas (rayas, comillas curvas, invisibles) y luego valida.
-  const validate = (out) => [...validatePost(cleanOutput(out), {
-    perfil: client.perfil, plataforma: post.plataforma, modo, historial: input.historial.ultimas_publicaciones,
-    fechaCalculada: input.fechaCalculada, formatosPermitidos: platformCfg(client, post.plataforma).formatos,
-  }), ...erroresReceta(out, input.receta), ...erroresVetados(out, client.perfil)];
-
-  const { out, errors } = await generatePost(input, validate);
+  const { out, errors } = await escribir(client, post.plataforma, input, { modo, feedback, aviso: (detalle) => db.logEvent({ postId, clientId: client.id, tipo: 'fuera_de_tema', detalle }) });
+  if (!out.error) {
+    const pedido = input.solicitud || post.salida?.pedido;
+    Object.assign(out, { accion: input.accion === 'libre' ? accionDe(out) || post.salida?.accion : input.accion, especial: input.especial, ...(pedido ? { pedido } : {}) });
+  }
   if (out.error) {
     db.updatePost(postId, { status: 'error_generacion', salida: out, error: (out.advertencias || []).join(' ') || out.error });
     db.logEvent({ postId, clientId: client.id, tipo: 'error_generacion', detalle: out.error });
@@ -259,6 +296,8 @@ export async function generateForPlatform(clientId, plataforma, { force = false,
   } catch (e) {
     db.updatePost(post.id, { status: 'error_generacion', error: e.message });
     db.logEvent({ postId: post.id, clientId, tipo: 'error_generacion', detalle: e.message });
+    // El tema que pidieron no se pierde: queda en la lista y lo toma el siguiente intento.
+    if (tema && !temasPendientes(db.getClient(clientId)).some((t) => t.texto === tema)) { try { agregarTema(clientId, tema); } catch {} }
     throw e;
   }
 }

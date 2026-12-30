@@ -60,6 +60,7 @@ const ASKS = [
 export function findAsks(s) {
   const out = new Set();
   for (const re of ASKS) { const m = String(s).match(re); if (m) out.add(norm(m[0]).replace(/(lo|la)$/, '')); }
+  if (out.has('dm') && out.size > 1) out.delete('dm'); // "Escríbenos por DM" es una sola acción
   return [...out];
 }
 
@@ -84,7 +85,17 @@ export function slopIssues(text, perfil = {}, label = 'Texto') {
 }
 
 /** Reglas del caption por plataforma (ig-caption). */
-export function captionIssues(copy, { plataforma, perfil = {}, trabajo, label = 'Caption' }) {
+const PIDE = {
+  guardar: [/\bgu[aá]rda/i, 'que lo guarden ("Guarda…")'],
+  compartir: [/\b(comp[aá]rte|m[aá]nda(se)?l[oae]|env[ií]a(se)?l[oae])/i, 'que se lo manden a alguien ("Mándaselo a…")'],
+  dm: [/\b(escr[ií]be(nos|me)|m[aá]nda(nos|me)|env[ií]a(nos|me)|dm)\b/i, 'que escriban por mensaje ("Escríbenos…")'],
+  pregunta: [/\?/, 'una pregunta concreta sobre el tema'],
+};
+/** ¿Pide comentar una palabra clave? ("Comenta AGENTE", "escribe la palabra GUIA") */
+export const pidePalabra = (texto, kw) => /(?:[Cc]omenta|COMENTA|[Ee]scribe|ESCRIBE)\s+(?:la\s+palabra\s+)?["“]?[A-ZÁÉÍÓÚÑ]{3,}(?![a-záéíóúñ])/u.test(String(texto || ''))
+  || (!!kw && kw.length >= 3 && new RegExp(`(^|[^\\p{L}])${kw.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')}([^\\p{L}]|$)`, 'u').test(String(texto || '')));
+
+export function captionIssues(copy, { plataforma, perfil = {}, trabajo, label = 'Caption', accion, especial }) {
   const errs = [];
   const text = String(copy ?? '');
   const first = text.split('\n')[0].trim();
@@ -93,30 +104,37 @@ export function captionIssues(copy, { plataforma, perfil = {}, trabajo, label = 
   const maxE = perfil.permite_emojis ? perfil.max_emojis ?? 3 : 0;
   if (countEmoji(text) > maxE) errs.push(`${label}: ${countEmoji(text)} emojis; máximo ${maxE}.`);
   errs.push(...slopIssues(text, perfil, label));
+  // La acción la eligió el sistema: la palabra clave solo sale cuando toca.
+  if (accion && !['palabra', 'libre', 'marca'].includes(accion) && pidePalabra(text, perfil.palabra_clave_cta)) errs.push(`${label}: quita la palabra clave ("comenta ${perfil.palabra_clave_cta || 'PALABRA'}"); en este post no va.`);
+  // Solo la palabra configurada tiene respuesta automática: otra sería una promesa que nadie cumple.
+  if (accion === 'palabra' && perfil.palabra_clave_cta && !new RegExp(`(^|[^\\p{L}])${perfil.palabra_clave_cta.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')}([^\\p{L}]|$)`, 'u').test(text)) errs.push(`${label}: la acción es comentar ${perfil.palabra_clave_cta}, en MAYÚSCULAS; no uses otra palabra.`);
+  if (accion === 'ninguna' && asks.length) errs.push(`${label}: es un saludo o aviso; quita la llamada a la acción (${asks.join(', ')}).`);
+  if (PIDE[accion] && !PIDE[accion][0].test(text)) errs.push(`${label}: le falta la acción de este post: ${PIDE[accion][1]}.`);
   if (plataforma !== 'instagram') return errs;
 
   if (first.length > 125) errs.push(`${label}: la primera línea tiene ${first.length} caracteres; Instagram corta en 125. Acórtala para que se lea completa antes de "más".`);
-  if (GREETING.test(first)) errs.push(`${label}: la primera línea empieza con un saludo; empieza con lo importante.`);
+  if (!especial && GREETING.test(first)) errs.push(`${label}: la primera línea empieza con un saludo; empieza con lo importante.`);
   if (/^[#@]/.test(first) || /^\p{Extended_Pictographic}/u.test(first)) errs.push(`${label}: la primera línea no puede empezar con hashtag, mención ni emoji.`);
   if (/https?:\/\/|www\./i.test(text)) errs.push(`${label}: tiene un link; en Instagram no son clicables. Usa "link en la bio".`);
-  if (!asks.length) errs.push(`${label}: no tiene ninguna llamada a la acción; pon una (p. ej. ${perfil.palabra_clave_cta ? `"Comenta ${perfil.palabra_clave_cta}"` : 'comentar una palabra clave'}).`);
+  if (!asks.length && (!accion || accion === 'palabra')) errs.push(`${label}: no tiene ninguna llamada a la acción; pon una (p. ej. ${perfil.palabra_clave_cta ? `"Comenta ${perfil.palabra_clave_cta}"` : 'comentar una palabra clave'}).`);
   // Si pide comentar, debe ser una palabra clave en MAYÚSCULAS. La de la marca es para el servicio
   // al que lleva; en posts de otros temas vale otra (WEB, MARCA, GUIA…), para no forzar el producto estrella.
-  if (/comenta/i.test(text) && !/[Cc]omenta\s+(?:la\s+palabra\s+)?["“]?[A-ZÁÉÍÓÚÑ]{3,}(?![a-záéíóúñ])/u.test(text)) {
+  if (accion !== 'pregunta' && accion !== 'ninguna' && /\bcomenta\b/i.test(text) && !/[Cc]omenta\s+(?:la\s+palabra\s+)?["“]?[A-ZÁÉÍÓÚÑ]{3,}(?![a-záéíóúñ])/u.test(text)) {
     errs.push(`${label}: pide comentar pero no da una palabra clave en MAYÚSCULAS (p. ej. ${perfil.palabra_clave_cta || 'INFO'}, o una del tema del post).`);
   }
-  if (trabajo === 'A' && !findAsks(first).length) errs.push(`${label}: es un Reel (trabajo A), así que la primera línea debe ser la acción dicha sin rodeos.`);
+  if ((!accion || accion === 'palabra') && trabajo === 'A' && !findAsks(first).length) errs.push(`${label}: es un Reel (trabajo A), así que la primera línea debe ser la acción dicha sin rodeos.`);
   const terms = perfil.terminos_busqueda || [];
-  if (terms.length && !terms.some((k) => norm(text).includes(norm(k)))) {
+  // El término de búsqueda no se exige: obligaba a hablar del mismo servicio en todos los posts.
+  if (!accion && terms.length && !terms.some((k) => norm(text).includes(norm(k)))) {
     errs.push(`${label}: no incluye ningún término de búsqueda (${terms.join(' / ')}); mete al menos uno como frase natural.`);
   }
   const paras = text.split(/\n\s*\n/).filter((p) => p.trim());
-  if (paras.length < 2) errs.push(`${label}: sepáralo en 2 a 6 párrafos cortos con una línea en blanco entre ellos.`);
+  if (!especial && paras.length < 2) errs.push(`${label}: sepáralo en 2 a 6 párrafos cortos con una línea en blanco entre ellos.`);
   return errs;
 }
 
 /** Ganchos (ig-reel): 3 fórmulas distintas y el elegido abre la pieza. */
-export function hookIssues(out) {
+export function hookIssues(out, { especial } = {}) {
   const errs = [];
   const g = out.ganchos || [];
   if (g.length !== 3) errs.push('Escribe exactamente 3 ganchos.');
@@ -126,7 +144,7 @@ export function hookIssues(out) {
   const chosen = g[out.gancho_elegido];
   if (!chosen) { errs.push('"gancho_elegido" debe ser 0, 1 o 2.'); return errs; }
   if (screenWords(chosen.en_pantalla) > 6) errs.push(`El gancho en pantalla "${chosen.en_pantalla}" tiene más de 6 palabras.`);
-  if (GREETING.test(chosen.texto) || /\b(en este (video|post)|hoy te (voy|vamos) a)\b/i.test(chosen.texto)) errs.push('El gancho tiene preámbulo (saludo, "en este video", "hoy te voy a..."); empieza directo.');
+  if ((!especial && GREETING.test(chosen.texto)) || /\b(en este (video|post)|hoy te (voy|vamos) a)\b/i.test(chosen.texto)) errs.push('El gancho tiene preámbulo (saludo, "en este video", "hoy te voy a..."); empieza directo.');
   const opening = out.formato_contenido === 'video_animado' ? out.animacion?.escenas?.[0]?.titular
     : out.formato_contenido === 'carrusel' ? out.slides?.[0]?.titulo
     : out.formato_contenido === 'imagen_estatica' && !out.requiere_asset_real ? out.headline_corto : null;

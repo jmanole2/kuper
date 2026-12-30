@@ -64,6 +64,72 @@ export function temasAgotados(historial = []) {
   return [...horas, ...palabrasAgotadas].map((r) => mostrar(forma.get(r)));
 }
 
+// ------------------------------------------------------------ acción de cada post y tema pedido
+/** Qué se le pide a la gente. La decide el sistema para que no todos los posts digan "Comenta PALABRA". */
+export const ACCIONES = {
+  palabra: 'comentar la palabra clave de la marca (palabra_clave_cta, en MAYÚSCULAS)',
+  guardar: 'guardar el post para usarlo después',
+  compartir: 'mandárselo a alguien a quien le sirva ("Mándaselo a…" o "Compártelo con…")',
+  marca: 'la acción preferida de la marca (cta_preferido)',
+  dm: 'escribir por mensaje directo ("Escríbenos…")',
+  pregunta: 'contestar una pregunta concreta y fácil sobre el tema, que va en el caption. No pidas "comenta PALABRA"',
+  ninguna: 'ninguna: el post no vende ni pide nada',
+};
+/** Raíz del producto estrella: la palabra clave, solo si la marca tiene pilares de eso y también de otras cosas. */
+export function estrellaDe(perfil) {
+  const kw = [...raices(perfil?.palabra_clave_cta || '')];
+  const pilares = (perfil?.pilares_de_contenido || []).filter(pilarActivo).map((p) => raices(p.nombre));
+  const de = pilares.filter((r) => kw.some((k) => r.has(k))).length;
+  return kw.length && de && de < pilares.length ? kw : [];
+}
+const tocaEstrella = (perfil, texto) => { const r = raices(texto || ''); return estrellaDe(perfil).some((k) => r.has(k)); };
+
+const SALUDO = /\b(ano nuevo|nuevo ano|fin de ano|navidad|nochebuena|felices fiestas|dia de reyes|reyes magos|san valentin|dia (de la|de las|de los|del|de muertos|de san|de accion|internacional|mundial)|feliz \w+|felicidades|felicita\w*|gracias a (nuestros|los|todos)|agradec\w*|aniversario|cumpleanos|aviso(?! de privacidad)|cerrad[oa]s?|cerramos|cerraremos)\b/;
+const COMERCIAL = /promo|descuento|oferta|precio|venta|vender|paquete|cupon|rebaja|2x1|\btips?\b|consejos|ideas|propositos|errores|\bcomo\b|estrategia|marketing/;
+/** ¿El tema pedido es un saludo, una fecha o un aviso (no un post de venta)? */
+export const esSaludo = (tema) => { const t = norm(tema); return SALUDO.test(t) && !COMERCIAL.test(t); };
+
+function elegirAccion({ perfil, plataforma, previas, pilar, tema, especial, rand }) {
+  if (especial) return 'ninguna';
+  const kw = perfil?.palabra_clave_cta;
+  const deEso = !estrellaDe(perfil).length || tocaEstrella(perfil, `${pilar || ''} ${tema || ''}`);
+  const usada = previas.slice(0, 3).some((h) => h.accion === 'palabra');
+  if (kw && plataforma === 'instagram' && deEso && !usada) return 'palabra';
+  const opciones = [...(!kw && perfil?.cta_preferido ? ['marca'] : []), 'guardar', 'compartir', 'dm', 'pregunta'].filter((a) => a !== previas[0]?.accion);
+  return menosUsadosPrimero(opciones, contar(previas.slice(0, 8).map((h) => h.accion)), rand)[0];
+}
+/** Acción de un post ya guardado (los de antes no la traen: se deduce del texto). */
+export const accionDe = (salida) => salida?.accion || (/\bcomenta\b/i.test(`${salida?.cta || ''} ${(salida?.variantes_copy || []).map((v) => v.copy).join(' ')}`) ? 'palabra' : null);
+
+const textoVisible = (o) => [o.headline_corto, o.subheadline, ...(o.animacion?.escenas || []).flatMap((e) => [e.titular, e.apoyo]), o.animacion?.cierre, ...(o.slides || []).flatMap((x) => [x.titulo, x.texto])].filter(Boolean).join(' ');
+const textoCaptions = (o) => (o.variantes_copy || []).map((v) => v.copy).join(' ');
+const RELLENO = new Set('post posts publicacion video reel carrusel imagen haz hazme hacer crea quiero sobre algo donde diga hable favor tema'.split(' ').map((w) => w.slice(0, 6)));
+export const FUERA_DE_TEMA = 'El post no trata de lo que pidió el cliente';
+/** El post tiene que hablar de lo que se pidió, en pantalla y en el caption (no basta con ponerlo en "tema"). */
+export function erroresTema(out, pedido, motivo = '') {
+  if (!pedido) return [];
+  if (motivo) return [`${FUERA_DE_TEMA} ("${pedido}"): ${motivo}. Empieza de cero: el gancho, los textos en pantalla y el caption hablan de eso.`];
+  const pantalla = norm(textoVisible(out)), errs = [];
+  const pide = [...raices(pedido)].filter((r) => !RELLENO.has(r));
+  const enPantalla = raices(pantalla), todo = raices(`${pantalla} ${textoCaptions(out)}`);
+  const necesita = Math.min(3, Math.ceil(pide.length / 2));
+  const falta = (pide.length && !pide.some((r) => enPantalla.has(r))) || pide.filter((r) => todo.has(r)).length < necesita
+    || (/\b(ano nuevo|nuevo ano|fin de ano)\b/.test(norm(pedido)) && !/\b(ano|20\d\d)\b/.test(pantalla));
+  if (falta) errs.push(`${FUERA_DE_TEMA} ("${pedido}"). Empieza de cero: el gancho, los textos en pantalla y el caption hablan de eso y lo nombran con sus palabras.`);
+  return errs;
+}
+
+/** El perfil que ve el redactor: sin la palabra clave ni el discurso de venta cuando este post no va de eso. */
+export function perfilPara(perfil, { accion, especial } = {}) {
+  if (!accion || ['palabra', 'marca', 'libre'].includes(accion)) return perfil;
+  const p = { ...perfil };
+  delete p.cta_preferido; delete p.palabra_clave_cta;
+  const quitar = especial ? /llamada a la acci|\bcta\b|quien soy|temas de los|posturas|pruebas|variedad|vend|servicio|producto|precio/ : /llamada a la acci|\bcta\b/;
+  if (p.voz) p.voz = String(p.voz).split(/^(?=## )/m).filter((sec) => !(sec.startsWith('## ') && quitar.test(norm(sec.split('\n')[0])))).join('');
+  if (especial) for (const k of ['terminos_busqueda', 'buyer_persona', 'blog_posts', 'ejemplos_de_posts_que_funcionaron']) delete p[k];
+  return p;
+}
+
 /** Mezcla con desempate al azar: ordena por uso y, entre los igual de usados, al azar. */
 function menosUsadosPrimero(opciones, usos, rand) {
   return opciones.map((o) => ({ o, n: usos.get(o) || 0, r: rand() })).sort((a, b) => a.n - b.n || a.r - b.r).map((x) => x.o);
@@ -87,6 +153,7 @@ export function formulaDe(salida) {
 export function elegirReceta({ perfil, plataforma, historial = [], formatosPermitidos, tema, rand = Math.random }) {
   const previas = historial.filter((h) => h.plataforma === plataforma);
   const receta = {};
+  const especial = esSaludo(tema);
 
   // Pilar: el menos usado; nunca uno de los últimos (3 si hay muchos pilares, si no el anterior).
   if (!tema) {
@@ -97,7 +164,9 @@ export function elegirReceta({ perfil, plataforma, historial = [], formatosPermi
       const ventana = pilares.length >= 6 ? 3 : pilares.length > 1 ? 1 : 0;
       const recientes = new Set(previas.slice(0, ventana).map((h) => norm(h.pilar)));
       const usos = contar(historial.map((h) => pilares.find((p) => norm(p) === norm(h.pilar))));
-      const libres = pilares.filter((p) => !recientes.has(norm(p)));
+      let libres = pilares.filter((p) => !recientes.has(norm(p)));
+      // El producto estrella (al que lleva la palabra clave) descansa 3 posts: máximo 1 de cada 4 habla de él.
+      if (previas.slice(0, 3).some((h) => tocaEstrella(perfil, h.pilar))) { const otros = libres.filter((p) => !tocaEstrella(perfil, p)); if (otros.length) libres = otros; }
       receta.pilar = menosUsadosPrimero(libres.length ? libres : pilares, usos, rand)[0];
     }
   }
@@ -137,6 +206,14 @@ export function elegirReceta({ perfil, plataforma, historial = [], formatosPermi
     if (evitar.length) receta.evitar = evitar;
     receta.recientes = historial.map((h) => h.tema).filter(Boolean).slice(0, 8);
   }
+  receta.accion = elegirAccion({ perfil, plataforma, previas, pilar: receta.pilar, tema, especial, rand });
+  if (receta.accion !== 'palabra' && !tocaEstrella(perfil, `${receta.pilar || ''} ${tema || ''}`)) receta.sin_estrella = estrellaDe(perfil);
+  if (especial) {
+    receta.especial = true;
+    if (opciones.includes('imagen_estatica')) receta.formato = 'imagen_estatica'; else if (opciones.includes('video_animado')) receta.formato = 'video_animado';
+  }
+  // Con tema pedido manda el tema: la estructura, el tipo y el gancho los elige el redactor.
+  if (tema) { delete receta.estructura; delete receta.tipo_post; delete receta.formulas; }
   return receta;
 }
 
@@ -156,17 +233,24 @@ export function erroresReceta(out, receta) {
     const comun = [...tema].filter((x) => r.has(x)).length;
     if (Math.min(tema.size, r.size) >= 3 && comun / Math.min(tema.size, r.size) >= 0.6) { errs.push(`El tema se parece demasiado a uno reciente ("${prev}"); elige otra idea.`); break; }
   }
+  if (receta.sin_estrella?.length) {
+    const todo = raices(`${textoVisible(out)} ${textoCaptions(out)}`);
+    const hit = receta.sin_estrella.filter((r) => todo.has(r));
+    if (hit.length) errs.push(`Este post no es del producto de siempre: quita toda mención de "${hit.join('", "')}" (en pantalla y en el caption) y habla solo de su tema.`);
+  }
   const f = formulaDe(out);
   if (receta.formulas?.length && f != null && !receta.formulas.includes(f)) errs.push(`El gancho elegido debe usar una de las fórmulas asignadas (${receta.formulas.join(', ')}); usaste la ${f}.`);
   return errs;
 }
 
 /** Dirección visual para el animador: la menos usada entre las piezas anteriores, nunca una de las 4 últimas. */
-export function elegirDireccion(anteriores = [], rand = Math.random) {
+export function elegirDireccion(anteriores = [], rand = Math.random, { especial = false } = {}) {
   const ultimas = new Set(anteriores.slice(0, 4).map((a) => a.direccion).filter(Boolean));
-  const opciones = DIRECCIONES.filter((d) => !ultimas.has(d.id));
+  // Un saludo no se cuenta con un chat, una lista ni un diagrama.
+  const base = especial ? DIRECCIONES.filter((d) => ['tipografia_gigante', 'dato_grande', 'anillo', 'rejilla_editorial', 'tarjetas', 'lupa'].includes(d.id)) : DIRECCIONES;
+  const opciones = base.filter((d) => !ultimas.has(d.id));
   const usos = contar(anteriores.map((a) => a.direccion));
-  return menosUsadosPrimero(opciones.length ? opciones : DIRECCIONES, new Map([...usos].map(([k, v]) => [DIRECCIONES.find((d) => d.id === k), v])), rand)[0];
+  return menosUsadosPrimero(opciones.length ? opciones : base, new Map([...usos].map(([k, v]) => [DIRECCIONES.find((d) => d.id === k), v])), rand)[0];
 }
 
 /** Lo que el redactor necesita ver de cada post anterior para no repetir guion. */

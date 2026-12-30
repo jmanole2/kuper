@@ -1,6 +1,6 @@
 // Reglas por plataforma y validación determinista de la salida del redactor
 // (auto-chequeo del prompt maestro + reglas de las skills de Instagram, verificadas en código).
-import { captionIssues, hookIssues, slopIssues, screenWords, countWords, countEmoji } from './textcheck.js';
+import { captionIssues, hookIssues, pidePalabra, slopIssues, screenWords, countWords, countEmoji } from './textcheck.js';
 
 export { countWords };
 
@@ -24,7 +24,7 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/\p{D
 const BAD_TAGS = ['#viral', '#fyp', '#explorepage', '#foryou', '#parati', '#explore'];
 
 /** Devuelve la lista de errores (vacía = OK). */
-export function validatePost(out, { perfil, plataforma, modo, historial = [], fechaCalculada, formatosPermitidos }) {
+export function validatePost(out, { perfil, plataforma, modo, historial = [], fechaCalculada, formatosPermitidos, accion, especial, pedido }) {
   const errs = [];
   const r = PLATFORM_RULES[plataforma];
   if (out.error) return [`El modelo devolvió error: ${out.error}`];
@@ -46,7 +46,8 @@ export function validatePost(out, { perfil, plataforma, modo, historial = [], fe
   for (const [i, v] of (out.variantes_copy || []).entries()) {
     const label = `Variante ${i + 1}`;
     const n = countWords(v.copy);
-    if (n < r.palabras[0] || n > r.palabras[1]) errs.push(`${label}: el caption tiene ${n} palabras; debe tener entre ${r.palabras[0]} y ${r.palabras[1]}.`);
+    const min = especial ? 10 : r.palabras[0], max = especial ? 70 : r.palabras[1]; // un saludo es corto
+    if (n < min || n > max) errs.push(`${label}: el caption tiene ${n} palabras; debe tener entre ${min} y ${max}.`);
     const h = v.hashtags || [];
     if (h.length < r.hashtags[0] || h.length > r.hashtags[1]) errs.push(`${label}: ${h.length} hashtags; deben ser entre ${r.hashtags[0]} y ${r.hashtags[1]}.`);
     if (h.some((t) => !/^#[\p{L}\p{N}_]+$/u.test(t))) errs.push(`${label}: cada hashtag debe empezar con # y no llevar espacios ni signos.`);
@@ -55,15 +56,16 @@ export function validatePost(out, { perfil, plataforma, modo, historial = [], fe
     for (const t of perfil.temas_prohibidos || []) {
       if (norm(v.copy).includes(norm(t))) errs.push(`${label}: menciona un tema prohibido ("${t}").`);
     }
-    errs.push(...captionIssues(v.copy, { plataforma, perfil, trabajo: out.trabajo_caption, label }));
+    errs.push(...captionIssues(v.copy, { plataforma, perfil, trabajo: out.trabajo_caption, label, accion, especial }));
   }
 
   // ---- textos del visual
   const visualTexts = [out.headline_corto, out.subheadline, ...(out.animacion?.escenas || []).flatMap((e) => [e.titular, e.apoyo]), out.animacion?.cierre, ...(out.slides || []).flatMap((s) => [s.titulo, s.texto])].filter(Boolean);
+  if (accion && !['palabra', 'libre', 'marca'].includes(accion) && pidePalabra([...visualTexts, out.cta].join('\n'), perfil.palabra_clave_cta)) errs.push('Los textos en pantalla y "cta" no pueden pedir la palabra clave: en este post no va.');
   if (visualTexts.some(hasEmoji)) errs.push('Los textos en pantalla no pueden llevar emojis.');
   errs.push(...slopIssues(visualTexts.join('\n'), perfil, 'Textos en pantalla'));
   if (String(out.headline_corto || '').length > LIMITES.headline) errs.push(`"headline_corto" debe tener máximo ${LIMITES.headline} caracteres.`);
-  if (out.formato_contenido !== 'solo_texto' && !(pilar?.requiere_imagen_real)) errs.push(...hookIssues(out));
+  if (out.formato_contenido !== 'solo_texto' && !(pilar?.requiere_imagen_real)) errs.push(...hookIssues(out, { especial }));
 
   // ---- formato visual
   const f = out.formato_contenido;
@@ -111,6 +113,8 @@ export function validatePost(out, { perfil, plataforma, modo, historial = [], fe
   if (['imagen_estatica', 'carrusel'].includes(f) && out.formato_imagen === '9:16') errs.push('Imágenes y carruseles van en 4:5 o 1:1 (9:16 solo para videos).');
 
   // ---- rotación e historial
+  if (fechaCalculada && out.fecha_sugerida !== fechaCalculada) errs.push(`"fecha_sugerida" debe ser exactamente ${fechaCalculada}.`);
+  if (pedido) return [...new Set(errs)]; // el cliente pidió el tema: la rotación no manda sobre lo que pidió
   const previas = historial.filter((h) => h.plataforma === plataforma);
   // Pilar: no repetir el de las últimas publicaciones (3 si hay pilares de sobra, si no la anterior).
   const ventana = pilares.length >= 6 ? 3 : pilares.length > 1 ? 1 : 0;
@@ -118,6 +122,5 @@ export function validatePost(out, { perfil, plataforma, modo, historial = [], fe
   if (previas[0]?.tipo_post && previas[0].tipo_post === out.tipo_post) errs.push(`El tipo de post "${out.tipo_post}" ya se usó en la publicación anterior de ${plataforma}; elige otro.`);
   if (historial.some((h) => h.tema && norm(h.tema) === norm(out.tema))) errs.push(`El tema "${out.tema}" ya se publicó recientemente.`);
   if (previas.slice(0, 2).map((h) => h.estructura).includes(out.estructura)) errs.push(`La estructura "${out.estructura}" se usó en las 2 publicaciones anteriores de ${plataforma}; elige otra.`);
-  if (fechaCalculada && out.fecha_sugerida !== fechaCalculada) errs.push(`"fecha_sugerida" debe ser exactamente ${fechaCalculada}.`);
   return [...new Set(errs)];
 }

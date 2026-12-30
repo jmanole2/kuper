@@ -37,10 +37,10 @@ export function destinationLink(client) {
   return client.perfil.link_destino || (client.config.respuesta_palabra_clave?.mensaje || '').match(URL_RE)?.[0] || null;
 }
 
-export function adaptIssues(plataforma, { copy, hashtags }, perfil, link) {
+export function adaptIssues(plataforma, { copy, hashtags }, perfil, link, { especial = false } = {}) {
   const errs = [...slopIssues(copy, perfil, 'Caption')];
   const words = (copy.match(/\S+/g) || []).filter((w) => !URL_RE.test(w)).length;
-  const [min, max] = plataforma === 'tiktok' ? [8, 40] : [40, 120];
+  const [min, max] = plataforma === 'tiktok' ? [especial ? 4 : 8, 40] : [especial ? 10 : 40, 120];
   if (words < min || words > max) errs.push(`El caption tiene ${words} palabras; debe tener entre ${min} y ${max}.`);
   const [hmin, hmax] = plataforma === 'tiktok' ? [3, 5] : [0, 3];
   if (hashtags.length < hmin || hashtags.length > hmax) errs.push(`Lleva ${hashtags.length} hashtags; deben ser entre ${hmin} y ${hmax}.`);
@@ -62,7 +62,10 @@ function mockAdapt(plataforma, post, link) {
 /** Devuelve { copy, hashtags, advertencias } para `plataforma` a partir del post de Instagram. */
 export async function adaptCaption({ plataforma, post, client }) {
   // El link del DM de Instagram dice "vengo de Instagram"; en Facebook se cambia para saber de dónde llegó.
-  const link = destinationLink(client)?.replace(/Instagram/g, plataforma === 'facebook' ? 'Facebook' : 'TikTok') || null;
+  // El link del agente de demostración solo va en los posts de ese servicio, no en todos.
+  const { accion, especial } = post.salida || {};
+  const deDemo = !client.perfil.link_destino && client.perfil.palabra_clave_cta;
+  const link = especial || (deDemo && accion && !['palabra', 'libre'].includes(accion)) ? null : destinationLink(client)?.replace(/Instagram/g, plataforma === 'facebook' ? 'Facebook' : 'TikTok') || null;
   const clean = (r) => ({ copy: cleanText(r.copy).trim(), hashtags: (r.hashtags || []).map((h) => (h.startsWith('#') ? h : `#${h}`)) });
   if (config.mockLlm) return { ...clean(mockAdapt(plataforma, post, link)), advertencias: [] };
 
@@ -73,7 +76,7 @@ ${JSON.stringify({ cliente: client.perfil.cliente, voz: client.perfil.voz, palab
 
 LINK_DESTINO: ${link || '(no hay)'}
 
-TEMA DEL VIDEO: ${post.tema}
+TEMA DEL VIDEO: ${post.tema}${especial ? '\nEs un saludo o aviso: corto (10 a 40 palabras), sin vender, sin links y sin pedir nada.' : ''}
 CAPTION_INSTAGRAM:
 ${post.copy_final}
 HASHTAGS_INSTAGRAM: ${(post.hashtags || []).join(' ')}`;
@@ -86,7 +89,7 @@ HASHTAGS_INSTAGRAM: ${(post.hashtags || []).join(' ')}`;
       throw e;
     }
     out = clean(res.data);
-    errs = adaptIssues(plataforma, out, client.perfil, link);
+    errs = adaptIssues(plataforma, out, client.perfil, link, { especial });
     if (!errs.length) break;
     messages.push({ role: 'assistant', content: res.content });
     messages.push({ role: 'user', content: `Corrige esto y devuelve el JSON completo:\n- ${errs.join('\n- ')}` });

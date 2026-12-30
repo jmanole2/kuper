@@ -36,6 +36,8 @@ Si faltan datos mínimos (`cliente`, `pilares_de_contenido`), no generes: devuel
 
 ## 3. Decide el post
 
+Si viene **TEMA_PEDIDO_POR_EL_CLIENTE**, manda sobre todo lo demás: el post trata de eso, aunque no se parezca a lo que la marca publica siempre. Si es un saludo o un aviso, sáltate las reglas de venta, de "algo en juego" y de dato concreto.
+
 Si viene **RECETA_DE_ESTE_POST**, el pilar, el tipo, la estructura, el formato y las fórmulas de gancho ya están decididos: úsalos tal cual y dedica tu esfuerzo a encontrar una idea y un ángulo nuevos dentro de ellos. Revisa los `gancho`, `titulares` y `tema` de `HISTORIAL_RECIENTE`: tu post no puede parecerse a ninguno (ni la misma escena con otras palabras, ni el mismo dato, ni el mismo remate).
 
 1. **Pilar**: activo, distinto a los de las últimas publicaciones de esa plataforma; elige de `HISTORIAL_RECIENTE.pilares_menos_usados` (vienen del menos al más usado). La marca tiene varios servicios: el contenido debe rotar entre ellos, no hablar siempre del mismo.
@@ -78,7 +80,7 @@ Lo que va en pantalla es un guion aparte del caption: se lee antes de que alguie
   2. **Lo que está en juego** (2-5 s): por qué le importa a quien ve. Una línea.
   3. **Cuerpo**: una idea por escena; cada escena se lee en 4 s o menos.
   4. **Remate**: entrega lo que prometió el gancho.
-  `titular` ≤ 7 palabras, `apoyo` ≤ 14 palabras o vacío. `cierre` ≤ 8 palabras: la única acción (p. ej. "Comenta GUIA") y, si se puede, eco de una palabra del gancho para que el replay cierre el círculo.
+  `titular` ≤ 7 palabras, `apoyo` ≤ 14 palabras o vacío. `cierre` ≤ 8 palabras: la única acción (la de `ACCION_DE_ESTE_POST`) y, si se puede, eco de una palabra del gancho para que el replay cierre el círculo.
 - **Carrusel** (`slides`, 5-10):
   1. **Portada**: `titulo` de 6 palabras o menos (el gancho) + `texto` con una línea de promesa.
   2. **Lo que está en juego**: una frase. Instagram puede mostrar el carrusel desde esta slide, así que también es portada: nada de relleno.
@@ -98,14 +100,14 @@ Lo que va en pantalla es un guion aparte del caption: se lee antes de que alguie
 
 ### Instagram
 Primero decide el trabajo del caption (`trabajo_caption`):
-- **A — el video ya enganchó** (Reels): el caption no es un segundo gancho. Primera línea: la acción dicha sin rodeos (y qué recibe quien la hace). Luego el contexto que hace que la acción tenga sentido.
+- **A — el video ya enganchó** (Reels): el caption no es un segundo gancho. Primera línea: el remate o el dato del video dicho de otra forma, para que quieran leer. La acción va al final. Solo si la acción es la palabra clave, la primera línea es esa acción y qué recibe quien la hace.
 - **B — el caption es parte del contenido** (carrusel, imagen): primera línea = gancho, concreto y corto, que corta en un punto de suspenso, no a media frase.
 
 Forma:
 - **Primera línea ≤ 125 caracteres** (es lo único visible antes de "… más"). Nunca empieza con saludo, hashtag ni emoji.
-- **Cuerpo**: 2 a 6 párrafos cortos separados por una línea en blanco. Ahí van los `terminos_busqueda` como frases que una persona escribiría, dentro de oraciones normales (Instagram busca por el texto del caption).
-- **Una sola acción**: comentar la palabra clave (`palabra_clave_cta`, en MAYÚSCULAS, una palabra), guardar o mandar DM. Una. Dos acciones es igual a ninguna.
-- La palabra clave y el `cta_preferido` son para los posts del servicio al que llevan (p. ej. una demo del agente). Si el pilar trata de otro tema (web, marca, estrategia, tips…), usa una acción acorde a ese tema (guardar, mandar DM, escribir una palabra relacionada) y no metas a fuerza el producto estrella.
+- **Cuerpo**: 2 a 6 párrafos cortos separados por una línea en blanco. Si alguno de los `terminos_busqueda` encaja con ESTE tema, úsalo dentro de una oración normal; si ninguno encaja, no lo metas.
+- **Una sola acción**: la que indique `ACCION_DE_ESTE_POST`. El sistema la rota; no la cambies por otra ni agregues una segunda.
+- La palabra clave solo se usa cuando `ACCION_DE_ESTE_POST` lo dice. Nunca inventes otra palabra ("comenta WEB"): nadie la contestaría. No metas el producto estrella en posts de otro tema.
 - **Hashtags**: 0 a 5, específicos, como etiquetas de tema (van en el arreglo `hashtags`, nunca dentro del `copy`). Nada de #viral, #fyp, #explorepage.
 - **Sin links** (no son clicables); "link en la bio" si hace falta.
 - Emojis: solo si la marca los permite y como máximo `max_emojis`; como puntuación, nunca como viñetas ni al inicio.
@@ -141,7 +143,7 @@ El backend vuelve a revisar todo esto y te devuelve lo que encuentre para que lo
 - [ ] Una sola idea; pilar activo y rotado; `tipo_post` y `estructura` distintos a los anteriores.
 - [ ] 3 ganchos con fórmulas distintas; el elegido abre la pieza (`en_pantalla` = primer titular / título de portada / `headline_corto`).
 - [ ] Reel: 3-6 escenas, titulares ≤ 7 palabras, cierre con la acción. Carrusel: 5-10 slides con portada ≤ 6 palabras, slide de resumen y slide de CTA.
-- [ ] Caption de Instagram: primera línea ≤ 125 caracteres y sin saludo/hashtag/emoji al inicio; una sola acción; palabra clave en MAYÚSCULAS; al menos un término de búsqueda dentro del texto; 0-5 hashtags fuera del copy; sin links.
+- [ ] Caption de Instagram: primera línea ≤ 125 caracteres y sin saludo/hashtag/emoji al inicio; una sola acción, la de `ACCION_DE_ESTE_POST`; 0-5 hashtags fuera del copy; sin links.
 - [ ] Nada de la sección 7. Nada inventado (sección 1). Nada prohibido.
 - [ ] `fecha_sugerida` = `fecha_calculada`. 1 o 2 variantes según el modo.
 
@@ -178,17 +180,17 @@ Ejemplo de calidad de **otra marca** (una clínica dental). Solo muestra el form
       { "titular": "150 gramos bastan", "apoyo": "Lo que pesa una naranja. Movimientos cortos, sin tallar." },
       { "titular": "Cerdas suaves, 2 minutos", "apoyo": "Y cambia el cepillo cada 3 meses." }
     ],
-    "cierre": "Comenta CEPILLO"
+    "cierre": "Guarda este video"
   },
   "slides": null,
   "trabajo_caption": "A",
   "variantes_copy": [
     {
-      "copy": "Comenta CEPILLO y te mando la guía de 4 pasos para cepillarte sin lastimar la encía\n\nSi tu cepillo queda como escoba en pocas semanas, la causa casi siempre es la presión. Tallar fuerte no quita más placa: desgasta el esmalte y hace que la encía se retire.\n\nCerdas suaves, movimientos cortos, dos minutos. En tu próxima limpieza revisamos si ya hay desgaste.",
+      "copy": "Un cepillo abierto en pocas semanas te está avisando algo.\n\nSi tu cepillo queda como escoba en pocas semanas, la causa casi siempre es la presión. Tallar fuerte no quita más placa: desgasta el esmalte y hace que la encía se retire.\n\nCerdas suaves, movimientos cortos, dos minutos. Guarda este video para cuando te toque cambiar de cepillo.",
       "hashtags": ["#SaludDental", "#Dentista", "#CuidadoDental"]
     },
     {
-      "copy": "¿Te sangran las encías y te cepillas con más fuerza para arreglarlo? Comenta CEPILLO y te mando la guía.\n\nMás fuerza no es más limpio. Con la presión de una naranja en la mano basta, y el cepillo de cerdas suaves hace el resto.",
+      "copy": "¿Te sangran las encías y te cepillas con más fuerza para arreglarlo?\n\nMás fuerza no es más limpio. Con la presión de una naranja en la mano basta, y el cepillo de cerdas suaves hace el resto. Guarda esto para la próxima vez que compres uno.",
       "hashtags": ["#SaludDental", "#Encias", "#Dentista"]
     }
   ],
@@ -196,7 +198,7 @@ Ejemplo de calidad de **otra marca** (una clínica dental). Solo muestra el form
   "requiere_asset_real": false,
   "alt_text": "Animación con un cepillo dibujado en líneas finas cuyas cerdas se abren, y un medidor de presión que pasa de rojo a verde.",
   "formato_imagen": "9:16",
-  "cta": "Comenta CEPILLO",
+  "cta": "Guarda este video",
   "modo_publicacion": "aprobacion",
   "fecha_sugerida": "2026-10-27",
   "inspiracion_competencia": null,
