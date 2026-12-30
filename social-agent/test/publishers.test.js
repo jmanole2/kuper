@@ -22,6 +22,7 @@ test('Instagram: imagen → contenedor → publicar', async () => {
   const m = mockFetch((u) => {
     if (u.includes('/media_publish')) return [200, { id: 'MEDIA1' }];
     if (u.includes('/IG1/media')) return [200, { id: 'CONT1' }];
+    if (u.includes('/CONT1?')) return [200, { status_code: 'FINISHED' }];
     if (u.includes('/MEDIA1')) return [200, { permalink: 'https://instagram.com/p/x' }];
     return [404, { error: { message: 'no' } }];
   });
@@ -31,7 +32,7 @@ test('Instagram: imagen → contenedor → publicar', async () => {
     const body = new URLSearchParams(m.calls[0].body);
     assert.equal(body.get('image_url'), 'https://x/a.jpg');
     assert.equal(body.get('access_token'), 'T');
-    assert.equal(new URLSearchParams(m.calls[1].body).get('creation_id'), 'CONT1');
+    assert.equal(new URLSearchParams(m.calls[2].body).get('creation_id'), 'CONT1');
   } finally { m.restore(); }
 });
 
@@ -48,6 +49,36 @@ test('Instagram: Reel espera a que el video termine de procesarse', async () => 
     assert.equal(r.id, 'M2');
     assert.equal(new URLSearchParams(m.calls[0].body).get('media_type'), 'REELS');
     assert.equal(polls, 2);
+  } finally { m.restore(); }
+});
+
+test('Instagram: el carrusel espera a cada foto y, si Meta dice 9007, vuelve a intentar', async () => {
+  let n = 0, pubs = 0; const vistos = {};
+  const m = mockFetch((u) => {
+    if (u.includes('/media_publish')) return ++pubs < 3 ? [400, { error: { message: 'Media ID is not available', code: 9007 } }] : [200, { id: 'M9' }];
+    if (u.includes('/IG1/media')) return [200, { id: `H${++n}` }];
+    const h = u.match(/\/(H\d)\?/)?.[1];
+    if (h) { vistos[h] = (vistos[h] || 0) + 1; return [200, { status_code: vistos[h] < 2 ? 'IN_PROGRESS' : 'FINISHED' }]; }
+    return [200, {}];
+  });
+  const post = { caption: 'c', imageUrls: ['https://x/1.jpg', 'https://x/2.jpg'] }, op = { pollMs: 1, esperaMs: 1 };
+  try {
+    assert.equal((await publishInstagram({ ig_user_id: 'IG1', page_token: 'T' }, post, op)).id, 'M9');
+    assert.deepEqual(vistos, { H1: 2, H2: 2, H3: 2 }); // dos fotos y el carrusel
+    assert.equal(pubs, 3);
+    assert.equal(n, 3, 'no crea otro contenedor al reintentar');
+  } finally { m.restore(); }
+});
+
+test('Instagram: otro error al publicar no se reintenta (evita publicar doble)', async () => {
+  let pubs = 0;
+  const m = mockFetch((u) => {
+    if (u.includes('/media_publish')) { pubs++; return [400, { error: { message: 'otro', code: 1 } }]; }
+    return [200, { id: 'C', status_code: 'FINISHED' }];
+  });
+  try {
+    await assert.rejects(publishInstagram({ ig_user_id: 'IG1', page_token: 'T' }, { caption: 'c', imageUrl: 'https://x/a.jpg' }, { pollMs: 1, esperaMs: 1 }), /otro/);
+    assert.equal(pubs, 1);
   } finally { m.restore(); }
 });
 
