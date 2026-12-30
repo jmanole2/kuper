@@ -97,6 +97,8 @@ p = os.path.join(NUEVO, 'src', 'inhouse.js'); s = lee(p)
 s, n = re.subn(r"export const sinAsesor = \(t\) => String\(t \|\| ''\)\n(?:  \..*\n)+", "export const sinAsesor = (t) => String(t || '');\n", s)
 if n != 1: alto('El código base cambió en inhouse.js (sinAsesor). No instalé nada.')
 escribe(p, s)
+r = corre(sys.executable, os.path.join(AQUI, 'prueba.py'), '--solo-codigo', NUEVO)  # contestar solo a celulares de prueba
+if r.returncode: alto(r.stderr.strip() or 'No entró el modo de prueba')
 escribe(os.path.join(NUEVO, '.zerolatency'), 'Hecho por deploy/zerolatency/instalar.py\n')
 
 # 3. Revisión: todo compila y el agente ve sus herramientas, con el mismo node del agente base
