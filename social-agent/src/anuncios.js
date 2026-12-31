@@ -57,11 +57,11 @@ async function gastoMeta(client, { desde, hasta }, anunciosConLeads) {
   return out;
 }
 
-/** Cuentas publicitarias que ve el token (solo para el admin). null = no se pudo saber. */
+/** Cuentas publicitarias que ve el token (solo para el admin): { lista, error }. lista null = no se pudo saber; error dice por qué. */
 export async function cuentas(client) {
-  if (!listo(client)) return null;
-  try { return ((await graph(client, 'me/adaccounts', { params: { fields: 'account_id,name,currency', limit: '100' } })).data || []).map((c) => ({ id: String(c.account_id), nombre: c.name || c.account_id, moneda: c.currency || '' })); }
-  catch { return null; }
+  if (!listo(client)) return { lista: null, error: '' };
+  try { return { lista: ((await graph(client, 'me/adaccounts', { params: { fields: 'account_id,name,currency', limit: '100' } })).data || []).map((c) => ({ id: String(c.account_id), nombre: c.name || c.account_id, moneda: c.currency || '' })), error: '' }; }
+  catch (e) { return { lista: null, error: String(e.message).replace(/EAA\w+/g, '…').slice(0, 300) }; }
 }
 
 /** Tabla de rendimiento por anuncio (y totales). */

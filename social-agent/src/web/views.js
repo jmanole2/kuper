@@ -1969,7 +1969,7 @@ export function carritosPage(client, { aj = {}, haySecreto = false, lista = [], 
 }
 
 // ------------------------------------------------------------ anuncios
-export function anunciosPage(client, { rend, cuentas = null, aj = {}, listo = false, ia = null, publicos = {}, SEGMENTOS = {}, base, app = false, ok = '', error = '' }) {
+export function anunciosPage(client, { rend, cuentas = null, cuentasError = '', aj = {}, listo = false, ia = null, publicos = {}, SEGMENTOS = {}, base, app = false, ok = '', error = '' }) {
   const mxn = (n) => (n === null || n === undefined ? '—' : `$${Math.round(n).toLocaleString('es-MX')}`);
   const t = rend.totales;
   const ACC = { escalar: ['Escalar', '#4ade80'], pausar: ['Pausar', '#f87171'], revisar: ['Revisar', '#fbbf24'], mantener: ['Mantener', '#93b4ff'] };
@@ -1998,7 +1998,7 @@ export function anunciosPage(client, { rend, cuentas = null, aj = {}, listo = fa
       <div style="display:grid;gap:18px">
         <form class="card" method="post" action="${base}/anuncios/cuenta" style="display:grid;gap:8px"><span class="mono">Cuenta publicitaria de Meta</span>
           ${cuentas?.length ? html`<select name="cuenta"><option value="">Sin cuenta</option>${cuentas.map((c) => html`<option value="${c.id}" ${raw(`act_${c.id}` === aj.cuenta ? 'selected' : '')}>${c.nombre} · ${c.id}</option>`)}${aj.cuenta && !cuentas.some((c) => `act_${c.id}` === aj.cuenta) ? html`<option value="${aj.cuenta.replace(/^act_/, '')}" selected>${aj.cuenta.replace(/^act_/, '')} (sin acceso)</option>` : ''}</select>
-          <p class="muted small" style="margin:0">Son las cuentas asignadas a Kuper Agente API en Meta. Elige la de ${client.nombre}, no la de otro cliente.</p>` : html`${cuentas ? html`<div class="warn">Kuper Agente API no tiene ninguna cuenta publicitaria asignada. Asígnasela en Meta y recarga esta página: aquí saldrá la lista para elegirla.</div>` : ''}
+          <p class="muted small" style="margin:0">Son las cuentas asignadas a Kuper Agente API en Meta. Elige la de ${client.nombre}, no la de otro cliente.</p>` : html`${cuentas ? html`<div class="warn">Kuper Agente API no tiene ninguna cuenta publicitaria asignada. Asígnasela en Meta y recarga esta página: aquí saldrá la lista para elegirla.</div>` : cuentasError ? html`<div class="warn"><b>Meta no entregó la lista de cuentas.</b> No escribas el número a mano: revisa el motivo y recarga.<br>${cuentasError}</div>` : ''}
           <input name="cuenta" value="${String(aj.cuenta || '').replace(/^act_/, '')}" placeholder="ID de la cuenta (solo números)" inputmode="numeric">`}
           <p class="muted small" style="margin:0">${listo ? 'Token de anuncios conectado.' : 'Falta el token de anuncios (lo conecta Kuper).'} El ID está en el Administrador de anuncios, junto al nombre de la cuenta.</p>
           <div><button class="btn-warn" style="padding:7px 14px">Guardar</button></div></form>

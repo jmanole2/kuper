@@ -70,3 +70,15 @@ test('públicos: con menos de 100 lo crea sin similar, manda datos cifrados y cr
   assert.ok(pedidos.some((p) => p.url.endsWith('AUD-1/usersreplace')), 'la segunda vez reemplaza en el mismo público');
   assert.equal(pedidos.filter((p) => p.url.endsWith('customaudiences')).length, 2, 'no crea públicos repetidos');
 });
+
+test('cuentas: si Meta no entrega la lista, el panel dice por qué en vez de solo pedir el número', async () => {
+  const real = A.hooks.fetch, r = await A.rendimiento(cli());
+  const ver = (x) => V.anunciosPage(cli(), { rend: r, cuentas: x.lista, cuentasError: x.error, aj: A.ajustes(cli()), listo: true, SEGMENTOS: A.SEGMENTOS, base: '/admin/clientes/1' });
+  A.hooks.fetch = async () => new Response(JSON.stringify({ error: { message: '(#200) Requires ads_read permission' } }), { status: 400 });
+  const mal = await A.cuentas(cli());
+  assert.equal(mal.lista, null); assert.match(mal.error, /ads_read/); assert.match(ver(mal), /no entregó la lista/);
+  A.hooks.fetch = async () => new Response(JSON.stringify({ data: [{ account_id: '5550001112', name: 'Kuper', currency: 'MXN' }] }));
+  const bien = await A.cuentas(cli());
+  assert.match(ver(bien), /<option value="5550001112" selected>Kuper/); assert.doesNotMatch(ver(bien), /no entregó la lista/);
+  A.hooks.fetch = real;
+});

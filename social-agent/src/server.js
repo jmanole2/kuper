@@ -2007,8 +2007,8 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); cons
     const vista = async (req, res, extra = {}) => {
       const dias = [7, 30, 90].includes(Number(req.query.dias)) ? Number(req.query.dias) : 30;
       // La lista de cuentas es solo para Kuper: su token puede ver cuentas de otros clientes.
-      const [rend, cuentas] = await Promise.all([anuncios.rendimiento(req.client, { dias }), app ? null : anuncios.cuentas(req.client)]);
-      res.status(extra.error ? 400 : 200).send(V.anunciosPage(req.client, { rend, cuentas, aj: anuncios.ajustes(req.client), listo: anuncios.listo(req.client), ia: anuncios.ultimasRecomendaciones(req.client),
+      const [rend, cuentas] = await Promise.all([anuncios.rendimiento(req.client, { dias }), app ? { lista: null, error: '' } : anuncios.cuentas(req.client)]);
+      res.status(extra.error ? 400 : 200).send(V.anunciosPage(req.client, { rend, cuentas: cuentas.lista, cuentasError: cuentas.error, aj: anuncios.ajustes(req.client), listo: anuncios.listo(req.client), ia: anuncios.ultimasRecomendaciones(req.client),
         publicos: anuncios.publicos(req.client), SEGMENTOS: anuncios.SEGMENTOS, base: base(req), app, ok: OK[req.query.ok] || (req.query.publico ? `Público listo en Meta: ${String(req.query.publico).slice(0, 120)}` : ''), ...extra }));
     };
     router.get(`${prefix}/anuncios`, (req, res, next) => vista(req, res).catch(next));
