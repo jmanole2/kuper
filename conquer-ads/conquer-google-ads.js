@@ -3,10 +3,10 @@
  * Kuper Media
  *
  * La primera vez crea la hoja "Conquer · Google Ads por plaza" en el Drive de quien
- * autoriza el script y carga el historial. Programado "Monthly", el día 1:
- *  1. Agrega el mes que acaba de terminar.
+ * autoriza el script y carga el historial. Programado "Hourly", en cada ejecución:
+ *  1. Actualiza el mes en curso (y el anterior, hasta su corte).
  *  2. Reescribe el Resumen y una pestaña por plaza.
- *  3. Guarda ese mes como copia fija y manda el enlace en Excel.
+ *  3. El día 5 guarda el mes anterior como copia fija y manda el enlace en Excel.
  *
  * Solo lee de Google Ads: no cambia campañas, pujas ni presupuestos.
  */
@@ -19,9 +19,9 @@ const CONFIG = {
 
   // true = solo meses completos (programado "Monthly", día 1).
   // false = incluye el mes en curso (programado "Hourly").
-  SOLO_MESES_CERRADOS: true,
+  SOLO_MESES_CERRADOS: false,
   // A partir de qué día se cierra el mes anterior.
-  DIA_CORTE: 1,
+  DIA_CORTE: 5,
   HISTORIAL_DESDE: '2026-01',
   NOMBRE_HOJA: 'Conquer · Google Ads por plaza',
 
