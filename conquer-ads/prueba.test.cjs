@@ -56,7 +56,7 @@ function correr(drive, fecha, { config = {}, mcc = false, falla = '', clics = 5 
   };
   if (mcc) ctx.AdsManagerApp = { accounts: () => ({ get: () => iter(CUENTAS) }), select: c => { actual = c; } };
   vm.createContext(ctx);
-  vm.runInContext(codigo + '\nObject.assign(CONFIG, ' + JSON.stringify({ SOLO_MESES_CERRADOS: false, DIA_CORTE: 5, ...config }) + ');', ctx);
+  vm.runInContext(codigo + '\nObject.assign(CONFIG, ' + JSON.stringify({ HISTORIAL_DESDE: '2026-01', SOLO_MESES_CERRADOS: false, DIA_CORTE: 5, ...config }) + ');', ctx);
   let error; try { vm.runInContext('main()', ctx); } catch (e) { error = e; }
   return { correos, consultas, error };
 }
@@ -126,4 +126,19 @@ test('mensual el día 1: agrega el mes cerrado completo y hace su corte', () => 
   assert.ifError(r.error); assert.equal(ss.copias.length, 1); assert.equal(fila(ss, 'Macroplaza Mérida', '2026-12')[3], 14);
   assert.ifError(correr(drive, '2027-02-01', { config: mensual }).error);
   assert.equal(ss.copias.length, 2); assert.ok(fila(ss, 'Macroplaza Mérida', '2027-01'));
+});
+test('empezar en 2027: limpia 2026, no corta diciembre y se puede revertir', () => {
+  const drive = [], config = { HISTORIAL_DESDE: '2027-01' };
+  correr(drive, '2026-12-31');
+  const ss = drive[0], meses = h => [...new Set(filas(ss, h).slice(1).map(f => f[0]).filter(Boolean))];
+  let r = correr(drive, '2026-12-31', { config });
+  assert.ifError(r.error); assert.equal(r.consultas.length, 0); assert.deepEqual(meses('Campañas'), []);
+  assert.ok(filas(ss, 'Resumen').some(f => f[0] === 'Mes 2027-01')); assert.equal(fila(ss, 'Resumen', 'Total')[1], 0);
+  assert.ifError(correr(drive, '2027-01-05', { config }).error);
+  assert.equal(ss.copias.length, 0); assert.deepEqual(meses('Campañas'), ['2027-01']);
+  assert.ok(!filas(ss, 'Resumen').some(f => f[0] === 'Mes 2026-12'));
+  assert.ifError(correr(drive, '2027-02-05', { config }).error);
+  assert.equal(ss.copias.length, 1); assert.match(ss.copias[0].nombre, /2027-01/);
+  assert.ifError(correr(drive, '2027-02-05').error);
+  assert.equal(meses('Campañas').length, 14); // al regresar la fecha, 2026 se recarga
 });

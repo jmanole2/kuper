@@ -22,7 +22,9 @@ const CONFIG = {
   SOLO_MESES_CERRADOS: false,
   // A partir de qué día se cierra el mes anterior.
   DIA_CORTE: 5,
-  HISTORIAL_DESDE: '2026-01',
+  // Primer mes del reporte. Lo anterior no se muestra ni se guarda en la hoja
+  // (sigue en Google Ads: si pones una fecha más antigua, se vuelve a cargar).
+  HISTORIAL_DESDE: '2027-01',
   NOMBRE_HOJA: 'Conquer · Google Ads por plaza',
 
   // Solo si se instala en una cuenta de administrador (MCC): IDs de las cuentas a incluir
@@ -95,7 +97,7 @@ function main() {
   if (abierta.nueva && hoy.dia >= CONFIG.DIA_CORTE) {
     bitacora[claveCorte] = [ahora(), hoy.mesAnterior, CORTE, '', '', '', '', 'Omitido: la hoja se creó después'];
   }
-  const cortePendiente = !bitacora[claveCorte];
+  const cortePendiente = hoy.mesAnterior >= CONFIG.HISTORIAL_DESDE && !bitacora[claveCorte];
 
   const datos = { campanas: [], keywords: [], terminos: [] };
   const listos = {}; // mes + cuenta leídos completos: solo esos se reemplazan
@@ -140,7 +142,8 @@ function main() {
   // La plaza se recalcula siempre, para que un cambio en "Plazas" corrija también el historial.
   const todo = {};
   Object.keys(TABLAS).forEach(function (t) { todo[t] = reemplazar(ss, TABLAS[t], listos, datos[t], plazas); });
-  pintarReporte(ss, todo, plazas, ultimoMes);
+  // Antes del primer mes, la hoja lo muestra en ceros.
+  pintarReporte(ss, todo, plazas, ultimoMes < CONFIG.HISTORIAL_DESDE ? CONFIG.HISTORIAL_DESDE : ultimoMes);
   escribirBitacora(ss, bitacora);
 
   if (errores.length > 0) {
@@ -201,7 +204,7 @@ function pintarReporte(ss, todo, plazas, mes) {
 }
 
 function pintarResumen(hoja, campanas, nombres, mes) {
-  const bloques = [mes, anterior(mes)].map(function (m) {
+  const bloques = [mes, anterior(mes)].filter(function (m) { return m >= CONFIG.HISTORIAL_DESDE; }).map(function (m) {
     const previo = anterior(m);
     const fila = function (nombre, plaza) {
       const actual = sumar(campanas, TABLAS.campanas, m, plaza);
@@ -395,7 +398,7 @@ function reemplazar(ss, tabla, listos, nuevas, plazas) {
   const n = tabla.titulos.length;
   const previas = ultima > 1 ? hoja.getRange(2, 1, ultima - 1, n).getValues() : [];
   const todas = previas.filter(function (f) {
-    return f[0] !== '' && !listos[llave(f[0], f[1])];
+    return f[0] !== '' && f[0] >= CONFIG.HISTORIAL_DESDE && !listos[llave(f[0], f[1])];
   }).concat(nuevas);
   todas.forEach(function (f) { f[2] = plazaDe(f[3], plazas); });
   todas.sort(function (a, b) {
@@ -434,7 +437,7 @@ function leerBitacora(ss) {
   const mapa = {};
   if (hoja.getLastRow() > 1) {
     hoja.getRange(2, 1, hoja.getLastRow() - 1, 8).getValues().forEach(function (f) {
-      if (f[1] !== '') mapa[llave(f[1], f[2])] = f;
+      if (f[1] !== '' && f[1] >= CONFIG.HISTORIAL_DESDE) mapa[llave(f[1], f[2])] = f;
     });
   }
   return mapa;
