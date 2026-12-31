@@ -3,21 +3,25 @@
  * Kuper Media
  *
  * La primera vez crea la hoja "Conquer · Google Ads por plaza" en el Drive de quien
- * autoriza el script y carga el historial. Programado "Hourly", en cada ejecución:
- *  1. Actualiza el mes en curso (y el anterior, hasta su corte).
+ * autoriza el script y carga el historial. Programado "Monthly", el día 1:
+ *  1. Agrega el mes que acaba de terminar.
  *  2. Reescribe el Resumen y una pestaña por plaza.
- *  3. El día 5 guarda el mes anterior como copia fija y manda el enlace en Excel.
+ *  3. Guarda ese mes como copia fija y manda el enlace en Excel.
  *
  * Solo lee de Google Ads: no cambia campañas, pujas ni presupuestos.
  */
 
 const CONFIG = {
-  // Quién recibe el corte del día 5 y acceso de lectura a esa copia. Ej.: ['a@x.com', 'b@x.com']
+  // Quién recibe el corte mensual y acceso de lectura a esa copia. Ej.: ['a@x.com', 'b@x.com']
   CORREOS_CORTE: [],
   // Quién recibe el aviso si algo falla. Puede ir vacío.
   CORREO_ERRORES: '',
 
-  DIA_CORTE: 5,
+  // true = solo meses completos (programado "Monthly", día 1).
+  // false = incluye el mes en curso (programado "Hourly").
+  SOLO_MESES_CERRADOS: true,
+  // A partir de qué día se cierra el mes anterior.
+  DIA_CORTE: 1,
   HISTORIAL_DESDE: '2026-01',
   NOMBRE_HOJA: 'Conquer · Google Ads por plaza',
 
@@ -85,6 +89,7 @@ function main() {
   const plazas = leerPlazas(ss);
   const bitacora = leerBitacora(ss);
   const hoy = fechaDeHoy();
+  const ultimoMes = CONFIG.SOLO_MESES_CERRADOS ? hoy.mesAnterior : hoy.mes;
   const claveCorte = llave(hoy.mesAnterior, CORTE);
   // Si la hoja se estrena después del día de corte, el primer corte es el del mes siguiente.
   if (abierta.nueva && hoy.dia >= CONFIG.DIA_CORTE) {
@@ -103,7 +108,7 @@ function main() {
     const nombre = cuenta.getName() + ' (' + cuenta.getCustomerId() + ')';
     const moneda = cuenta.getCurrencyCode();
     monedas[moneda] = true;
-    mesesEntre(CONFIG.HISTORIAL_DESDE, hoy.mes).forEach(function (mes) {
+    mesesEntre(CONFIG.HISTORIAL_DESDE, ultimoMes).forEach(function (mes) {
       const k = llave(mes, nombre);
       const yaCargado = bitacora[k] && String(bitacora[k][7]) === 'OK';
       if (yaCargado && mes !== hoy.mes && !(mes === hoy.mesAnterior && cortePendiente)) return;
@@ -122,7 +127,7 @@ function main() {
       } catch (e) {
         const msg = mes + ' · ' + nombre + ': ' + e.message;
         errores.push(msg);
-        // Se avisa por correo solo la primera vez, no cada hora.
+        // Se avisa por correo solo la primera vez, no en cada ejecución.
         if (!bitacora[k] || String(bitacora[k][7]).indexOf('Error') !== 0) erroresNuevos.push(msg);
         bitacora[k] = [ahora(), mes, nombre, '', '', '', moneda, 'Error: ' + e.message];
       }
@@ -135,7 +140,7 @@ function main() {
   // La plaza se recalcula siempre, para que un cambio en "Plazas" corrija también el historial.
   const todo = {};
   Object.keys(TABLAS).forEach(function (t) { todo[t] = reemplazar(ss, TABLAS[t], listos, datos[t], plazas); });
-  pintarReporte(ss, todo, plazas, hoy.mes);
+  pintarReporte(ss, todo, plazas, ultimoMes);
   escribirBitacora(ss, bitacora);
 
   if (errores.length > 0) {
@@ -447,7 +452,7 @@ function escribirBitacora(ss, mapa) {
 function hacerCorte(ss, mes, bitacora, todo, plazas) {
   SpreadsheetApp.flush();
   const copia = ss.copy('Conquer · Google Ads · Corte ' + mes);
-  // Se registra antes de seguir: un fallo posterior no debe crear otra copia cada hora.
+  // Se registra antes de seguir: un fallo posterior no debe crear otra copia.
   bitacora[llave(mes, CORTE)] = [ahora(), mes, CORTE, '', '', '', '', 'OK ' + copia.getUrl()];
   escribirBitacora(ss, bitacora);
   pintarReporte(copia, todo, plazas, mes);

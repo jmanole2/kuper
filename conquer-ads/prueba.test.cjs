@@ -56,7 +56,7 @@ function correr(drive, fecha, { config = {}, mcc = false, falla = '', clics = 5 
   };
   if (mcc) ctx.AdsManagerApp = { accounts: () => ({ get: () => iter(CUENTAS) }), select: c => { actual = c; } };
   vm.createContext(ctx);
-  vm.runInContext(codigo + '\nObject.assign(CONFIG, ' + JSON.stringify(config) + ');', ctx);
+  vm.runInContext(codigo + '\nObject.assign(CONFIG, ' + JSON.stringify({ SOLO_MESES_CERRADOS: false, DIA_CORTE: 5, ...config }) + ');', ctx);
   let error; try { vm.runInContext('main()', ctx); } catch (e) { error = e; }
   return { correos, consultas, error };
 }
@@ -112,4 +112,18 @@ test('cambiar la pestaña Plazas corrige también el historial', () => {
 test('administrador (MCC): solo cuentas de Conquer', () => {
   const r = correr([], '2026-12-31', { mcc: true });
   assert.ifError(r.error); assert.ok(r.consultas.every(q => q.startsWith('Plazas Conquer')));
+});
+test('mensual el día 1: agrega el mes cerrado completo y hace su corte', () => {
+  const drive = [], mensual = { SOLO_MESES_CERRADOS: true, DIA_CORTE: 1 };
+  correr(drive, '2026-12-31'); // hoja que ya existía, creada con la versión por hora
+  const ss = drive[0];
+  let r = correr(drive, '2027-01-01', { config: mensual, clics: 7 });
+  assert.ifError(r.error); assert.equal(ss.copias.length, 1); assert.match(ss.copias[0].nombre, /2026-12/);
+  assert.equal(fila(ss, 'Macroplaza Mérida', '2026-12')[3], 14); // diciembre se relee completo
+  assert.ok(!fila(ss, 'Macroplaza Mérida', '2027-01'));
+  assert.ok(filas(ss, 'Resumen').some(f => f[0] === 'Mes 2026-12'));
+  r = correr(drive, '2027-01-15', { config: mensual, clics: 99 });
+  assert.ifError(r.error); assert.equal(ss.copias.length, 1); assert.equal(fila(ss, 'Macroplaza Mérida', '2026-12')[3], 14);
+  assert.ifError(correr(drive, '2027-02-01', { config: mensual }).error);
+  assert.equal(ss.copias.length, 2); assert.ok(fila(ss, 'Macroplaza Mérida', '2027-01'));
 });
